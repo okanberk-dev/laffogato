@@ -441,6 +441,8 @@ describe("/api/panel/menu şubeye göre Satışta / Tükendi", () => {
       expect: true,
       branch: true,
       branchPrice: true,
+      // Kalem açma ucu (29 Kas 2026, tests/sube/menu-items-route.test.ts).
+      create: true,
     });
     expect(marina.items[0]).toMatchObject({ isActive: true, onMenu: true });
     const tuzla = await (
