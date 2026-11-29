@@ -12,6 +12,7 @@ import { parsePriceLabel } from "@/lib/utils/format";
 
 import { MENU } from "./data";
 import { menuItemGuide } from "./menu-guides";
+import { nameLang } from "./name-lang";
 import { MenuPhotoNote } from "./menu-photo-note";
 import { MenuPlate } from "./visuals";
 import { MENU_TAG_LABELS, type PageProps } from "./page-shared";
@@ -382,7 +383,9 @@ export function PageMenu({ menu, settings, images }: PageProps) {
                       {badge && <span className="badge">{badge}</span>}
                     </div>
                     <div className="p-card-head">
-                      <h3 className="t-title">{it.name}</h3>
+                      <h3 className="t-title" lang={nameLang(it.name)}>
+                        {it.name}
+                      </h3>
                       <span className="t-price tabular">
                         {it.priceL ? (
                           <>

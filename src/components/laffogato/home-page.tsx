@@ -25,6 +25,7 @@ import {
   type KaraokeToday,
 } from "./karaoke-today";
 import { MenuPhotoNote } from "./menu-photo-note";
+import { nameLang } from "./name-lang";
 import {
   DEFAULT_PICKUP_MINUTES,
   MENU_TAG_LABELS,
@@ -192,7 +193,9 @@ export function PageHome({
                       ) : null}
                     </div>
                     <div className="p-card-head">
-                      <h3 className="t-title">{it.name}</h3>
+                      <h3 className="t-title" lang={nameLang(it.name)}>
+                        {it.name}
+                      </h3>
                       {/\d/.test(it.price) ? (
                         <span className="t-price tabular">
                           {it.priceL ? `${it.price} / ${it.priceL}` : it.price}
@@ -465,7 +468,9 @@ function TakeHome({ product: p }: { product: Product }) {
           <h2 id="take-home-title" className="t-display">
             Evde L&rsquo;Affogato
           </h2>
-          <p className="t-title">{keepUnits(p.name)}</p>
+          <p className="t-title" lang={nameLang(p.name)}>
+            {keepUnits(p.name)}
+          </p>
           {p.desc ? <p className="t-body">{p.desc}</p> : null}
           <p className="t-price tabular">
             {discount ? (

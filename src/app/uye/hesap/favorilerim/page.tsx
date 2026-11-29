@@ -5,6 +5,7 @@ import {
   EmptyState,
 } from "@/components/uye/account-shell";
 import { listProducts } from "@/lib/admin/store";
+import { nameLang } from "@/components/laffogato/name-lang";
 import { productPath } from "@/components/laffogato/route-paths";
 import { requireCustomer } from "@/lib/customer/auth";
 
@@ -45,7 +46,9 @@ export default async function FavorilerimPage() {
                 </div>
                 <div>
                   {p.tag ? <div className="eyebrow muted">{p.tag}</div> : null}
-                  <h3 className="t-title">{p.name}</h3>
+                  <h3 className="t-title" lang={nameLang(p.name)}>
+                    {p.name}
+                  </h3>
                   <div className="t-price">{formatTRY(p.priceMinor)}</div>
                 </div>
                 <div className="account-wishlist-actions">

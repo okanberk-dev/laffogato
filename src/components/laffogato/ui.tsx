@@ -23,6 +23,7 @@ import {
 } from "@/lib/utils/format";
 import { cx } from "./cx";
 import { keepUnits } from "./keep-units";
+import { nameLang } from "./name-lang";
 
 export interface CartItem {
   /** Stable product id - preferred match key for merge + server resolution. */
@@ -200,7 +201,9 @@ export function ProductCard({ product, addToCart, onOpen }: ProductCardProps) {
         {flag ? <span className="badge">{flag}</span> : null}
       </div>
       <div className="p-card-head">
-        <h3 className="t-title">{name}</h3>
+        <h3 className="t-title" lang={nameLang(name)}>
+          {name}
+        </h3>
         <span className="t-price tabular">
           {discount ? <span className="price-was">{discount.was}</span> : null}
           {p.price}
@@ -717,7 +720,10 @@ export function CartDrawer({
                             <ProductSurface label={p.name} images={p.images} />
                           </span>
                           <span className="p-card-head">
-                            <span className="t-title">
+                            <span
+                              className="t-title"
+                              lang={nameLang(shortProductName(p.name))}
+                            >
                               {keepUnits(shortProductName(p.name))}
                             </span>
                             <span className="t-price tabular">
@@ -769,7 +775,10 @@ export function CartDrawer({
                     </div>
                     <div className="cart-line-main">
                       <div>
-                        <div className="cart-item-name">
+                        <div
+                          className="cart-item-name"
+                          lang={nameLang(shortProductName(it.name))}
+                        >
                           {it.slug ? (
                             <a href={productPath(it.slug)} onClick={onClose}>
                               {shortProductName(it.name)}
@@ -1046,7 +1055,9 @@ function ProductModalBody({
       </div>
       <div className="product-modal-info">
         <div className="pdp-titles">
-          <h2 className="t-display t-display--xl">{p.name}</h2>
+          <h2 className="t-display t-display--xl" lang={nameLang(p.name)}>
+            {p.name}
+          </h2>
           {p.tag ? <p className="pdp-tag">{p.tag}</p> : null}
         </div>
         <p className="t-price tabular product-modal-price">
