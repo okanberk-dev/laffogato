@@ -19,6 +19,7 @@ import {
   TAG_ORDERS,
   TAG_SITE,
   TAG_VENUE,
+  panelMenuTag,
   type CacheTag,
 } from "@/lib/cache/tags";
 import {
@@ -114,6 +115,21 @@ export async function readPosKaraokeMarker(): Promise<string | null> {
  */
 export async function readPosMenuMarker(): Promise<string | null> {
   return readMarker("pos-menu", [TAG_MENU]);
+}
+
+/**
+ * One branch's panel-menu marker (`panel` in `GET /api/pos/orders/version`,
+ * 29 Kas 2026): moves when the köşk's panel (ladmin) says it wrote that
+ * branch's menu (`POST /api/panel/menu/mark`, which expires
+ * `panelMenuTag(branch)`), and the branch's till then pulls the panel's
+ * menu (`GET /api/panel/pos/menu` on ladmin). Under the branch's own tag
+ * alone: another branch's mark and every database write leave it as it
+ * was. No database read, like the others; null when the cache cannot say.
+ */
+export async function readPanelMenuMarker(
+  branch: string,
+): Promise<string | null> {
+  return readMarker(`pos-panel-menu-${branch}`, [panelMenuTag(branch)]);
 }
 
 /**
