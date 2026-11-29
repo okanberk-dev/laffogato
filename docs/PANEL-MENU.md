@@ -30,6 +30,9 @@ değişince diğer yerlerden de değişsin"_.
 - Ad, açıklama, kategori, sıra, görsel, alerjen sitede; reçete, maliyet,
   fire panelde kalır: **eşitlenmez** (iki tarafın adları bilerek farklı:
   site müşteriye Türkçe yazar, panel tedarik ve kasa adlarını kullanır).
+  29 Kasım 2026'dan beri panel kalemin **adını** siteye yazabilir (aşağıda
+  "Kalemin adı"); kendiliğinden eşitleme yine yoktur, her ad değişikliği
+  paneldeki bir yöneticinin onayıyla gider.
 
 ## Eşleştirme panelde tutulur
 
@@ -361,6 +364,48 @@ Testler `tests/sube/menu-items-route.test.ts` (uç, veri katmanı taklit) ve
 `tests/sube/menu-items-db.test.ts` (`TEST_DATABASE_URL` ile gerçek Postgres:
 uygulamanın ve sitenin menüsünde görünme).
 
+## Kalemin adı: panelden (29 Kas 2026)
+
+Sahip (29 Kas 2026): ModPOS'taki (İngilizce) adlar sitede ve uygulamada da
+olsun, kasa da adı siteden aldığı için üçü uyumlu olur. Boy adın parçası
+değildir ("Iced Americano"; M ve L kalemin boyudur). Panel bunu ürün kartındaki
+"Sitedeki adı" ve Site menüsü'ndeki toplu "Adları uygula" ile yapar (lafmaliyet
+tarafı ayrı PR; önizleme ve geri alma orada). Panel bu yolu yalnız okumada
+`writes.name` gördüyse önerir.
+
+```
+POST https://laffogato.net/api/panel/menu
+{"id":"mnu-0022","name":"Iced Americano","actor":"Selin","expect":{"name":"Buzlu Americano"}}
+```
+
+- **Aynı uç, yeni alan.** `name` öteki satış alanları gibi isteğe bağlıdır;
+  fiyat ve durumla aynı istekte de gelebilir (tek `UPDATE`). Kural sitenin
+  formununki: kırpılır, 1–120 karakter (bozuksa 400 `field: "name"`).
+  `branchPrice` ile birlikte gelmez (400 `field: "branchPrice"`).
+- **Yalnız panelin anahtarı.** Kasanın anahtarı 403
+  `{"error":"forbidden","field":"name"}`; kalem okunmaz. Ad her şubenindir:
+  site, uygulama ve bütün kasalar okur.
+- **Yalnız farklı ad yazılır** (harf büyüklüğü fark eder: "Iced latte" →
+  "Iced Latte" değişikliktir); aynı ad 200 ve kalem olduğu gibi, olay kaydı
+  yok.
+- **`expect.name`** fiyatlardaki gibi: sitede ad panelin gördüğünden başkaysa
+  409 `stale` (güncel kalemle); yazım eski ada koşulludur, arada yazılan ad
+  geri alınmaz.
+- **Aynı ad.** Başka bir kalem (menüde olmayan dahil) aynı adı taşıyorsa
+  (kalem açmadaki `menuNameKey`: Türkçe harf, i ailesi ve boşluk farkı
+  gözetmeden) 409 `{"error":"duplicate_name","item":{...},"same":{"id","name"}}`,
+  hiçbir şey yazılmaz. Kalemin kendi adının yazımı düzeltilebilir.
+- **Fiyat değildir:** yalnız ad değişince fiyat listesi işareti
+  (`menuPricesChangedAt`) düşmez. Yazım `pub:menu`'yu düşürür: site, `/masa`
+  QR menüsü ve uygulama yeni adı gösterir, panele ping gider, kasalar menüyü
+  yeniden çeker. Olay kaydı `update`, `panel:<ad>`, verisinde `name` ve
+  `previousName`.
+- **Uygulama sözleşmesi değişmez:** `/api/mobile/v1` aynı biçimde, yalnız
+  değer değişir. Geçmiş siparişler satırlarındaki adı korur.
+
+Testler `tests/sube/menu-rename-route.test.ts` (uç ve çekirdek, veri katmanı
+taklit).
+
 ## Menü işareti: panelden kasaya (29 Kas 2026)
 
 Kasa menüyü panelden alacak (lafmaliyet `docs/planlar/kasa-menu-panelden.md`);
@@ -604,8 +649,9 @@ günceller; Kafe menüsü sayfası, son değişiklik girilen günden yeniyse
   kopyadır; iki depo da ona ulaşamaz. Fiyat değişince kasada elle
   güncellenir. Panelin aylık POS raporu ürünleri POS adıyla eşler
   (`pos_mappings`), bu bağlantıdan etkilenmez.
-- **Kalem silmek, ad ve kategori.** Bilerek elle (yukarıda). Kalem açmak
-  29 Kasım 2026'dan beri panelden de (yukarıda "Kalem açma").
+- **Kalem silmek ve kategori.** Bilerek elle (yukarıda). Kalem açmak
+  29 Kasım 2026'dan beri panelden de (yukarıda "Kalem açma"); ad da
+  (yukarıda "Kalemin adı").
 - **Boy boy satış durumu.** Sitede yok; eklenmesi uygulama sözleşmesini
   (`docs/API-MOBILE.md`) değiştirir. Şubeye göre Satışta / Tükendi
   (yukarıda "Şube") ve şubeye göre fiyat (yukarıda "Şube fiyatı") var.

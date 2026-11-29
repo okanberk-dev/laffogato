@@ -20,8 +20,9 @@ import type { SignedCaller } from "./signed-callers";
  *    (src/lib/panel/menu-ping.ts). It carries no item.
  * 2. **Read, panel → site.** `GET /api/panel/menu`: every item, in the
  *    whitelisted shape below.
- * 3. **Write, panel → site.** `POST /api/panel/menu`: one item's price(s)
- *    and/or on-menu state, checked by the same rules as the menu form. The
+ * 3. **Write, panel → site.** `POST /api/panel/menu`: one item's price(s),
+ *    on-menu state and/or name (29 Kas 2026), checked by the same rules as
+ *    the menu form. The
  *    panel stores its change only after this answers 2xx. With `expect`
  *    (the values the panel's copy holds) a field that moved here meanwhile
  *    is not written over: 409 `stale` with the item as it is
@@ -42,6 +43,9 @@ export const PANEL_MENU_MAX_BODY_BYTES = 4096;
 /** The panel user's name as the audit row carries it. */
 export const PANEL_MENU_ACTOR_MAX = 80;
 
+/** The longest name the menu form takes (menu-item-schema.ts). */
+export const PANEL_MENU_NAME_MAX = 120;
+
 /**
  * The read's capability flag (`writes` at the top level of
  * `GET /api/panel/menu`): the optional request fields the write takes on
@@ -58,12 +62,17 @@ export const PANEL_MENU_ACTOR_MAX = 80;
  * a read that carried it. `create` (29 Kas 2026) is a route, not a field:
  * `POST /api/panel/menu/items` opens an item (menu-create-core.ts); the
  * panel offers "Sitede de satılsın" only after a read that carried it.
+ * `name` (29 Kas 2026): the panel may rename an item (the owner: the
+ * ModPOS names back on the site, the app and the till, one name in all
+ * three); lafmaliyet offers "Sitedeki adı" only after a read that carried
+ * it.
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
   branch: true,
   branchPrice: true,
   create: true,
+  name: true,
 } as const;
 
 /**
@@ -196,12 +205,18 @@ const expectSchema = z
     priceMinor: money(0).optional(),
     priceMinorL: money(0).optional(),
     isActive: z.boolean().optional(),
+    // Any name the writer read: an older one may be longer than today's rule.
+    name: z.string().max(500).optional(),
   })
   .strict();
 
+/** The menu form's name rule: trimmed, 1-120 characters. */
+const nameSchema = z.string().trim().min(1).max(PANEL_MENU_NAME_MAX);
+
 /**
  * A write from the panel. Every field but `id` and `actor` is optional and
- * at least one of the three sale fields must be there; what is absent is
+ * at least one of the four sale fields (the two prices, the state, the
+ * name) must be there; what is absent is
  * left as it is. The rules are the menu form's
  * (src/lib/admin/menu-item-schema.ts): whole kuruş, an M price above zero
  * (0 ₺ is a free cup, CAT-05), an L price of 0 for a single-size item, the
@@ -218,6 +233,7 @@ export const panelMenuChangeSchema = z
     priceMinor: money(1).optional(),
     priceMinorL: money(0).optional(),
     isActive: z.boolean().optional(),
+    name: nameSchema.optional(),
     actor: z.string().trim().min(1).max(PANEL_MENU_ACTOR_MAX),
     expect: expectSchema.optional(),
     branchPrice: z.unknown().optional(),
@@ -232,15 +248,25 @@ export type PanelMenuChange = Omit<
   branchPrice?: BranchPriceWrite;
 };
 
-/** The three sale fields a change may carry. */
+/**
+ * The sale fields a change may carry: the two prices, the state and, since
+ * 29 Kas 2026, the name (the customer's name on the site, the app and the
+ * till; LafPOS takes it from the menu as before).
+ */
 export type PanelMenuSaleFields = Partial<
-  Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive">
+  Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive" | "name">
+>;
+
+/** The stored item's fields a change is compared with. */
+type SaleView = Pick<
+  PanelMenuItem,
+  "priceMinor" | "priceMinorL" | "isActive" | "name"
 >;
 
 /**
  * Parses a write's raw JSON. On a refusal, the first field that broke a
  * rule (or "body" for a body that is not an object, "fields" when none of
- * the three is there): the panel shows which one. A `branchPrice` comes
+ * the four is there): the panel shows which one. A `branchPrice` comes
  * alone: with a sale field "branchPrice" (a branch's price is not the
  * item's), with `expect` "expect" (it guards the item's own fields; the
  * panel then tries once without it); a broken one names its key
@@ -259,7 +285,8 @@ export function parsePanelMenuChange(
     if (
       c.priceMinor !== undefined ||
       c.priceMinorL !== undefined ||
-      c.isActive !== undefined
+      c.isActive !== undefined ||
+      c.name !== undefined
     ) {
       return { ok: false, field: "branchPrice" };
     }
@@ -271,7 +298,8 @@ export function parsePanelMenuChange(
   if (
     c.priceMinor === undefined &&
     c.priceMinorL === undefined &&
-    c.isActive === undefined
+    c.isActive === undefined &&
+    c.name === undefined
   ) {
     return { ok: false, field: "fields" };
   }
@@ -284,6 +312,7 @@ export function saleFieldsOf(change: PanelMenuChange): PanelMenuSaleFields {
   if (change.priceMinor !== undefined) out.priceMinor = change.priceMinor;
   if (change.priceMinorL !== undefined) out.priceMinorL = change.priceMinorL;
   if (change.isActive !== undefined) out.isActive = change.isActive;
+  if (change.name !== undefined) out.name = change.name;
   return out;
 }
 
@@ -293,7 +322,7 @@ export function saleFieldsOf(change: PanelMenuChange): PanelMenuSaleFields {
  * value it already has writes nothing.
  */
 export function changedSaleFields(
-  current: Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive">,
+  current: SaleView,
   wanted: PanelMenuSaleFields,
 ): PanelMenuSaleFields {
   const out: PanelMenuSaleFields = {};
@@ -312,6 +341,10 @@ export function changedSaleFields(
   if (wanted.isActive !== undefined && wanted.isActive !== current.isActive) {
     out.isActive = wanted.isActive;
   }
+  // Exactly as typed (trimmed): "Iced latte" → "Iced Latte" is a change.
+  if (wanted.name !== undefined && wanted.name !== current.name) {
+    out.name = wanted.name;
+  }
   return out;
 }
 
@@ -324,7 +357,7 @@ export function changedSaleFields(
  * The L price compares as the panel reads it (0 for a single size).
  */
 export function staleSaleFields(
-  current: Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive">,
+  current: SaleView,
   fields: PanelMenuSaleFields,
   expected: PanelMenuSaleFields | undefined,
 ): Array<keyof PanelMenuSaleFields> {
@@ -351,6 +384,13 @@ export function staleSaleFields(
   ) {
     out.push("isActive");
   }
+  if (
+    fields.name !== undefined &&
+    expected.name !== undefined &&
+    expected.name !== current.name
+  ) {
+    out.push("name");
+  }
   return out;
 }
 
@@ -364,7 +404,7 @@ export function staleSaleFields(
  * `expect` existed.
  */
 export function saleWriteGuard(
-  current: Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive">,
+  current: SaleView,
   fields: PanelMenuSaleFields,
   expected: PanelMenuSaleFields | undefined,
 ): PanelMenuSaleFields | null {
@@ -378,6 +418,9 @@ export function saleWriteGuard(
   }
   if (fields.isActive !== undefined && expected.isActive !== undefined) {
     out.isActive = current.isActive;
+  }
+  if (fields.name !== undefined && expected.name !== undefined) {
+    out.name = current.name;
   }
   return Object.keys(out).length > 0 ? out : null;
 }

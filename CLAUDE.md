@@ -847,6 +847,11 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Panelin
   açtığı kalem Tuzla'nındır: öteki şubelerde Tükendi doğar. Ayrıntı
   `docs/PANEL-MENU.md` "Kalem açma".
+- **adını değiştirir** (29 Kas 2026): aynı `POST /api/panel/menu`'de `name`,
+  yalnız panelin anahtarıyla (kasanınki 403 `field: "name"`); `expect.name`
+  eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
+  `writes.name` ile duyurur. Sahip: ModPOS'taki adlar sitede, uygulamada ve
+  kasada aynı (boysuz). Ayrıntı `docs/PANEL-MENU.md` "Kalemin adı".
 - **kasaya işaret verir** (29 Kas 2026): imzalı `POST /api/panel/menu/mark
   {branch}`, yalnız panelin anahtarıyla (kasanınki 403); o şubenin Data
   Cache işaretini (`pos:panel-menu:<şube>`) oynatır, veritabanına dokunmaz.

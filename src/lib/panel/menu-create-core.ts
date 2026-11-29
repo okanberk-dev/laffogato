@@ -5,7 +5,7 @@ import { CATALOG_MONEY_MAX_MINOR } from "@/lib/utils/format";
 import { isTaxRate } from "@/lib/utils/kdv";
 
 import { HOME_BRANCH, siteBranches } from "./branches";
-import { PANEL_MENU_ACTOR_MAX } from "./menu-link-core";
+import { PANEL_MENU_ACTOR_MAX, PANEL_MENU_NAME_MAX } from "./menu-link-core";
 
 /**
  * The köşk's panel opening a menu item on this site (29 Kas 2026,
@@ -41,8 +41,8 @@ import { PANEL_MENU_ACTOR_MAX } from "./menu-link-core";
 /** A new item's colour (`hue`): the menu form's default for every category. */
 export const PANEL_MENU_CREATE_HUE = "cream";
 
-/** The longest name the menu form takes (menu-item-schema.ts). */
-export const PANEL_MENU_NAME_MAX = 120;
+/** The longest name the menu form takes (menu-link-core.ts, menu-item-schema.ts). */
+export { PANEL_MENU_NAME_MAX };
 
 /** The longest description the panel may send. */
 export const PANEL_MENU_DESC_MAX = 500;
