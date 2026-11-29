@@ -633,6 +633,7 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
       branch: true,
       branchPrice: true,
       create: true,
+      name: true,
     });
     const ids = (body.items as { id: string }[]).map((i) => i.id);
     // Menünün sırası: Latte (4), Iced Latte (9), yeni kalem (10), sonra tatlı.
