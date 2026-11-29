@@ -157,6 +157,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       expect: true,
       branch: true,
       branchPrice: true,
+      // Kalem açma ucu (29 Kas 2026, tests/sube/menu-items-route.test.ts).
+      create: true,
     });
     const byId = new Map(
       (body.items as { id: string }[]).map((i) => [i.id, i]),

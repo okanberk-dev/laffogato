@@ -55,13 +55,28 @@ export const PANEL_MENU_ACTOR_MAX = 80;
  * Tuzla, LafPOS: its `LAFPOS_BRANCHES`). `branchPrice` (23 Kas 2026): the
  * panel may set a branch's own selling price from an instant on
  * (branch-prices-core.ts); lafmaliyet offers its branch prices only after
- * a read that carried it.
+ * a read that carried it. `create` (29 Kas 2026) is a route, not a field:
+ * `POST /api/panel/menu/items` opens an item (menu-create-core.ts); the
+ * panel offers "Sitede de satılsın" only after a read that carried it.
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
   branch: true,
   branchPrice: true,
+  create: true,
 } as const;
+
+/**
+ * The site's menu categories as the read lists them (`categories`, 29 Kas
+ * 2026): key and the site's own label, in the menu's order. The panel's
+ * new product picks the site's category from these.
+ */
+export function panelMenuCategories(
+  keys: readonly string[],
+  labels: Readonly<Record<string, string>>,
+): Array<{ key: string; label: string }> {
+  return keys.map((key) => ({ key, label: labels[key] ?? key }));
+}
 
 /** One item as the panel reads it: prices, state and what names it. */
 export interface PanelMenuItem {

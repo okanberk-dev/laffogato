@@ -45,8 +45,11 @@ panelin ürün satırında durur:
 
 `(siteMenuId, siteMenuSlot)` panelde benzersizdir. Bağlı olmayan ürün yalnız
 paneldedir (Su, Damla Soda gibi), sitede olup panelde bağlısı olmayan kalem
-yalnız sitededir. Yeni kalem iki yanda da elle açılır: bağlantı ürün
-**oluşturmaz**, panelin eşleştirme ekranı iki yandaki eşsizleri listeler.
+yalnız sitededir. Eşitleme ürün **oluşturmaz**, panelin eşleştirme ekranı
+iki yandaki eşsizleri listeler. Yeni kalem sitede elle ya da 29 Kasım
+2026'dan beri **panelden** açılır: panel önce sitede kalemi açar
+(`POST /api/panel/menu/items`, aşağıda "Kalem açma"), sonra kendi ürününü
+ona bağlı açar.
 
 Bağlama anında sitedeki değer geçerli olur (panel ürünün fiyatını ve menü
 durumunu sitedekine çeker). Panelin fiyatı istenirse bağladıktan sonra panelde
@@ -126,7 +129,12 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
          "updatedAt": "2026-10-20T08:00:00.000Z"
        }
      ],
-     "writes": { "expect": true, "branch": true, "branchPrice": true }
+     "homeBranch": "tuzla",
+     "categories": [
+       { "key": "matcha", "label": "Matcha Bar" },
+       { "key": "espresso", "label": "Espresso" }
+     ],
+     "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true }
    }
    ```
 
@@ -145,6 +153,13 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    bütün şubelerin fiyat satırları da gelir (`branchPrices`). Tuzla'nın
    okuması (şube söylemeyen panel) eskisi gibidir: kalemler aynı on alan,
    taban fiyat. Ayrıntı aşağıda "Şube fiyatı".
+
+   29 Kasım 2026'dan beri en üstte iki alan daha (iki anahtarla da; ekleme,
+   `version` 1 kalır): `homeBranch` uygulamanın ve webin şubesi
+   (`HOME_BRANCH`, `"tuzla"`), `categories` sitenin menü kategorileri
+   `[{key, label}]`, menünün sırasıyla (`MENU_CATEGORY_KEYS`; panelin yeni
+   ürünü sitenin kategorisini buradan seçtirir). `writes.create`: kalem açma
+   ucu var (aşağıda "Kalem açma"); bir istek alanı değil, uçtur.
 
    Bütün kalemler, satışta olmayanlar da (panel bağlıyı gizlemek için onu da
    görmeli). `writes` yazma ucunun ilk sürümden sonra kabul ettiği isteğe
@@ -272,6 +287,70 @@ Kaydederken (`updateMenuItem`):
 Bu değişiklik yayına çıkmadan önce açılmış bir sekme gizli alanları
 göndermez; onun kaydı eskisi gibi bütün satırı yazar. Kurallar `tests/menu-sale-guard.test.ts`,
 gerçek Postgres'e karşı `tests/db-integration-panel-menu.test.ts`.
+
+## Kalem açma: panelden (29 Kas 2026)
+
+Sahip panelde (ladmin) ürün ekledi, kasaya yansımadı: panel ürünü yalnız kendi
+veritabanında açıyordu, kasa ise menüyü siteden alır. Artık panel yeni ürünü
+önce sitede açar, sonra kendi ürününü ona bağlı açar (lafmaliyet tarafı ayrı
+PR). Panel bu yolu yalnız okumada `writes.create` gördüyse önerir.
+
+```
+POST https://laffogato.net/api/panel/menu/items
+{"requestId":"7f9c2b1e-4d3a-4c5b-9e8f-0a1b2c3d4e5f","actor":"Selin","name":"Fıstıklı Latte",
+ "categoryKey":"espresso","priceMinor":19000,"priceMinorL":21000,"taxRatePct":null,"onMenu":true}
+```
+
+- **Yalnız panelin anahtarı.** İmza menü ucununki. Kasanın anahtarı (önceki
+  değeri de) imzası doğrulandıktan sonra 403 `{"error":"forbidden"}`: gövde
+  ayrıştırılmaz, veritabanından hiçbir şey okunmaz. Panelin anahtarı yoksa
+  503 `not_configured`. Gövde en çok 4 KB (413).
+- **Şema katı** (`src/lib/panel/menu-create-core.ts`; bilinmeyen alan 400,
+  `field` o alanın adı):
+
+  | Alan | Kural |
+  | --- | --- |
+  | `requestId` | UUID, zorunlu; panelin ürettiği, pencere açıkken sabit. Küçük harfe çevrilir |
+  | `actor` | 1–80, kırpılır; olay kaydına `panel:<ad>` |
+  | `name` | 1–120, kırpılır (sitenin formu gibi) |
+  | `categoryKey` | Sitenin kategorilerinden biri (`categories`) |
+  | `priceMinor` | Kuruş tam sayı, 0'dan büyük, en çok `CATALOG_MONEY_MAX_MINOR` |
+  | `priceMinorL` | İsteğe bağlı, kuruş; `0` (varsayılan) tek boy |
+  | `taxRatePct` | İsteğe bağlı; `null` (varsayılan) menünün oranı, yoksa 0–100 tam sayı (sitenin `isTaxRate` kuralı) |
+  | `onMenu` | İsteğe bağlı, varsayılan `true`; `false` taslak açar (menüde görünmez) |
+  | `desc` | İsteğe bağlı, en çok 500, kırpılır |
+
+- **Kalem sitenin kendi çekirdeğiyle açılır** (`createMenuItem`): kimlik
+  menünün sayacından (`next_seq('mnu')`), görsel yok, etiket yok, alerjen
+  `null` ("girilmedi"), renk formun varsayılanı (`cream`), sahne yok, sıra
+  kategorinin sonu (en büyük Sıra + 1; boş kategoride 0). `onMenu` ise fiyat
+  listesi işareti (`menuPricesChangedAt`) düşer, sitenin formundaki gibi.
+  Yazım `pub:menu`'yu veri katmanında düşürür: site, `/masa` QR menüsü ve
+  uygulama kalemi gösterir, panele ping gider, kasaların menü işareti oynar.
+  Olay kaydı `create`, `panel:<ad>`, verisinde `requestId`.
+- **Yanıt** 201 `{"item": {...}, "created": true}`; `item` okumadaki biçim
+  (Tuzla'nın, panelin okuması).
+- **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (Türkçe büyük / küçük
+  harf, i ailesi ve boşluk farkı gözetmeden, `menuNameKey`; menüde olmayan
+  kalem de sayılır) kalem açılmaz:
+  - o kalemin `create` olay kaydı **aynı `requestId`**'yi taşıyorsa istek
+    ilk denemenin tekrarıdır (yanıtı kaybolmuş): 200
+    `{"item": {...}, "created": false}`, hiçbir şey yazılmaz;
+  - değilse 409 `{"error":"duplicate_name","item":{...}}`.
+- **Göç yok (bilerek).** Tasarım belgesi `requestId`'yi `menu_items`'ta
+  benzersiz bir sütunda (`createdRequestId`) istiyordu; canlı sitede şema
+  değişikliği gereksiz risk sayıldı. Tekrar güvenliği olay kaydı ve aynı ad
+  kuralıyla sağlanır. Bunun bedeli: aynı istek **aynı anda** iki kez gelirse
+  (ilki daha yazılmadan) iki kalem açılabilir; panel aynı pencereden ancak
+  zaman aşımından (8 sn) sonra yeniden gönderir. Olay kaydı yazılamamışsa
+  tekrar 409 alır; panel bunu, sonucu bilinmeyen bir denemenin ardından
+  "ilk denemede açılmış" sayar ve dönen kaleme bağlar.
+- Öteki hatalar: 400 `{"error":"invalid","field"}` (bozuk gövde
+  `field: "body"`), 401, 503 `unavailable`.
+
+Testler `tests/sube/menu-items-route.test.ts` (uç, veri katmanı taklit) ve
+`tests/sube/menu-items-db.test.ts` (`TEST_DATABASE_URL` ile gerçek Postgres:
+uygulamanın ve sitenin menüsünde görünme).
 
 ## Şube: Satışta / Tükendi şubeye göre (21 Kas 2026)
 
@@ -482,7 +561,8 @@ günceller; Kafe menüsü sayfası, son değişiklik girilen günden yeniyse
   kopyadır; iki depo da ona ulaşamaz. Fiyat değişince kasada elle
   güncellenir. Panelin aylık POS raporu ürünleri POS adıyla eşler
   (`pos_mappings`), bu bağlantıdan etkilenmez.
-- **Kalem açmak / silmek, ad ve kategori.** Bilerek elle (yukarıda).
+- **Kalem silmek, ad ve kategori.** Bilerek elle (yukarıda). Kalem açmak
+  29 Kasım 2026'dan beri panelden de (yukarıda "Kalem açma").
 - **Boy boy satış durumu.** Sitede yok; eklenmesi uygulama sözleşmesini
   (`docs/API-MOBILE.md`) değiştirir. Şubeye göre Satışta / Tükendi
   (yukarıda "Şube") ve şubeye göre fiyat (yukarıda "Şube fiyatı") var.

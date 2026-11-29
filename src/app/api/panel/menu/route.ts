@@ -28,6 +28,7 @@ import {
   PANEL_MENU_VERSION,
   PANEL_MENU_WRITES,
   panelAuditActor,
+  panelMenuCategories,
   parsePanelMenuChange,
   saleFieldsOf,
   saleWriteGuard,
@@ -68,7 +69,9 @@ import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
  * - `GET /api/panel/menu`: every item, on the menu or not, in the
  *   whitelisted shape: id, name, category, prices, state, Sıra, updatedAt;
  *   and `writes: {expect: true}`, the optional request fields the write
- *   takes (menu-link-core `PANEL_MENU_WRITES`).
+ *   takes (menu-link-core `PANEL_MENU_WRITES`). Since 29 Kas 2026 also
+ *   `homeBranch`, `categories` (`[{key, label}]`, the menu's order) and
+ *   `writes.create`: the panel may open an item (`items/route.ts`).
  * - `POST /api/panel/menu` `{id, priceMinor?, priceMinorL?, isActive?,
  *   actor, expect?}`: one item's prices and/or state, by the menu form's
  *   rules. In this order: parse, the item, `single_size`, then only the
@@ -215,6 +218,12 @@ export async function GET(request: Request) {
       version: PANEL_MENU_VERSION,
       now: now.toISOString(),
       branch,
+      // The app's and the web's branch: a till of another branch tells its
+      // own "Tükendi" from the site's by it (29 Kas 2026).
+      homeBranch: HOME_BRANCH,
+      // The site's categories in the menu's order: the panel's new product
+      // picks one (`writes.create`, POST /api/panel/menu/items).
+      categories: panelMenuCategories(MENU_CATEGORY_KEYS, MENU_CATEGORY_LABELS),
       items: sortForPanelMenu(
         items.map((item) =>
           shape(item, branch, byItem.get(item.id) ?? [], now),
