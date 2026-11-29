@@ -182,6 +182,7 @@ sipariş yazılmaz ya da kapanmaz; menüde Satışta bilgisine dokunulmaz). Kara
 | `POST /api/panel/orders/stage` | açar             | açar               | Hazırlanıyor / Hazır / Teslim edildi                                                                                                                                                            |
 | `POST /api/panel/calls/ack`    | açar             | açar               | Masadan garson çağrısına "Gördüm" (6 Kas 2026; çağrılar `GET /api/panel/orders`'ın `calls` alanında, `docs/PANEL-ORDERS.md` "Masa çağrıları"); olay kaydında `lafpos:<ad>`                       |
 | `GET /api/pos/orders/version`  | açmaz (401)      | açar               | Sipariş, menü ve karaoke sürüm sinyali; sipariş ve menü kendi şubesinin (aşağıda)                                                                                                               |
+| `POST /api/panel/menu/mark`    | açar             | açmaz (403)        | LafPOS'un işi değil: panel bir şubenin menüsünü yazınca o şubenin `panel` işaretini oynatır (`docs/PANEL-MENU.md` "Menü işareti")                                                              |
 | `GET /api/panel/karaoke`       | açar             | açar               | Karaoke odası: sitedeki rezervasyonlar (saat, kişi, ad, not, ödeme durumu), `karaoke` değişince. LafPOS'un anahtarıyla yalnız dünden yarına (İstanbul); daha genişi 403 `forbidden`             |
 | `GET /api/panel/sales`         | açar             | açmaz              | LafPOS'un işi değil                                                                                                                                                                             |
 | `PUT /api/panel/tables`        | açmaz (401)      | açar               | Masa QR kodları: LafPOS'un bastığı kartların kodunu `cafe_tables`'a ekler ya da adını / etkinliğini günceller (aşağıda "Masa kodları")                                                          |
@@ -232,7 +233,8 @@ x-laf-signature: v1=<hex>
 {
   "version": "3f9a0c4b7d2e1a6845c0b9e7d1f2a3c4",
   "karaoke": "mh7x2k3a-3k8d1q0z9w2a",
-  "menu": "9c1e2b7a0d4f5e6a8b3c2d1e0f9a8b7c"
+  "menu": "9c1e2b7a0d4f5e6a8b3c2d1e0f9a8b7c",
+  "panel": "mik2p9q0-1x7c3v5b8n0m"
 }
 ```
 
@@ -297,6 +299,19 @@ x-laf-signature: v1=<hex>
   herkese açık menünün 15 dakikalık yoklamasıyla gelir. Önbellek yoksa alan
   hiç gönderilmez (her soruda yeni bir değer menüyü 20 saniyede bir
   eşitletirdi).
+- `panel` (29 Kas 2026; lafmaliyet `docs/planlar/kasa-menu-panelden.md`
+  §3.5, taşıyıcı A) şubenin **panel menü işaretidir**
+  (`readPanelMenuMarker`, şube başına etiket `pos:panel-menu:<şube>`): köşkün
+  paneli (ladmin) o şubenin menüsünü yazınca imzalı `POST
+  /api/panel/menu/mark {branch}` atar (`docs/PANEL-MENU.md` "Menü işareti"),
+  site yalnız o şubenin etiketini düşürür, sonraki soru yeni değeri alır.
+  Kasa değer değişince panelin menü ucunu (`GET /api/panel/pos/menu`,
+  ladmin) koşullu çeker. Özet değil işaretin kendisidir: hiçbir şey
+  okunmaz, **veritabanına hiç gitmez**; başka şubenin işareti ve sitenin
+  kendi menü yazımı (`pub:menu`) onu oynatmaz, o da `menu`'yü oynatmaz.
+  Önbellek yoksa alan hiç gönderilmez (`menu` gibi); alanı tanımayan kasa
+  yok sayar, alanı görmeyen kasa (eski site ya da geri alınmış) panelin
+  menüsünü öteki taşıyıcılardan öğrenir.
 - Panel hesaplarının yazımı (`live:access`) bu değerleri değiştirmez; panelin
   kendi işaretleri değişir, LafPOS'unkiler değil.
 - Önbellek kapalıysa (`LAF_DATA_CACHE=off`) ya da okunamıyorsa her yanıtta iki
@@ -306,7 +321,7 @@ x-laf-signature: v1=<hex>
 
 | Durum | Gövde                           | Ne zaman                                                      |
 | ----- | ------------------------------- | ------------------------------------------------------------- |
-| 200   | `{"version":"…","karaoke":"…","menu":"…"}` | `menu` önbellek yokken yok                         |
+| 200   | `{"version":"…","karaoke":"…","menu":"…","panel":"…"}` | `menu` ve `panel` önbellek yokken yok  |
 | 400   | `{"error":"invalid","field":"branch"}`   | `branch` bozuk ya da bilinmeyen (23 Kas 2026)        |
 | 401   | `{"error":"unauthorized"}`      | İmza yok, yanlış (panelin anahtarı da) ya da 5 dakikadan eski |
 | 403   | `{"error":"forbidden","field":"branch"}` | LafPOS'un anahtarı o şube adına konuşamaz (23 Kas 2026) |

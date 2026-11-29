@@ -852,6 +852,11 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
   `writes.name` ile duyurur. Sahip: ModPOS'taki adlar sitede, uygulamada ve
   kasada aynı (boysuz). Ayrıntı `docs/PANEL-MENU.md` "Kalemin adı".
+- **kasaya işaret verir** (29 Kas 2026): imzalı `POST /api/panel/menu/mark
+  {branch}`, yalnız panelin anahtarıyla (kasanınki 403); o şubenin Data
+  Cache işaretini (`pos:panel-menu:<şube>`) oynatır, veritabanına dokunmaz.
+  Kasa onu sürüm sinyalindeki `panel` alanında görür ve menüyü panelden
+  çeker. Ayrıntı `docs/PANEL-MENU.md` "Menü işareti".
 
 Eski görüntüden yapılan yazım yenisini ezmez (28 Eki 2026): GET
 `writes: {expect: true}` duyurur, panel yazdığı alanların gördüğü değerini

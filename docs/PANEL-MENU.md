@@ -406,6 +406,40 @@ POST https://laffogato.net/api/panel/menu
 Testler `tests/sube/menu-rename-route.test.ts` (uç ve çekirdek, veri katmanı
 taklit).
 
+## Menü işareti: panelden kasaya (29 Kas 2026)
+
+Kasa menüyü panelden alacak (lafmaliyet `docs/planlar/kasa-menu-panelden.md`);
+panel bir şubenin menüsünü yazınca o şubenin kasası bunu yeni bir yoklama
+olmadan, sitenin 20 saniyelik sürüm sinyalinden öğrenir (§3.5 taşıyıcı A).
+
+```
+POST https://laffogato.net/api/panel/menu/mark
+{"branch":"marina"}
+```
+
+- **Yalnız panelin anahtarı.** İmza menü ucununki. Kasanın anahtarı (önceki
+  değeri de) imzası doğrulandıktan sonra 403 `{"error":"forbidden"}`: gövde
+  ayrıştırılmaz, hiçbir işaret oynamaz (çalınan kafe makinesi her kasaya
+  çekim yaptıramasın). Panelin anahtarı yoksa 503 `not_configured`; imza
+  yok, yanlış ya da eski 401. Gövde en çok 1 KB (413).
+- **Şube** `chooseBranch` kuralıyla (yukarıda "Şube"): bozuk ya da
+  `SITE_BRANCHES`'ta olmayan 400 `{"error":"invalid","field":"branch"}`;
+  söylenmezse panelin varsayılanı (Tuzla). Nesne olmayan ya da bozuk gövde
+  400 `field: "body"`. Öteki alanlar yok sayılır (sonraki panel ekleyebilir).
+- Site yalnız o şubenin işaretini oynatır (Data Cache etiketi
+  `pos:panel-menu:<şube>`): 200 `{"ok":true}`. **Veritabanına dokunmaz**:
+  okuma da yazım da yok, olay kaydı da yok (işaret veri taşımaz, panel kendi
+  yazımını kendi kaydında tutar). Kasa işareti sürüm sinyalindeki `panel`
+  alanında görür (`docs/LAFPOS.md` "Sipariş sürüm sinyali") ve panelin menü
+  ucunu koşullu çeker.
+- **Tekrar zararsız.** Aynı istek iki kez gelirse işaret iki kez oynar; kasa
+  koşullu çektiği için en çok bir 304'e mal olur.
+- Önbellek kapalıyken (`LAF_DATA_CACHE=off`) istek yine 200 alır ama hiçbir
+  şey değişmez; sinyal o zaman `panel` göndermez, kasa öteki taşıyıcılara
+  düşer. Geri alınırsa uç 404 olur, panel bunu yutar (yazımı bozmaz).
+
+Testler `tests/sube/panel-menu-mark.test.ts`.
+
 ## Şube: Satışta / Tükendi şubeye göre (21 Kas 2026)
 
 Sahibin 4 Kasım 2026 kararı (lafmaliyet `docs/SUBE.md`): "Satışta / Tükendi"

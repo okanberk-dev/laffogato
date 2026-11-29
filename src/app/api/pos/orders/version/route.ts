@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   newChangeMarker,
   readBranchMarker,
+  readPanelMenuMarker,
   readPosKaraokeMarker,
   readPosMenuMarker,
   readPosOrdersMarker,
@@ -70,6 +71,15 @@ import {
  * nothing here: LafPOS syncs then by the read's `nextPriceAt`.
  * `karaoke` stays global: the room is Tuzla's, and another branch's
  * karaoke read is answered without the database.
+ *
+ * `panel` (29 Kas 2026; lafmaliyet docs/planlar/kasa-menu-panelden.md §3.5,
+ * carrier A) is the branch's own panel-menu marker
+ * (change-marker.ts `readPanelMenuMarker`): it moves when the köşk's panel
+ * signs `POST /api/panel/menu/mark` for this branch after writing its menu,
+ * and the till then pulls the panel's menu for the branch. It is the marker
+ * itself, not a digest: nothing is read for it, ever, and another branch's
+ * mark leaves it as it was. Absent when the cache cannot say, like `menu`.
+ * Added, not swapped in: a till that does not know it ignores it.
  *
  * When the cache cannot say (`LAF_DATA_CACHE=off`, a failing cache, or off
  * under test), every answer is a new token: LafPOS then pulls on every ask.
@@ -175,10 +185,11 @@ export async function GET(request: Request) {
   const { branch } = choice;
   const now = new Date();
   // The global markers first, then the branch's digests under them.
-  const [ordersMarker, karaoke, menuMarker] = await Promise.all([
+  const [ordersMarker, karaoke, menuMarker, panel] = await Promise.all([
     readPosOrdersMarker(),
     readPosKaraokeMarker(),
     readPosMenuMarker(),
+    readPanelMenuMarker(branch),
   ]);
   const [orders, menu] = await Promise.all([
     ordersMarker
@@ -209,6 +220,9 @@ export async function GET(request: Request) {
       // No cache: no marker (a fresh token every ask would sync the menu
       // every 20 seconds); LafPOS keeps its 15-minute poll
       ...(menu ? { menu } : {}),
+      // The branch's panel-menu marker, the same rule: no cache, no field
+      // (the till then learns of the panel's menu from its other carriers)
+      ...(panel ? { panel } : {}),
     },
     { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
   );
