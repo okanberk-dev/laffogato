@@ -8,7 +8,7 @@ import {
   randomUUID,
 } from "node:crypto";
 
-import type { ParasutConfig } from "./config";
+import type { ParasutApi, ParasutConfig } from "./config";
 import { maskText, MAX_PDF_BYTES } from "./invoice-core";
 
 /**
@@ -16,6 +16,11 @@ import { maskText, MAX_PDF_BYTES } from "./invoice-core";
  * panel's live-proven read-only client (RiosenBeq/lafmaliyet
  * src/server/parasut/client.ts), with writes added:
  *
+ * - Two ways in. A branch's OAuth connection (Authorization Code + PKCE,
+ *   29 Nov 2026): the access token comes from `deps.auth` (oauth.ts), which
+ *   keeps and refreshes the session; nothing below about passwords runs.
+ *   Without it, the login of before, unchanged, until Paraşüt closes it on
+ *   10 Dec 2026:
  * - OAuth2 "password" grant, refreshed with "refresh_token". Paraşüt hands
  *   a new refresh token on every refresh (rotation), so the newest one is
  *   written at once, sealed (AES-256-GCM, key derived from the Paraşüt
@@ -63,8 +68,19 @@ export interface TokenStore {
   ): Promise<boolean>;
 }
 
+/**
+ * Where a connected branch's access token comes from (oauth.ts). `force`
+ * after a 401: the token just used is refused, another one is needed.
+ */
+export interface AccessTokenSource {
+  accessToken(force?: boolean): Promise<string>;
+}
+
 export interface ParasutDeps {
-  tokens: TokenStore;
+  /** The password login's sealed token (invoice_state); unused with `auth`. */
+  tokens?: TokenStore;
+  /** A branch's OAuth session: when given, the password is never sent. */
+  auth?: AccessTokenSource;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -92,6 +108,25 @@ export class ParasutError extends Error {
 
 /** /oauth/token refused: wrong password or client. Not retried. */
 export class ParasutAuthError extends ParasutError {}
+
+/**
+ * The refresh token is no longer good (`invalid_grant`): the permission was
+ * stopped in Paraşüt, 30 days went by without a refresh, or the client
+ * secret was renewed. The stored session is deleted and a person connects
+ * the account again (oauth.ts).
+ */
+export class ParasutRevokedError extends ParasutAuthError {}
+
+/** No way in to Paraşüt for this invoice: a person has to connect an account. */
+export class ParasutNotConnectedError extends ParasutAuthError {
+  constructor(message: string) {
+    super(message, 401);
+  }
+}
+
+/** What a refused password login is told since the closing date is known. */
+export const PASSWORD_LOGIN_HINT =
+  "Paraşüt kullanıcı adı ve şifreyle girişi 10 Aralık 2026'da kapatıyor: Faturalar › Paraşüt bağlantısı'ndan hesabı bağla.";
 
 /** The run's time is up; it resumes where it stopped next time. */
 export class ParasutDeadlineError extends ParasutError {
@@ -217,7 +252,7 @@ export class ParasutClient {
   private readonly now: () => number;
 
   constructor(
-    private readonly cfg: ParasutConfig,
+    private readonly cfg: ParasutConfig | ParasutApi,
     private readonly deps: ParasutDeps,
   ) {
     this.doFetch = deps.fetch ?? ((...a) => fetch(...a));
@@ -281,9 +316,24 @@ export class ParasutClient {
 
   // ── token ───────────────────────────────────────────────────────────────
 
+  /** The password login's credentials; a client without them has none. */
+  private get login(): ParasutConfig {
+    if (!("password" in this.cfg)) {
+      throw new ParasutNotConnectedError("Paraşüt hesabı bağlı değil.");
+    }
+    return this.cfg;
+  }
+
+  private get tokens(): TokenStore {
+    if (!this.deps.tokens) {
+      throw new ParasutNotConnectedError("Paraşüt hesabı bağlı değil.");
+    }
+    return this.deps.tokens;
+  }
+
   private async loadStored(): Promise<StoredToken | null> {
-    const sealed = await this.deps.tokens.read(TOKEN_KEY);
-    return sealed ? openToken(this.cfg, sealed) : null;
+    const sealed = await this.tokens.read(TOKEN_KEY);
+    return sealed ? openToken(this.login, sealed) : null;
   }
 
   private async requestToken(
@@ -301,8 +351,8 @@ export class ParasutClient {
           Accept: "application/json",
         },
         body: new URLSearchParams({
-          client_id: this.cfg.clientId,
-          client_secret: this.cfg.clientSecret,
+          client_id: this.login.clientId,
+          client_secret: this.login.clientSecret,
           redirect_uri: "urn:ietf:wg:oauth:2.0:oob",
           ...params,
         }).toString(),
@@ -310,8 +360,9 @@ export class ParasutClient {
     );
     const body = await res.text();
     if (!res.ok) {
+      const refused = res.status === 400 || res.status === 401;
       throw new ParasutAuthError(
-        parasutErrorText(res.status === 400 ? 401 : res.status, body),
+        `${parasutErrorText(refused ? 401 : res.status, body)}${refused ? ` ${PASSWORD_LOGIN_HINT}` : ""}`,
         res.status,
         { requestId: res.headers.get("x-request-id") ?? undefined },
       );
@@ -327,11 +378,11 @@ export class ParasutClient {
       access: j.access_token,
       refresh: j.refresh_token ?? null,
       expiresAt: created + (j.expires_in ?? 7200) * 1000,
-      clientId: this.cfg.clientId,
-      username: this.cfg.username,
+      clientId: this.login.clientId,
+      username: this.login.username,
     };
     // At once: the refresh token just spent is gone at Paraşüt.
-    await this.deps.tokens.write(TOKEN_KEY, sealToken(this.cfg, token));
+    await this.tokens.write(TOKEN_KEY, sealToken(this.login, token));
     return token;
   }
 
@@ -341,6 +392,8 @@ export class ParasutClient {
 
   /** The access token; `force` after a 401. */
   async accessToken(force = false): Promise<string> {
+    // A connected branch: its session is kept and refreshed by oauth.ts.
+    if (this.deps.auth) return this.deps.auth.accessToken(force);
     if (!force) {
       this.token ??= await this.loadStored();
       if (this.fresh(this.token)) return this.token.access;
@@ -351,7 +404,7 @@ export class ParasutClient {
     let held = false;
     for (let i = 0; i < 10; i += 1) {
       const now = this.now();
-      held = await this.deps.tokens.lease(
+      held = await this.tokens.lease(
         TOKEN_LEASE_KEY,
         this.owner,
         new Date(now).toISOString(),
@@ -388,15 +441,15 @@ export class ParasutClient {
       }
       this.token = await this.requestToken({
         grant_type: "password",
-        username: this.cfg.username,
-        password: this.cfg.password,
+        username: this.login.username,
+        password: this.login.password,
       });
       return this.token.access;
     } finally {
       if (held) {
         const now = new Date(this.now()).toISOString();
         // Released by expiring it now.
-        await this.deps.tokens
+        await this.tokens
           .lease(TOKEN_LEASE_KEY, this.owner, now, now)
           .catch(() => false);
       }

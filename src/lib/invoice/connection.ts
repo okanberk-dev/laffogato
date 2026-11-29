@@ -1,55 +1,64 @@
-// "Paraşüt bağlantısını sına" on Faturalar: one login with the site's own
-// credentials and one read of the company, so the operator knows the
-// variables in Vercel are right before the first order needs them. It cuts
-// nothing, writes nothing in Paraşüt and works whatever EARSIV_MODE is. The
-// answer names what is wrong, never a value.
+// "Paraşüt bağlantısını sına" on Faturalar: one read of the company with the
+// account a branch's invoices would use now (its own connection, the home
+// branch's, or the password login of before; access-core.ts), so the
+// operator knows it works before the first order needs it. It cuts nothing,
+// writes nothing in Paraşüt and works whatever EARSIV_MODE is. The answer
+// names what is wrong, never a value.
 
-import { PARASUT_ENV, parasutReadConfig } from "./config";
+import { branchLabel } from "@/lib/panel/branches";
+
+import type { AccessChoice } from "./access-core";
 import { maskText } from "./invoice-core";
 import {
   ParasutAuthError,
-  ParasutClient,
   ParasutError,
-  type ParasutDeps,
+  type ParasutClient,
 } from "./parasut-client";
 
-type Env = Record<string, string | undefined>;
-
-export type ParasutCheck = { ok: true } | { ok: false; error: string };
+export type ParasutCheck =
+  | { ok: true; message: string }
+  | { ok: false; error: string };
 
 /** How long the check may take before it gives up. */
 const CHECK_BUDGET_MS = 20_000;
 
+/** What `InvoiceAccess` offers the check (access.ts). */
+export interface CheckAccess {
+  choose(row: null, branch: string): Promise<AccessChoice>;
+  clientFor(
+    row: null,
+    branch: string,
+  ): Promise<Pick<ParasutClient, "companyId" | "setDeadline" | "request">>;
+}
+
+function via(choice: Extract<AccessChoice, { ok: true }>, branch: string) {
+  if (choice.via === "password") return "eski kullanıcı adı ve şifreyle giriş";
+  return choice.branch === branch
+    ? `${branchLabel(branch)} şubesinin bağlantısı`
+    : `${branchLabel(choice.branch)} şubesinin bağlantısı (${branchLabel(branch)} kendi hesabını bağlamadı)`;
+}
+
 export async function checkParasutConnection(
-  env: Env,
-  deps: ParasutDeps,
+  access: CheckAccess,
+  branch: string,
+  now: () => number = Date.now,
 ): Promise<ParasutCheck> {
-  const cfg = parasutReadConfig(env);
-  if (!cfg) {
-    const missing = PARASUT_ENV.filter(
-      (name) => !String(env[name] ?? "").trim(),
-    );
-    return {
-      ok: false,
-      error:
-        missing.length > 0
-          ? `Paraşüt bilgileri eksik: ${missing.join(", ")}.`
-          : "PARASUT_BASE_URL https ile başlayan bir sunucu adresi olmalı.",
-    };
-  }
-  const client = new ParasutClient(cfg, deps);
-  client.setDeadline((deps.now ?? Date.now)() + CHECK_BUDGET_MS);
+  const choice = await access.choose(null, branch);
+  if (!choice.ok) return { ok: false, error: choice.message };
   try {
-    // The smallest read that needs both the login and the company.
+    const client = await access.clientFor(null, branch);
+    client.setDeadline(now() + CHECK_BUDGET_MS);
+    // The smallest read that needs both the sign-in and the company.
     await client.request("GET", "contacts", { query: { "page[size]": 1 } });
-    return { ok: true };
+    return {
+      ok: true,
+      message: `Paraşüt bağlantısı çalışıyor (${via(choice, branch)}): giriş yapıldı ve ${client.companyId} numaralı firma okunabildi.`,
+    };
   } catch (err) {
+    // A refused sign-in, or a session that is gone: the sentence is the
+    // client's own (which value to check, or "yeniden bağla").
     if (err instanceof ParasutAuthError) {
-      return {
-        ok: false,
-        error:
-          "Paraşüt girişi reddedildi: kullanıcı adı, şifre ya da uygulama kimliği / sırrı yanlış.",
-      };
+      return { ok: false, error: maskText(err.message) };
     }
     if (
       err instanceof ParasutError &&
@@ -57,7 +66,7 @@ export async function checkParasutConnection(
     ) {
       return {
         ok: false,
-        error: `Giriş yapıldı ama ${cfg.companyId} numaralı firma okunamadı: PARASUT_COMPANY_ID'yi ve kullanıcının o firmaya erişimini kontrol et.`,
+        error: `Giriş yapıldı ama ${choice.companyId} numaralı firma okunamadı: firma numarasını ve Paraşüt'te bağlantıyı kuran kullanıcının "Uygulama Entegrasyonları" iznini kontrol et (Ayarlar › Kullanıcılar › Düzenle).`,
       };
     }
     const message = err instanceof Error ? err.message : String(err);

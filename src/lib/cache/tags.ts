@@ -185,6 +185,11 @@ export const TABLE_TAGS: Record<TableName, readonly CacheTag[]> = {
   // The /franchise form's applications (20261122135425): read live by
   // /admin/franchise only, never cached; the public page reads none.
   franchise_applications: NONE,
+  // Paraşüt OAuth connections per branch and the connections being made
+  // (20261129132500): read live by the invoice runner and Faturalar, never
+  // cached.
+  parasut_connections: NONE,
+  parasut_connect_requests: NONE,
 };
 
 /**

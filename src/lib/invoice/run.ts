@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AdminOrder } from "@/lib/admin/store";
 import type { KaraokeReservation } from "@/lib/mobile/karaoke-core";
+import { branchOf, KARAOKE_BRANCH } from "@/lib/panel/branches";
 import { LEGAL_TAX_RATES } from "@/lib/utils/kdv";
 
 import {
@@ -58,12 +59,12 @@ import {
 } from "./invoice-core";
 import {
   ParasutAuthError,
-  ParasutClient,
   ParasutDeadlineError,
   ParasutError,
   type JsonDocument,
   type JsonList,
   type JsonResource,
+  type ParasutClient,
 } from "./parasut-client";
 import {
   blankInvoice,
@@ -80,7 +81,14 @@ import {
  * panel's "Şimdi çalıştır".
  *
  * Off (EARSIV_MODE unset or "off") it does nothing at all, the database
- * included. Misconfigured it records the problem and does nothing else.
+ * included. Misconfigured, or with no way in to Paraşüt at all (no branch
+ * connected and no password login), it records the problem and does nothing
+ * else.
+ *
+ * Each row is cut from its own branch's Paraşüt account (access-core.ts):
+ * the order's branch's connection, else the home branch's, else the
+ * password login of before. An account that refuses stops its own rows
+ * only; the other branches' rows go on.
  *
  * Each claimed row walks the same steps; every Paraşüt id is written the
  * moment it is known, so a run that stops anywhere resumes from the last
@@ -100,7 +108,7 @@ export interface InvoiceDeps {
   production: boolean;
   now: () => Date;
   store: InvoiceStore;
-  client: (cfg: EarsivConfig) => InvoiceClient;
+  access: (cfg: EarsivConfig) => InvoiceAccounts | Promise<InvoiceAccounts>;
   mail: (
     mail: InvoiceMail,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -123,6 +131,26 @@ export type InvoiceClient = Pick<
   | "pdfUrl"
   | "downloadPdf"
 >;
+
+/**
+ * The Paraşüt accounts of a run (access.ts `InvoiceAccess`): one client per
+ * account, picked per row.
+ */
+export interface InvoiceAccounts {
+  /** No request of any client starts after this instant (epoch ms). */
+  setDeadline(at: number): void;
+  /** Accounts that could be used at all; 0 when there is no way in. */
+  accounts(): Promise<number>;
+  /**
+   * The client for a row of `branch`. Throws a ParasutAuthError when that
+   * invoice has no way in (its branch must be connected first).
+   */
+  clientFor(row: InvoiceRow, branch: string): Promise<InvoiceClient>;
+}
+
+/** No branch connected and no password login: said once, nothing is tried. */
+export const NO_PARASUT_ACCESS =
+  "Paraşüt hesabı bağlı değil: Faturalar › Paraşüt bağlantısı'ndan hesabı bağla. Hiçbir şey yapılmadı.";
 
 /** The invoice mail, as ./send.ts sends it. */
 export interface InvoiceMail {
@@ -498,6 +526,8 @@ export async function syncInvoices(
 // ─── One claimed row ───────────────────────────────────────────────────────
 
 interface Source {
+  /** The branch whose Paraşüt account cuts it (the order's; karaoke: Tuzla). */
+  branch: string;
   plan: InvoicePlan | null;
   lines: InvoiceLine[] | null;
   email: string;
@@ -530,6 +560,7 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
       order.shippedAt || order.completedAt || order.paidAt || "";
     const buyer = buyerOf(row);
     return {
+      branch: branchOf(order),
       plan,
       lines: orderInvoiceLines(order),
       // The wizard's invoice address, else the order's.
@@ -557,6 +588,7 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
   });
   const rate = await ctx.deps.karaokeRate();
   return {
+    branch: KARAOKE_BRANCH,
     plan,
     lines:
       plan && plan.amountMinor > 0
@@ -572,6 +604,17 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
     ref: dayLabel(booking.date),
     buyer: { kind: "consumer" },
   };
+}
+
+/**
+ * The branch of a row whose source is not loaded (an issued row held only
+ * for its mail): the order's, the home branch for a missing order, Tuzla
+ * for karaoke.
+ */
+async function rowBranch(ctx: Ctx, row: InvoiceRow): Promise<string> {
+  if (row.sourceKind !== "order") return KARAOKE_BRANCH;
+  const [order] = await ctx.deps.store.ordersByIds([row.sourceId]);
+  return branchOf(order);
 }
 
 /** Where a row goes back to when a run stops in the middle of it. */
@@ -592,9 +635,12 @@ interface RowOpts {
   rebuild?: boolean;
 }
 
+/** The Paraşüt account for a row of a branch (the run's `pick`). */
+type PickClient = (row: InvoiceRow, branch: string) => Promise<InvoiceClient>;
+
 async function processRow(
   ctx: Ctx,
-  client: InvoiceClient,
+  pick: PickClient,
   held: InvoiceRow,
   summary: RunSummary,
   opts: RowOpts = {},
@@ -614,7 +660,10 @@ async function processRow(
   };
 
   // An issued row is held only for its mail.
-  if (row.eDocumentId) return mailRow(ctx, client, row, save, release, summary);
+  if (row.eDocumentId) {
+    const client = await pick(row, await rowBranch(ctx, row));
+    return mailRow(ctx, client, row, save, release, summary);
+  }
 
   const source = await loadSource(ctx, row);
   if (!source) {
@@ -630,6 +679,7 @@ async function processRow(
   // No longer billable: a draft in Paraşüt goes, the row takes the plan.
   if (!plan || plan.status !== "due") {
     if (row.salesInvoiceId) {
+      const client = await pick(row, source.branch);
       const si = await readSalesInvoice(client, row.salesInvoiceId);
       if (si && activeEDocument(si)) {
         // Formalised in Paraşüt by hand meanwhile: that is the invoice.
@@ -679,6 +729,14 @@ async function processRow(
   }
   const expected = expectedTotalMinor(lines);
   const recipient = invoiceRecipient(source.email);
+
+  // The Paraşüt account: the branch's own connection, else the home
+  // branch's, else the password login. A row with records in Paraşüt stays
+  // in their company; the company is written before the first of them.
+  const client = await pick(row, source.branch);
+  if (row.parasutCompanyId !== client.companyId) {
+    await save({ parasutCompanyId: client.companyId });
+  }
 
   // 1. Contact.
   const contact: ContactInput = {
@@ -1446,6 +1504,15 @@ export async function runInvoicesWith(
   }
   const cfg = status.config;
   const deadline = started.getTime() + opts.budgetMs;
+  // No way in to Paraşüt at all: said, and nothing else is done (as with a
+  // missing variable before the connections existed).
+  const access = await deps.access(cfg);
+  const accounts = await access.accounts();
+  if (accounts === 0) {
+    summary.errors = [NO_PARASUT_ACCESS];
+    await deps.store.writeState(LAST_RUN_KEY, summary).catch(() => undefined);
+    return summary;
+  }
   const ctx: Ctx = {
     deps,
     cfg,
@@ -1467,11 +1534,21 @@ export async function runInvoicesWith(
     summary.errors.push("Sipariş ve rezervasyonlar taranamadı.");
   }
 
-  const client = deps.client(cfg);
-  client.setDeadline(deadline);
+  access.setDeadline(deadline);
   const limit = opts.limit ?? 40;
-  let authFailed = false;
-  while (summary.processed < limit && !authFailed) {
+  // An account that refused (a wrong password, a session that is gone) is
+  // not asked again in this run: its other rows fail at once, without a
+  // request. The run stops when every account has refused; while another
+  // is left, that branch's rows go on.
+  const refused = new Map<InvoiceClient, unknown>();
+  let used: InvoiceClient | null = null;
+  const pick: PickClient = async (row, branch) => {
+    const client = await access.clientFor(row, branch);
+    used = client;
+    if (refused.has(client)) throw refused.get(client);
+    return client;
+  };
+  while (summary.processed < limit && refused.size < accounts) {
     if (deadline - deps.now().getTime() < ROW_RESERVE_MS) {
       summary.more = true;
       break;
@@ -1485,12 +1562,17 @@ export async function runInvoicesWith(
     );
     if (!held) break;
     summary.processed += 1;
+    used = null;
     try {
-      const step = await processRow(ctx, client, held, summary);
+      const step = await processRow(ctx, pick, held, summary);
       if (step === "draft") summary.drafts += 1;
       if (step === "manual") summary.manual += 1;
       if (step === "failed") summary.failed += 1;
     } catch (err) {
+      const account: InvoiceClient | null = used;
+      if (err instanceof ParasutAuthError && account) {
+        refused.set(account, err);
+      }
       const settled = await settleError(deps, held, err);
       if (settled.kind === "lost") continue;
       if (settled.kind === "deadline") {
@@ -1498,9 +1580,10 @@ export async function runInvoicesWith(
         break;
       }
       if (settled.kind === "auth") {
-        authFailed = true;
-        summary.errors.push(settled.message);
-        break;
+        if (!summary.errors.includes(settled.message)) {
+          summary.errors.push(settled.message);
+        }
+        continue;
       }
       if (settled.step === "manual") summary.manual += 1;
       if (settled.step === "failed") summary.failed += 1;
@@ -1565,6 +1648,9 @@ export async function runInvoiceRowWith(
   }
   const cfg = status.config;
   const started = deps.now();
+  const access = await deps.access(cfg);
+  access.setDeadline(started.getTime() + opts.budgetMs);
+  const pick: PickClient = (row, branch) => access.clientFor(row, branch);
   const held = await deps.store.claimRow(
     opts.id,
     started.toISOString(),
@@ -1577,11 +1663,9 @@ export async function runInvoiceRowWith(
     carriers: await deps.store.carriers(),
     nowIso: () => deps.now().toISOString(),
   };
-  const client = deps.client(cfg);
-  client.setDeadline(started.getTime() + opts.budgetMs);
   const summary = emptySummary("admin", cfg.mode, started.toISOString());
   try {
-    const step = await processRow(ctx, client, held, summary, {
+    const step = await processRow(ctx, pick, held, summary, {
       approved: opts.action === "formalize",
       rebuild: opts.action === "rebuild" || opts.action === "request",
     });
@@ -1632,8 +1716,18 @@ async function productionDeps(): Promise<InvoiceDeps> {
     production: process.env.NODE_ENV === "production",
     now: () => new Date(),
     store: dbInvoiceStore,
-    client: (cfg) =>
-      new ParasutClient(cfg.parasut, { tokens: dbInvoiceStore.tokens }),
+    access: async (cfg) => {
+      const [{ InvoiceAccess }, { productionOAuthDeps }] = await Promise.all([
+        import("./access"),
+        import("./oauth"),
+      ]);
+      return new InvoiceAccess({
+        baseUrl: cfg.baseUrl,
+        legacy: cfg.parasut,
+        tokens: dbInvoiceStore.tokens,
+        oauth: await productionOAuthDeps(),
+      });
+    },
     mail: sendInvoiceEmail,
     siteUrl: SITE.url,
     karaokeRate: async () => {

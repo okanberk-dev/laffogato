@@ -160,6 +160,13 @@ export interface InvoiceRow {
   buyerEmail: string;
   /** Who asked for it in the wizard; '' = the automation. */
   requestedBy: string;
+  /**
+   * The Paraşüt company this row's records (contact, sales invoice,
+   * e-document) were made in, written before the first of them; '' for a
+   * row made before branches could connect their own account
+   * (access-core.ts).
+   */
+  parasutCompanyId: string;
   createdAt: string;
   updatedAt: string;
 }

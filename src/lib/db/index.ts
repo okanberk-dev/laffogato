@@ -315,4 +315,6 @@ export const TABLES = {
   menuItemAvailability: "menu_item_availability",
   menuItemBranchPrices: "menu_item_branch_prices",
   franchiseApplications: "franchise_applications",
+  parasutConnections: "parasut_connections",
+  parasutConnectRequests: "parasut_connect_requests",
 } as const;

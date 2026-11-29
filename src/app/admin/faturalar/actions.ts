@@ -18,6 +18,7 @@ import {
   invoiceSignalKey,
   type PanelSignalAnswer,
 } from "@/lib/admin/panel-signal-core";
+import { productionInvoiceAccess } from "@/lib/invoice/access";
 import { provinceOf } from "@/lib/invoice/address-core";
 import { earsivConfigStatus } from "@/lib/invoice/config";
 import { checkParasutConnection } from "@/lib/invoice/connection";
@@ -41,7 +42,6 @@ import {
   type RowRunResult,
 } from "@/lib/invoice/run";
 import {
-  dbInvoiceStore,
   getInvoice,
   listAttentionInvoices,
   markInvoiceManual,
@@ -53,6 +53,7 @@ import {
   writeCarriers,
 } from "@/lib/invoice/store";
 import { istanbulClock } from "@/lib/mobile/venue";
+import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
 
 // Every export here is a public POST endpoint (CLAUDE.md rule 27): each one
 // checks the session and the `invoices` role itself. Nothing here touches an
@@ -152,29 +153,35 @@ export async function runInvoicesNowAction(
 }
 
 /**
- * "Paraşüt bağlantısını sına": one login and one read of the company with
- * the site's own credentials. Cuts nothing; works whatever EARSIV_MODE is.
+ * "Bağlantıyı sına": one read of the company with the account the branch's
+ * invoices would use now (its own connection, the home branch's, or the
+ * password login of before). Cuts nothing; works whatever EARSIV_MODE is.
  */
 export async function checkParasutConnectionAction(
   _prev: ActionResult | null,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<ActionResult> {
   const session = await requireRole("invoices");
-  const r = await checkParasutConnection(process.env, {
-    tokens: dbInvoiceStore.tokens,
-  });
+  const named = String(formData.get("branch") ?? "").trim();
+  const branch = siteBranches(process.env).includes(named)
+    ? named
+    : HOME_BRANCH;
+  const access = await productionInvoiceAccess();
+  const r = access
+    ? await checkParasutConnection(access, branch)
+    : ({
+        ok: false,
+        error: "PARASUT_BASE_URL https ile başlayan bir sunucu adresi olmalı.",
+      } as const);
   await safeAudit({
     action: "update",
     entity: "invoice",
     entityId: "connection",
     actor: session.email,
-    payload: { event: "parasut_connection_check", ok: r.ok },
+    payload: { event: "parasut_connection_check", ok: r.ok, branch },
   });
   if (!r.ok) return actionError(r.error);
-  return actionOk(
-    "Paraşüt bağlantısı çalışıyor: giriş yapıldı ve firma okunabildi.",
-    "success",
-  );
+  return actionOk(r.message, "success");
 }
 
 /** The row's state after a button's run, in the operator's words. */

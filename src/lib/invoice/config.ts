@@ -15,14 +15,24 @@ export const PARASUT_ENV = [
 
 export const DEFAULT_PARASUT_BASE_URL = "https://api.parasut.com";
 
-export interface ParasutConfig {
+/** Which Paraşüt company the data API is asked about, and where. */
+export interface ParasutApi {
+  companyId: string;
+  /** No trailing slash; https only. */
+  baseUrl: string;
+}
+
+/**
+ * The password login (grant_type=password) with its old API client. Paraşüt
+ * closes it on 10 Dec 2026; a branch's OAuth connection (oauth.ts) is used
+ * before it, and it stays only as the way in until every branch is
+ * connected (access-core.ts).
+ */
+export interface ParasutConfig extends ParasutApi {
   clientId: string;
   clientSecret: string;
   username: string;
   password: string;
-  companyId: string;
-  /** No trailing slash; https only. */
-  baseUrl: string;
 }
 
 export interface EarsivConfig {
@@ -33,7 +43,13 @@ export interface EarsivConfig {
    * after it are invoiced here: everything before was cut by hand.
    */
   startAt: string;
-  parasut: ParasutConfig;
+  /**
+   * The password login's credentials, null when any of its five variables
+   * is not set. Not required any more: a connected branch needs none.
+   */
+  parasut: ParasutConfig | null;
+  /** Paraşüt's data API. No trailing slash; https only. */
+  baseUrl: string;
   /** Paraşüt kasa/banka account for PayNkolay collections; null: none. */
   paymentAccountId: number | null;
 }
@@ -44,6 +60,12 @@ export interface EarsivConfigStatus {
   config: EarsivConfig | null;
   /** Required variables that are not set (names only). */
   missing: string[];
+  /**
+   * The password login's variables that are not set (names only). Not a
+   * problem by itself: whether Paraşüt can be reached at all is asked of
+   * the connections too (access.ts `earsivAccessProblems`).
+   */
+  legacyMissing: string[];
   /** Turkish sentences, one per problem. */
   errors: string[];
 }
@@ -117,9 +139,22 @@ function value(env: Env, name: string): string {
  * (docs/EARSIV.md §1): a draft is found there under Satışlar > Faturalar by
  * its description (`invoiceMarker`).
  */
-export function parasutAppUrl(env: Env): string | null {
-  const id = value(env, "PARASUT_COMPANY_ID");
+export function parasutAppUrl(
+  env: Env,
+  /** The company a row's records were made in (its branch's own account). */
+  companyId?: string | null,
+): string | null {
+  const own = String(companyId ?? "").trim();
+  const id = /^\d{1,12}$/.test(own) ? own : value(env, "PARASUT_COMPANY_ID");
   return /^\d{1,12}$/.test(id) ? `https://uygulama.parasut.com/${id}/` : null;
+}
+
+/** PARASUT_BASE_URL as it is used; null when it is not an https address. */
+export function parasutBaseUrl(env: Env): string | null {
+  const base = (
+    value(env, "PARASUT_BASE_URL") || DEFAULT_PARASUT_BASE_URL
+  ).replace(/\/+$/, "");
+  return /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base) ? base : null;
 }
 
 /**
@@ -138,9 +173,16 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
       `EARSIV_MODE "${raw.slice(0, 20)}" tanınmıyor; off, draft ya da live olmalı. Kapalı sayıldı.`,
     );
   }
-  if (mode === "off") return { mode, config: null, missing: [], errors };
+  if (mode === "off") {
+    return { mode, config: null, missing: [], legacyMissing: [], errors };
+  }
 
-  const missing: string[] = PARASUT_ENV.filter((name) => !value(env, name));
+  // The password login is one way in, an OAuth connection the other: its
+  // variables missing is no longer a reason to stop.
+  const legacyMissing: string[] = PARASUT_ENV.filter(
+    (name) => !value(env, name),
+  );
+  const missing: string[] = [];
   const startRaw = value(env, "EARSIV_START_AT");
   let startAt = "";
   if (!startRaw) {
@@ -155,10 +197,8 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
       startAt = new Date(ms).toISOString();
     }
   }
-  const base = (
-    value(env, "PARASUT_BASE_URL") || DEFAULT_PARASUT_BASE_URL
-  ).replace(/\/+$/, "");
-  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base)) {
+  const base = parasutBaseUrl(env);
+  if (base === null) {
     errors.push(
       "PARASUT_BASE_URL https ile başlayan bir sunucu adresi olmalı.",
     );
@@ -176,24 +216,20 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
   if (missing.length > 0) {
     errors.push(`Eksik ortam değişkeni: ${missing.join(", ")}.`);
   }
-  if (errors.length > 0) return { mode, config: null, missing, errors };
+  if (errors.length > 0 || base === null) {
+    return { mode, config: null, missing, legacyMissing, errors };
+  }
   return {
     mode,
     missing,
+    legacyMissing,
     errors,
     config: {
       mode,
       startAt,
       paymentAccountId,
-      parasut: {
-        clientId: value(env, "PARASUT_CLIENT_ID"),
-        clientSecret: value(env, "PARASUT_CLIENT_SECRET"),
-        username: value(env, "PARASUT_USERNAME"),
-        // A password may well begin or end with a space: kept as given.
-        password: String(env.PARASUT_PASSWORD ?? ""),
-        companyId: value(env, "PARASUT_COMPANY_ID"),
-        baseUrl: base,
-      },
+      baseUrl: base,
+      parasut: parasutReadConfig(env),
     },
   };
 }
@@ -207,14 +243,13 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
  */
 export function parasutReadConfig(env: Env): ParasutConfig | null {
   if (PARASUT_ENV.some((name) => !value(env, name))) return null;
-  const base = (
-    value(env, "PARASUT_BASE_URL") || DEFAULT_PARASUT_BASE_URL
-  ).replace(/\/+$/, "");
-  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base)) return null;
+  const base = parasutBaseUrl(env);
+  if (base === null) return null;
   return {
     clientId: value(env, "PARASUT_CLIENT_ID"),
     clientSecret: value(env, "PARASUT_CLIENT_SECRET"),
     username: value(env, "PARASUT_USERNAME"),
+    // A password may well begin or end with a space: kept as given.
     password: String(env.PARASUT_PASSWORD ?? ""),
     companyId: value(env, "PARASUT_COMPANY_ID"),
     baseUrl: base,

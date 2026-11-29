@@ -55,6 +55,8 @@ export function invoiceFromDb(raw: Record<string, unknown>): InvoiceRow {
   const row = { ...raw } as Record<string, unknown>;
   for (const f of INT_FIELDS) row[f] = Number(row[f] ?? 0) || 0;
   if (!Array.isArray(row.kdvRows)) row.kdvRows = [];
+  // A row read by an instance that has not seen the column yet.
+  if (typeof row.parasutCompanyId !== "string") row.parasutCompanyId = "";
   return row as unknown as InvoiceRow;
 }
 
@@ -114,6 +116,7 @@ export function blankInvoice(
     buyerTaxOffice: "",
     buyerEmail: "",
     requestedBy: "",
+    parasutCompanyId: "",
     createdAt: nowIso,
     updatedAt: nowIso,
   };
