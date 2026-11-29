@@ -73,3 +73,50 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Owner's rule: no AI trace in commit messages or PR descriptions (CLAUDE.md
+  # > Çalışma Kuralları). PR-only and no checkout: reads the PR's commits
+  # (message, author, committer) and its current title and body from the
+  # GitHub API and looks for signature patterns, case-insensitive. The plain
+  # word "Claude" is allowed; only signature lines and an author/committer
+  # named "Claude" or with the Anthropic noreply address fail. Title and body
+  # come from the API, so after fixing the description a job re-run is enough;
+  # a traced commit is rewritten under the RiosenBeq identity and pushed. The
+  # texts never reach the shell as code, jq gets them as data.
+  iz-denetimi:
+    name: iz denetimi
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: AI trace in commits and PR text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NO: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pattern='co-authored-by:.*(claude|anthropic)|noreply@anthropic\.com|generated (with|by) \[?claude|claude\.(ai|com)/code|🤖 generated'
+          gh api "repos/$REPO/pulls/$PR_NO" > pr.json
+          gh api --paginate "repos/$REPO/pulls/$PR_NO/commits?per_page=100" | jq -s 'add // []' > commits.json
+          echo "$(jq length commits.json) commit(s), PR title and body: scanning"
+          found=$(jq -rn --arg k "$pattern" --slurpfile pr pr.json --slurpfile c commits.json '
+            def lines($m): $m | split("\n") | map(select(test($k; "i")) | "    " + .) | join("\n");
+            def traced($m): ($m // "") | test($k; "i");
+            def ai_identity($p): (($p.name // "") | test("^\\s*claude\\s*$"; "i"))
+              or (($p.email // "") | test("noreply@anthropic\\.com"; "i"));
+            ($pr[0] | (if traced(.title) then "PR title:\n" + lines(.title) else empty end),
+                      (if traced(.body) then "PR body:\n" + lines(.body) else empty end)),
+            ($c[0][] | ("commit " + .sha[0:12] + " (" + (.commit.message | split("\n")[0]) + ")") as $id
+              | (if traced(.commit.message) then $id + " message:\n" + lines(.commit.message) else empty end),
+                (if ai_identity(.commit.author) then $id + " author: " + .commit.author.name + " <" + .commit.author.email + ">" else empty end),
+                (if ai_identity(.commit.committer) then $id + " committer: " + .commit.committer.name + " <" + .commit.committer.email + ">" else empty end))')
+          if [ -n "$found" ]; then
+            printf '%s\n' "$found"
+            echo "::error title=iz denetimi::AI trace found. Rewrite the commit under the RiosenBeq identity, delete the line from the PR body, re-run the job."
+            exit 1
+          fi
+          echo "No trace."

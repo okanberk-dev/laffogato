@@ -1422,6 +1422,10 @@ durum bozulmaya uygundur.
 
 - **Dil:** Kullanıcı ile **Türkçe** konuş. Kod ve commit mesajı **İngilizce**.
 - **PR akışı:** Her özellik için ayrı PR, draft aç. CI yeşil olmadan merge etme.
+- **Yapay zekâ izi yok:** commit iletisinde ve PR açıklamasında `Co-Authored-By`
+  ya da "Generated with" satırı olmaz. "iz denetimi" işi bu kuralı CI'da
+  denetler; kırmızıysa commit'i RiosenBeq kimliğiyle yeniden yazın ve PR
+  açıklamasından satırı silin.
 - **Admin form akışı:** Yeni ürün → `ProductWizard mode="wizard"`; düzenleme →
   aynı bileşen `mode="tabs"`. Yeni alan eklerken **5 yer** güncellenir:
   `AdminProduct` (store), seed, `ProductInput`, `product-schema.ts`,
