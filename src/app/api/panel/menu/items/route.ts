@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { listAuditLogs, safeAudit } from "@/lib/admin/audit";
-import { getBranchAvailability } from "@/lib/admin/menu-availability";
+import {
+  getBranchAvailability,
+  writeBranchAvailability,
+} from "@/lib/admin/menu-availability";
 import {
   createMenuItem,
   listMenuItemsForPanel,
@@ -15,6 +18,7 @@ import {
 import { HOME_BRANCH } from "@/lib/panel/branches";
 import { itemAtBranch } from "@/lib/panel/menu-availability-core";
 import {
+  branchesClosedAtOpen,
   findSameName,
   openedByRequest,
   PANEL_MENU_CREATE_HUE,
@@ -47,10 +51,21 @@ import {
  * (the same open sent again, nothing written). Otherwise the site's own
  * `createMenuItem`, at the end of its category, then the price list's mark
  * when it is on the menu (as the menu form) and the audit row `create`,
- * "panel:<actor>", with the `requestId`: 201 `{item, created: true}`. The
+ * "panel:<actor>", with the `requestId`: 201 `{item, created: true,
+ * otherBranchesClosed}`. The
  * write expires `pub:menu` in the data layer: the site, the table's QR menu
  * and the app show the item, the panel gets its ping and every till's menu
  * marker moves.
+ *
+ * The item is the home branch's (29 Kas 2026): right after it opens, every
+ * other branch the site knows gets its own "Tükendi" row
+ * (`writeBranchAvailability`, the signed write's own; drafts too, so the
+ * site putting a draft on the menu later does not put it on sale there).
+ * Each statement commits on its own (src/lib/db/index.ts), so these follow
+ * the insert rather than share its transaction. A row that is not written
+ * leaves the item open: it is logged and the answer says
+ * `otherBranchesClosed: false` (that branch's till closes it itself).
+ * A repeat (200) writes no row.
  *
  * `item` is the read's shape for the home branch, the panel's own read.
  * Signed like the menu route (karaoke-sync-core.ts). No panel key: 503.
@@ -158,15 +173,17 @@ export async function POST(request: Request) {
   }
 
   // From here on the item is open: nothing below may turn it into an
-  // error, or the panel would not link the item it opened. The mark and
-  // the audit row never throw.
+  // error, or the panel would not link the item it opened. The rows, the
+  // mark and the audit row never throw.
+  const actor = panelAuditActor(create.actor, "panel");
+  const closed = await closeAtOtherBranches(created.id, actor);
   // A price on the menu that was not there before: the list changed.
   if (created.isActive) await markMenuPricesChanged(new Date());
   await safeAudit({
     action: "create",
     entity: "menu_item",
     entityId: created.id,
-    actor: panelAuditActor(create.actor, "panel"),
+    actor,
     payload: {
       name: created.name,
       categoryKey: created.categoryKey,
@@ -175,6 +192,7 @@ export async function POST(request: Request) {
       taxRatePct: create.taxRatePct,
       onMenu: created.isActive,
       requestId: create.requestId,
+      closedBranches: closed.branches,
       via: "panel",
     },
   });
@@ -183,5 +201,45 @@ export async function POST(request: Request) {
     itemAtBranch(created, null),
     MENU_CATEGORY_LABELS[created.categoryKey] ?? created.categoryKey,
   );
-  return answer(201, { item, created: true }, signer);
+  return answer(
+    201,
+    { item, created: true, otherBranchesClosed: closed.all },
+    signer,
+  );
+}
+
+/**
+ * The new item's "Tükendi" at every branch but home (`branchesClosedAtOpen`):
+ * one insert per branch, none read first (a new item has no row). Never
+ * throws: a branch whose row is not written is logged and the item stays
+ * on sale there. `all`: every branch's row is written; `branches`: those
+ * that were.
+ */
+async function closeAtOtherBranches(
+  id: string,
+  actor: string,
+): Promise<{ all: boolean; branches: string[] }> {
+  const wanted = branchesClosedAtOpen(process.env);
+  const results = await Promise.all(
+    wanted.map(async (branch) => {
+      try {
+        const written = await writeBranchAvailability(
+          id,
+          branch,
+          false,
+          actor,
+          null,
+        );
+        if (written.ok) return branch;
+        console.error(
+          `[panel-menu] ${id} not closed at ${branch} (${written.reason})`,
+        );
+      } catch (err) {
+        console.error(`[panel-menu] ${id} not closed at ${branch}`, err);
+      }
+      return null;
+    }),
+  );
+  const branches = results.filter((b): b is string => b !== null);
+  return { all: branches.length === wanted.length, branches };
 }

@@ -6,7 +6,8 @@ import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 // Panelden kalem açma gerçek Postgres'te (29 Kas 2026,
 // `POST /api/panel/menu/items`): sitenin kendi `createMenuItem`'ı, olay
 // kaydındaki `requestId` ile tekrar, açılan kalemin panelin okumasında,
-// uygulamanın menüsünde ve sitenin menüsünde görünmesi.
+// uygulamanın menüsünde ve sitenin menüsünde görünmesi; kalem ana şubenin
+// (Tuzla): Marina'da kapalı doğar (okuma, `?branch=marina` menüsü, masa QR'ı).
 //
 //   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/laf_test npm run test:sube
 //
@@ -57,6 +58,7 @@ describe.skipIf(!local)("panelden kalem açma, gerçek Postgres", () => {
     process.env.LAFPOS_SYNC_SECRET = LAFPOS_KEY;
     // Ping gitse de yerel, kapalı bir porta: gerçek panele hiçbir istek yok.
     process.env.PANEL_URL = "http://127.0.0.1:9";
+    delete process.env.SITE_BRANCHES;
     pool = new pg.Pool({ connectionString: url });
   });
 
@@ -197,5 +199,67 @@ describe.skipIf(!local)("panelden kalem açma, gerçek Postgres", () => {
     const site = await listMenuForCustomerLive();
     expect(site.espresso?.items.map((i) => i.name)).toContain(name);
     expect(site.dessert?.items.map((i) => i.name)).not.toContain(draftName);
+  });
+
+  it("kalem Marina'da kapalı doğar: şubenin satırı, imzalı okuma, ?branch=marina menüsü, masa QR'ı", async () => {
+    const rows = (
+      await pool.query(
+        `select a.branch, a."isActive", a."updatedBy", m.name
+           from public.menu_item_availability a
+           join public.menu_items m on m.id = a."menuItemId"
+          where m.name = any($1)
+          order by m.name, a.branch`,
+        [[name, draftName]],
+      )
+    ).rows;
+    // Taslak da kapalı; Tuzla'nın satırı yok (satışta).
+    // Adın sırasıyla: "Deneme Latte …", "Deneme Taslak …".
+    expect(rows).toEqual([
+      { branch: "marina", isActive: false, updatedBy: "panel:Selin", name },
+      {
+        branch: "marina",
+        isActive: false,
+        updatedBy: "panel:Selin",
+        name: draftName,
+      },
+    ]);
+
+    const { GET } = await import("@/app/api/panel/menu/route");
+    const readAt = async (query: string) =>
+      (
+        (
+          await (
+            await GET(signed(PANEL_KEY, "GET", `/api/panel/menu${query}`))
+          ).json()
+        ).items as { name: string }[]
+      ).find((i) => i.name === name);
+    expect(await readAt("?branch=marina")).toMatchObject({
+      isActive: false,
+      onMenu: true,
+    });
+    expect(await readAt("")).toMatchObject({ isActive: true, onMenu: true });
+    // Marina'nın kasası kendi anahtarıyla da kapalı okur.
+    const till = await (
+      await GET(signed(LAFPOS_KEY, "GET", "/api/panel/menu"))
+    ).json();
+    expect(till.branch).toBe("marina");
+    expect(
+      (till.items as { name: string }[]).find((i) => i.name === name),
+    ).toMatchObject({ isActive: false, onMenu: true });
+
+    // Herkese açık menü: `?branch=marina` listesinde yok, şubesizde var.
+    const { readMobileMenu } = await import("@/lib/mobile/menu");
+    const marina = JSON.stringify(
+      (await readMobileMenu("marina", new Date())).menu,
+    );
+    expect(marina).not.toContain(name);
+    const tuzla = JSON.stringify(
+      (await readMobileMenu("tuzla", new Date())).menu,
+    );
+    expect(tuzla).toContain(name);
+    // Marina masasının QR menüsü şubenin listesini okur.
+    const { listMenuForCustomerLive } = await import("@/lib/admin/store");
+    const qr = await listMenuForCustomerLive("marina");
+    expect(qr.espresso?.items.map((i) => i.name)).not.toContain(name);
   });
 });

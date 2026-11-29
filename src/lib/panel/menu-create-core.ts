@@ -4,6 +4,7 @@ import { foldTr } from "@/lib/admin/text-fold";
 import { CATALOG_MONEY_MAX_MINOR } from "@/lib/utils/format";
 import { isTaxRate } from "@/lib/utils/kdv";
 
+import { HOME_BRANCH, siteBranches } from "./branches";
 import { PANEL_MENU_ACTOR_MAX } from "./menu-link-core";
 
 /**
@@ -26,6 +27,13 @@ import { PANEL_MENU_ACTOR_MAX } from "./menu-link-core";
  * item's `create` row carries this very `requestId`, which makes the
  * request a repeat of one that already landed (its answer lost): 200 and
  * the item, `created: false`.
+ *
+ * The item is the home branch's (Tuzla's, the app's and the web's): every
+ * other branch the site knows gets it closed ("Tükendi", its own
+ * `menu_item_availability` row) as it opens (`branchesClosedAtOpen`). The
+ * owner, 29 Kas 2026: each branch adds its own products, and only the
+ * Tuzla köşk follows the site and the app. Another branch's till opens it
+ * with its own "Satışa aç" if it sells it.
  *
  * Pure: the route and the tests share it.
  */
@@ -127,6 +135,16 @@ export function findSameName<T extends { name: string }>(
 ): T | null {
   const key = menuNameKey(name);
   return items.find((item) => menuNameKey(item.name) === key) ?? null;
+}
+
+/**
+ * The branches an item the panel opens is closed at: every branch the site
+ * knows (`SITE_BRANCHES`) but the home branch, in that order.
+ */
+export function branchesClosedAtOpen(
+  env: Record<string, string | undefined>,
+): string[] {
+  return siteBranches(env).filter((branch) => branch !== HOME_BRANCH);
 }
 
 /**

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 import {
+  branchesClosedAtOpen,
   findSameName,
   menuNameKey,
   openedByRequest,
@@ -38,6 +39,14 @@ interface AuditRow {
 const db = vi.hoisted(() => ({
   items: [] as Row[],
   audit: [] as AuditRow[],
+  /** `menu_item_availability`: one branch's "Satışta / Tükendi" per item. */
+  rows: [] as Array<{
+    menuItemId: string;
+    branch: string;
+    isActive: boolean;
+    updatedAt: string;
+    updatedBy: string;
+  }>,
   seq: 100,
 }));
 
@@ -171,6 +180,7 @@ beforeEach(() => {
     },
   ];
   db.audit = [];
+  db.rows = [];
   db.seq = 100;
   store.listMenuItemsForPanel.mockImplementation(async () =>
     db.items.map((row) => ({ ...row })),
@@ -200,8 +210,41 @@ beforeEach(() => {
           (!filter.action || row.action === filter.action),
       ),
   );
-  availability.getBranchAvailability.mockResolvedValue(null);
-  availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.getBranchAvailability.mockImplementation(
+    async (id: string, branch: string) =>
+      db.rows.find((r) => r.menuItemId === id && r.branch === branch) ?? null,
+  );
+  availability.listBranchAvailability.mockImplementation(
+    async (branch: string) =>
+      new Map(
+        db.rows
+          .filter((r) => r.branch === branch)
+          .map((r) => [r.menuItemId, r]),
+      ),
+  );
+  availability.writeBranchAvailability.mockImplementation(
+    async (
+      menuItemId: string,
+      branch: string,
+      isActive: boolean,
+      updatedBy: string,
+    ) => {
+      if (
+        db.rows.some((r) => r.menuItemId === menuItemId && r.branch === branch)
+      ) {
+        return { ok: false, reason: "stale" };
+      }
+      const row = {
+        menuItemId,
+        branch,
+        isActive,
+        updatedAt: "2026-11-29T10:00:00.000Z",
+        updatedBy,
+      };
+      db.rows.push(row);
+      return { ok: true, row };
+    },
+  );
   branchPrices.listBranchPrices.mockResolvedValue([]);
 });
 
@@ -265,6 +308,7 @@ describe("POST /api/panel/menu/items: kim açabilir", () => {
     const body = await res.json();
     expect(body).toEqual({
       created: true,
+      otherBranchesClosed: true,
       item: {
         id: "mnu-0101",
         name: "Fıstıklı Latte",
@@ -531,6 +575,7 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
         taxRatePct: 10,
         onMenu: true,
         requestId: REQUEST_ID,
+        closedBranches: ["marina"],
         via: "panel",
       },
     });
@@ -606,6 +651,114 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
   });
 });
 
+describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
+  it("açılan kalem öteki şubede kapalı doğar, ana şubede açık", async () => {
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const { GET } = await import("@/app/api/panel/menu/route");
+    const res = await POST(post(PANEL_KEY, open()));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.otherBranchesClosed).toBe(true);
+    // Yanıttaki kalem ana şubenin: satışta.
+    expect(body.item).toMatchObject({ isActive: true, onMenu: true });
+    expect(availability.writeBranchAvailability).toHaveBeenCalledTimes(1);
+    expect(availability.writeBranchAvailability).toHaveBeenCalledWith(
+      "mnu-0101",
+      "marina",
+      false,
+      "panel:Selin",
+      null,
+    );
+    const itemIn = async (path: string) => {
+      const read = await (
+        await GET(signedRaw(PANEL_KEY, "GET", path, ""))
+      ).json();
+      return (read.items as { id: string }[]).find((i) => i.id === "mnu-0101");
+    };
+    expect(await itemIn("/api/panel/menu?branch=marina")).toMatchObject({
+      isActive: false,
+      onMenu: true,
+    });
+    expect(await itemIn("/api/panel/menu")).toMatchObject({
+      isActive: true,
+      onMenu: true,
+    });
+  });
+
+  it("sitenin bildiği her öteki şube kapanır (SITE_BRANCHES)", async () => {
+    process.env.SITE_BRANCHES = "tuzla,marina,kadikoy";
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const res = await POST(post(PANEL_KEY, open()));
+    expect(res.status).toBe(201);
+    expect(db.rows.map((r) => [r.branch, r.isActive])).toEqual([
+      ["marina", false],
+      ["kadikoy", false],
+    ]);
+    expect(db.audit[0].payload.closedBranches).toEqual(["marina", "kadikoy"]);
+  });
+
+  it("onMenu:false taslakta da öteki şubeler kapalı", async () => {
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const res = await POST(post(PANEL_KEY, open({ onMenu: false })));
+    expect(res.status).toBe(201);
+    expect((await res.json()).otherBranchesClosed).toBe(true);
+    expect(db.rows).toEqual([
+      expect.objectContaining({
+        menuItemId: "mnu-0101",
+        branch: "marina",
+        isActive: false,
+      }),
+    ]);
+  });
+
+  it("aynı requestId tekrarı ikinci kez satır yazmaz", async () => {
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    expect((await POST(post(PANEL_KEY, open()))).status).toBe(201);
+    const again = await POST(post(PANEL_KEY, open()));
+    expect(again.status).toBe(200);
+    expect(await again.json()).not.toHaveProperty("otherBranchesClosed");
+    expect(availability.writeBranchAvailability).toHaveBeenCalledTimes(1);
+    expect(db.rows).toHaveLength(1);
+  });
+
+  it("satır yazılamazsa kalem yine açılmış sayılır: 201, otherBranchesClosed false, günlükte", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    availability.writeBranchAvailability.mockRejectedValueOnce(
+      new Error("down"),
+    );
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const res = await POST(post(PANEL_KEY, open()));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.created).toBe(true);
+    expect(body.otherBranchesClosed).toBe(false);
+    expect(logged).toHaveBeenCalledWith(
+      "[panel-menu] mnu-0101 not closed at marina",
+      expect.any(Error),
+    );
+    expect(audit.safeAudit).toHaveBeenCalledTimes(1);
+    expect(db.audit[0].payload.closedBranches).toEqual([]);
+
+    // Satır bu arada yazılmış (stale): yine false, kalem açık.
+    availability.writeBranchAvailability.mockResolvedValueOnce({
+      ok: false,
+      reason: "stale",
+    });
+    const other = await POST(post(PANEL_KEY, open({ name: "Bal Latte" })));
+    expect(other.status).toBe(201);
+    expect((await other.json()).otherBranchesClosed).toBe(false);
+    logged.mockRestore();
+  });
+
+  it("öteki şube yoksa (SITE_BRANCHES=tuzla) satır yazılmaz, otherBranchesClosed true", async () => {
+    process.env.SITE_BRANCHES = "tuzla";
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const res = await POST(post(PANEL_KEY, open()));
+    expect((await res.json()).otherBranchesClosed).toBe(true);
+    expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
+  });
+});
+
 describe("menu-create-core", () => {
   it("menuNameKey: Türkçe küçük harf, i ailesi, boşluk katlaması", () => {
     expect(menuNameKey("  FISTIKLI   Latte ")).toBe(
@@ -619,6 +772,15 @@ describe("menu-create-core", () => {
       menuNameKey("şeftali"),
     );
     expect(findSameName([{ name: "Latte" }], "Latte Macchiato")).toBeNull();
+  });
+
+  it("branchesClosedAtOpen: ana şube dışındaki bilinen şubeler", () => {
+    expect(branchesClosedAtOpen({})).toEqual(["marina"]);
+    expect(branchesClosedAtOpen({ SITE_BRANCHES: "marina,kadikoy" })).toEqual([
+      "marina",
+      "kadikoy",
+    ]);
+    expect(branchesClosedAtOpen({ SITE_BRANCHES: "tuzla" })).toEqual([]);
   });
 
   it("sortOrderAtEnd: kategorinin en büyük sırasından bir sonra; boşsa 0", () => {

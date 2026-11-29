@@ -327,9 +327,18 @@ POST https://laffogato.net/api/panel/menu/items
   listesi işareti (`menuPricesChangedAt`) düşer, sitenin formundaki gibi.
   Yazım `pub:menu`'yu veri katmanında düşürür: site, `/masa` QR menüsü ve
   uygulama kalemi gösterir, panele ping gider, kasaların menü işareti oynar.
-  Olay kaydı `create`, `panel:<ad>`, verisinde `requestId`.
-- **Yanıt** 201 `{"item": {...}, "created": true}`; `item` okumadaki biçim
-  (Tuzla'nın, panelin okuması).
+  Olay kaydı `create`, `panel:<ad>`, verisinde `requestId` ve kapatılan
+  şubeler (`closedBranches`).
+- **Kalem ana şubenindir** (29 Kas 2026, sahibin kararı: her şube kendi
+  ürününü ekler, yalnız Tuzla köşkü site ve uygulamayla uyumludur): açılışın
+  hemen ardından `SITE_BRANCHES`'taki öteki her şubede, taslakta da, şubenin
+  Satışta satırı kapalı yazılır (`writeBranchAvailability`; her deyim kendi
+  başına işlendiği için aynı işlemde değil), Marina'nın kasası isterse kendi
+  "Satışa aç"ıyla açar. Satır yazılamazsa kalem yine açılmış sayılır (201),
+  hata günlüğe düşer ve yanıt `otherBranchesClosed: false` der; tekrar (200)
+  satır yazmaz.
+- **Yanıt** 201 `{"item": {...}, "created": true, "otherBranchesClosed": true}`;
+  `item` okumadaki biçim (Tuzla'nın, panelin okuması).
 - **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (Türkçe büyük / küçük
   harf, i ailesi ve boşluk farkı gözetmeden, `menuNameKey`; menüde olmayan
   kalem de sayılır) kalem açılmaz:

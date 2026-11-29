@@ -844,7 +844,8 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   açılır (olay kaydı `panel:<ad>`, `pub:menu`); tekrar güvenliği göçsüz:
   `requestId` olay kaydında, aynı ad 409 `duplicate_name`. GET bunu
   `writes.create`, `homeBranch` ve `categories` ile duyurur. Ürün eklemenin
-  yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Ayrıntı
+  yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Panelin
+  açtığı kalem Tuzla'nındır: öteki şubelerde Tükendi doğar. Ayrıntı
   `docs/PANEL-MENU.md` "Kalem açma".
 
 Eski görüntüden yapılan yazım yenisini ezmez (28 Eki 2026): GET
