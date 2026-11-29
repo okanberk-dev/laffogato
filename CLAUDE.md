@@ -847,6 +847,11 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Panelin
   açtığı kalem Tuzla'nındır: öteki şubelerde Tükendi doğar. Ayrıntı
   `docs/PANEL-MENU.md` "Kalem açma".
+- **kasaya işaret verir** (29 Kas 2026): imzalı `POST /api/panel/menu/mark
+  {branch}`, yalnız panelin anahtarıyla (kasanınki 403); o şubenin Data
+  Cache işaretini (`pos:panel-menu:<şube>`) oynatır, veritabanına dokunmaz.
+  Kasa onu sürüm sinyalindeki `panel` alanında görür ve menüyü panelden
+  çeker. Ayrıntı `docs/PANEL-MENU.md` "Menü işareti".
 
 Eski görüntüden yapılan yazım yenisini ezmez (28 Eki 2026): GET
 `writes: {expect: true}` duyurur, panel yazdığı alanların gördüğü değerini

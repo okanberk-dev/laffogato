@@ -69,6 +69,18 @@ export const ALL_CACHE_TAGS = [
 
 export type CacheTag = (typeof ALL_CACHE_TAGS)[number];
 
+/**
+ * One branch's "the köşk's panel changed this branch's menu" tag (29 Kas
+ * 2026; LafPOS's `panel` in `GET /api/pos/orders/version`). Not a table's
+ * tag and not in `ALL_CACHE_TAGS`: no database write expires it, only the
+ * panel's signed `POST /api/panel/menu/mark` naming the branch does
+ * (change-marker.ts `readPanelMenuMarker`). The branch is a checked id
+ * (`chooseBranch`), so the tag stays short and printable.
+ */
+export function panelMenuTag(branch: string): string {
+  return `pos:panel-menu:${branch}`;
+}
+
 type TableName = (typeof TABLES)[keyof typeof TABLES];
 
 const NONE: readonly CacheTag[] = [];
