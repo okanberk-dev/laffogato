@@ -60,6 +60,7 @@ import {
   type SignedBy,
   type SignedCaller,
 } from "@/lib/panel/signed-callers";
+import { findSameName } from "@/lib/panel/menu-create-core";
 import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
 
 /**
@@ -83,6 +84,15 @@ import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
  *   "panel:<actor>"; the answer is the item as it now is, which the panel
  *   stores. The write expires `pub:menu`: the site, the tables' QR menu and
  *   the app show it, and the panel gets the usual ping.
+ *
+ * The name (29 Kas 2026): `name` renames the item, the panel's key only
+ * (LafPOS 403 `{field:"name"}`), by the menu form's rule (trimmed, 1-120
+ * characters) and the panel's open's same-name rule (menu-create-core
+ * `findSameName`): another item already named so, 409 `{error:
+ * "duplicate_name", item, same: {id, name}}`, nothing written. `expect.name`
+ * guards it like the prices. The audit row carries the old name
+ * (`previousName`). The name is every branch's (the site, the app and every
+ * till read it); `/api/mobile/v1` keeps its shape, only the value moves.
  *
  * Per branch since 21 Kas 2026 (branches.ts, menu-availability-core.ts):
  * the read is for one branch (`?branch=`, else the caller's own: the panel
@@ -270,7 +280,8 @@ export async function POST(request: Request) {
   const { change } = parsed;
   // LafPOS writes Tükendi / Satışta only (docs/LAFPOS.md). Its key sits on
   // the café's machine; a stolen machine must not be able to change a price
-  // the site and the app charge (src/lib/mobile/order-pricing.ts).
+  // the site and the app charge (src/lib/mobile/order-pricing.ts), nor the
+  // name every branch and the app show.
   if (caller === "lafpos") {
     const priceField =
       change.priceMinor !== undefined
@@ -279,7 +290,9 @@ export async function POST(request: Request) {
           ? "priceMinorL"
           : change.branchPrice !== undefined
             ? "branchPrice"
-            : null;
+            : change.name !== undefined
+              ? "name"
+              : null;
     if (priceField) return deny(403, "forbidden", { field: priceField });
   }
   const choice = chooseBranch(process.env, caller, split.branch);
@@ -313,6 +326,20 @@ export async function POST(request: Request) {
     if (staleSaleFields(view, fields, change.expect).length > 0) {
       return deny(409, "stale", { item: shape(view, branch, read.prices) });
     }
+    // A new name another item already has: two items a customer cannot
+    // tell apart (the open's rule, menu-create-core `findSameName`).
+    if (fields.name !== undefined) {
+      const others = (await listMenuItemsForPanel()).filter(
+        (other) => other.id !== change.id,
+      );
+      const same = findSameName(others, fields.name);
+      if (same) {
+        return deny(409, "duplicate_name", {
+          item: shape(view, branch, read.prices),
+          same: { id: same.id, name: same.name },
+        });
+      }
+    }
     const { isActive, ...prices } = fields;
     const availability =
       isActive === undefined
@@ -331,9 +358,10 @@ export async function POST(request: Request) {
     const actor = panelAuditActor(change.actor, caller);
 
     // The prices: the item's own columns (the base price: the home
-    // branch's, and every branch's without a row of its own) as before.
-    // With `expect`, conditional on the expected ones; without (an older
-    // panel), today's plain UPDATE.
+    // branch's, and every branch's without a row of its own) as before,
+    // and the name (every branch's) in the same UPDATE. With `expect`,
+    // conditional on the expected ones; without (an older panel), today's
+    // plain UPDATE.
     if (Object.keys(prices).length > 0) {
       const guard = saleWriteGuard(view, prices, change.expect);
       const next = guard
@@ -386,6 +414,7 @@ export async function POST(request: Request) {
       payload: {
         name: item.name,
         ...fields,
+        ...(fields.name !== undefined ? { previousName: view.name } : {}),
         ...(isActive !== undefined ? { branch } : {}),
         ...(availability.kind === "reopen" ? { onMenu: true } : {}),
         via: caller,

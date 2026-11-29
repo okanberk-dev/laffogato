@@ -7348,12 +7348,13 @@ export async function updateMenuItem(
 
 /** The sale fields of a menu item: what the köşk's panel may change. */
 export type MenuItemSaleFields = Partial<
-  Pick<AdminMenuItem, "priceMinor" | "priceMinorL" | "isActive">
+  Pick<AdminMenuItem, "priceMinor" | "priceMinorL" | "isActive" | "name">
 >;
 
 /**
- * Writes only an item's sale fields - its prices and whether it is on the
- * menu - in one UPDATE of those columns. The köşk's panel changes them
+ * Writes only an item's sale fields - its prices, whether it is on the
+ * menu and, since 29 Kas 2026, its name (the panel's rename) - in one
+ * UPDATE of those columns. The köşk's panel changes them
  * (src/app/api/panel/menu/route.ts) while someone here may be saving the
  * same item's name or photo; reading the whole row and writing it back
  * would put back what the other wrote. `where`: the write is conditional
@@ -7382,6 +7383,9 @@ export async function setMenuItemSaleFields(
   }
   if (where?.isActive !== undefined) {
     update = update.eq("isActive", where.isActive);
+  }
+  if (where?.name !== undefined) {
+    update = update.eq("name", where.name);
   }
   const updated = rows<MenuItemPanelView>(
     await update.select(MENU_PANEL_COLUMNS),
