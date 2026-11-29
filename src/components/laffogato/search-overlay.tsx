@@ -8,6 +8,7 @@ import { MENU_CATEGORY_ROUTES } from "@/lib/seo/pages";
 
 import { LafMark } from "./brand-mark";
 import { cx } from "./cx";
+import { nameLang } from "./name-lang";
 import type { MenuCategory, Product } from "./data";
 import { productPath } from "./route-paths";
 import { useDialog } from "./use-dialog";
@@ -274,7 +275,7 @@ export function SearchOverlay({
           )}
         </span>
         <span className="search-result-info">
-          <span className="search-result-name">
+          <span className="search-result-name" lang={nameLang(r.name)}>
             <Highlight text={r.name} term={term} />
           </span>
           <span className="search-result-sub">{r.sub}</span>
@@ -448,7 +449,9 @@ export function SearchOverlay({
                             ) : null}
                           </span>
                           <span className="p-card-head">
-                            <span className="t-title">{p.name}</span>
+                            <span className="t-title" lang={nameLang(p.name)}>
+                              {p.name}
+                            </span>
                             <span className="t-price tabular">{p.price}</span>
                           </span>
                           {p.tag ? (

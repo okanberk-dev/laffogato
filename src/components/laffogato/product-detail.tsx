@@ -28,6 +28,7 @@ import {
   type CartItem,
   type ShopContact,
 } from "./ui";
+import { nameLang } from "./name-lang";
 import { ProductSurface } from "./visuals";
 
 const CART_STORAGE_KEY = "laffogato_cart_v1";
@@ -288,7 +289,12 @@ export function ProductDetail({
           {/* Buy box */}
           <div className="pdp-info">
             <div className="pdp-titles">
-              <h1 className="t-display t-display--xl pdp-title">{p.name}</h1>
+              <h1
+                className="t-display t-display--xl pdp-title"
+                lang={nameLang(p.name)}
+              >
+                {p.name}
+              </h1>
               {p.tag ? <p className="pdp-tag">{p.tag}</p> : null}
             </div>
 

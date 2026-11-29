@@ -14,6 +14,7 @@ import {
 
 import { BusyDots } from "@/components/laffogato/busy-dots";
 import { cx } from "@/components/laffogato/cx";
+import { nameLang } from "@/components/laffogato/name-lang";
 import {
   isStaleActionError,
   STALE_ACTION_MESSAGE,
@@ -1204,7 +1205,12 @@ function CheckoutForm({
                 return (
                   <li key={`${it.productId ?? it.name}::${it.variantId ?? ""}`}>
                     <div className="co-line-info">
-                      <span className="co-line-name">{itemLabel(it)}</span>
+                      <span className="co-line-name">
+                        {/* The name in its own language (its capitals follow
+                            it); the variant stays in the page's Turkish. */}
+                        <span lang={nameLang(it.name)}>{it.name}</span>
+                        {it.variantName ? ` · ${it.variantName}` : null}
+                      </span>
                       <span className="co-qty" role="group" aria-label="Adet">
                         <button
                           type="button"
