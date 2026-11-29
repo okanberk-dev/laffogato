@@ -596,9 +596,7 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
 
   it("kasanın anahtarıyla okuma da yeni alanları alır, zararsız", async () => {
     const { GET } = await import("@/app/api/panel/menu/route");
-    const res = await GET(
-      signedRaw(LAFPOS_KEY, "GET", "/api/panel/menu", ""),
-    );
+    const res = await GET(signedRaw(LAFPOS_KEY, "GET", "/api/panel/menu", ""));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.branch).toBe("marina");
@@ -610,12 +608,16 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
 
 describe("menu-create-core", () => {
   it("menuNameKey: Türkçe küçük harf, i ailesi, boşluk katlaması", () => {
-    expect(menuNameKey("  FISTIKLI   Latte ")).toBe(menuNameKey("fıstıklı latte"));
+    expect(menuNameKey("  FISTIKLI   Latte ")).toBe(
+      menuNameKey("fıstıklı latte"),
+    );
     expect(menuNameKey("İRMİK HELVA")).toBe(menuNameKey("irmik helva"));
     expect(menuNameKey("Iced Latte")).toBe(menuNameKey("ICED LATTE"));
     expect(menuNameKey("Çay")).not.toBe(menuNameKey("Cay"));
     // Ayrışık (NFD) yazılan "ş" birleşiğiyle aynı.
-    expect(menuNameKey("Şeftali".normalize("NFD"))).toBe(menuNameKey("şeftali"));
+    expect(menuNameKey("Şeftali".normalize("NFD"))).toBe(
+      menuNameKey("şeftali"),
+    );
     expect(findSameName([{ name: "Latte" }], "Latte Macchiato")).toBeNull();
   });
 

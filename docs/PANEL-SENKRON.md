@@ -24,7 +24,8 @@ bir bağlantıdır, kendi anahtarıyla: `docs/LAFPOS.md`.
 | Karaoke rezervasyonları | site | Ping (`/api/karaoke/ping`) → `GET /api/panel/karaoke` | Yazmaz | Karaoke uçları | [PANEL-KARAOKE.md](PANEL-KARAOKE.md) |
 | Kafe siparişleri (bar ekranı) | site | Ping (`/api/orders/ping`) → `GET /api/panel/orders`; yanında ödeme bekleyen sayısı (`awaitingPayment`), kaçan ödeme pingi için | Aşama: `POST /api/panel/orders/stage` (karta koşullu; eski dokunuş 409) | Sipariş uçları | [PANEL-ORDERS.md](PANEL-ORDERS.md) |
 | Online satış (kâr-zarar, kasa raporu) | site | `GET /api/panel/sales` (panel çeker) | Yazmaz | - | [PANEL-SALES.md](PANEL-SALES.md) |
-| Ad, açıklama, kategori, görsel, alerjen, yeni kalem | site | Yalnız ad ve kategori etiketi listede | Yazmaz (bağ ve kalem açma elle) | Menü yanıtı | [PANEL-MENU.md](PANEL-MENU.md) |
+| Ad, açıklama, kategori, görsel, alerjen | site | Yalnız ad ve kategori etiketi listede; kategorilerin listesi `categories` | Yazmaz (bağ elle) | Menü yanıtı | [PANEL-MENU.md](PANEL-MENU.md) |
+| Yeni menü kalemi | site | `pub:menu` pingi → okuma | Önce site: imzalı `POST /api/panel/menu/items` (`writes.create` görünce; tekrar güvenli `requestId`), sonra panel kendi ürününü bağlı açar | Menü yanıtı | [PANEL-MENU.md](PANEL-MENU.md) "Kalem açma" |
 
 Saatler, kapanışlar, ayarlar ve tarihli kapanış henüz panele gitmiyor
 (planın Faz 2'si).
@@ -45,8 +46,8 @@ kalemin kendi, taban fiyatıdır), şubenin okuması o an geçerli fiyatı verir
 ## Ortak kurallar
 
 - **Yön.** Site yazar, panel okur; panelin siteye yazdığı tek şey menü
-  fiyatı (taban ve şubenin) ile Satışta / Tükendi ve siparişin aşamasıdır,
-  ikisi de sitenin kendi kurallarından geçer. Uygulama yalnız siteden okur.
+  fiyatı (taban ve şubenin) ile Satışta / Tükendi, yeni menü kalemi (29 Kas
+  2026) ve siparişin aşamasıdır, hepsi sitenin kendi kurallarından geçer. Uygulama yalnız siteden okur.
 - **Mekanizma.** İçeriksiz imzalı ping (`{event, at}`), ardından imzalı
   çekme. Yeni bilgi var olan yanıta isteğe bağlı alan olarak eklenir; `version`
   değişmez (panel tanımadığı sürümü reddeder). `/api/mobile/v1` yalnız ekleme
@@ -139,6 +140,11 @@ LafPOS. Kural: **yazan, gördüğünü taşır; site yalnız o hâlâ geçerliys
   planın §4'ünde.
 - **S8 (21 Kas 2026):** seçenek fiyatı menüden: `customization` ve sipariş
   fiyatı `mnu-0080` / `mnu-0081` / `mnu-0082`'nin fiyatını okur.
+- **Kalem açma (29 Kas 2026, tasarımın B1'i):** `POST /api/panel/menu/items`
+  yalnız panelin anahtarıyla (kasanınki 403); okumaya `homeBranch`,
+  `categories`, `writes.create`. Şema göçü yok: tekrar güvenliği olay
+  kaydındaki `requestId` ve aynı ad kuralıyla ([PANEL-MENU.md](PANEL-MENU.md)
+  "Kalem açma"). Panel tarafı (B2) lafmaliyet'te ayrı PR.
 - **Şube (21 Kas 2026):** yukarıda; panel ve LafPOS tarafları kendi
   depolarında (lafmaliyet `planlar/sube.md` Dalga 5, lafpos
   `docs/03-ENTEGRASYON.md` §2 "Şube").

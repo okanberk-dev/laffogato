@@ -838,7 +838,14 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   "Yönetim paneli · <ad>" düşer, panel ancak 2xx'ten sonra kendi kopyasını
   yazar;
 - **haber alır:** `pub:menu`'yu düşüren her yazım panele `menu.changed`
-  pingi atar (`menu-ping.ts`).
+  pingi atar (`menu-ping.ts`);
+- **kalem açar** (29 Kas 2026): imzalı `POST /api/panel/menu/items`, yalnız
+  panelin anahtarıyla (kasanınki 403). Kalem sitenin `createMenuItem`'ıyla
+  açılır (olay kaydı `panel:<ad>`, `pub:menu`); tekrar güvenliği göçsüz:
+  `requestId` olay kaydında, aynı ad 409 `duplicate_name`. GET bunu
+  `writes.create`, `homeBranch` ve `categories` ile duyurur. Ürün eklemenin
+  yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Ayrıntı
+  `docs/PANEL-MENU.md` "Kalem açma".
 
 Eski görüntüden yapılan yazım yenisini ezmez (28 Eki 2026): GET
 `writes: {expect: true}` duyurur, panel yazdığı alanların gördüğü değerini
@@ -857,8 +864,9 @@ gün daha eskiyse uyarır. Ayrıntı: `docs/PANEL-MENU.md`.
 ## Kafenin kasası: LafPOS (26 Eki 2026)
 
 Kafede ModPOS'un yerine geçen kasa `RiosenBeq/lafpos`: kafedeki bilgisayarda yerel
-sunucu, kasa ekranı Chrome'da açık. **Tek sistem, iki yüz:** ürün yalnız bu panelde
-eklenir ve değişir (ad, fiyat, boy, KDV, görsel); LafPOS menüyü herkese açık menü
+sunucu, kasa ekranı Chrome'da açık. **Tek sistem, iki yüz:** ürün bu panelde ya da
+köşkün panelinden (imzalı kalem açma, yukarıda) eklenir, bu panelde değişir (ad, fiyat,
+boy, KDV, görsel); LafPOS menüyü herkese açık menü
 ucundan (ETag) çeker, kasaya özgü alanları (istasyon, kısa ad, porsiyon) ve yalnız
 kafede satılan hizmetleri (karaoke odası saatlik ücreti) kendisi tutar. Panelin imzalı
 uçlarını (`/api/panel/menu`, `/api/panel/orders`, `/api/panel/orders/stage`,
