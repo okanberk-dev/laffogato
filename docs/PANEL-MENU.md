@@ -234,7 +234,7 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    | 409   | `{"error":"not_listed","item":{...}}` | `isActive: true` kalemi listelemeyen bir şubede: LafPOS'un anahtarı ya da şube söylemeyen panel (S3b, aşağıda "Kalemin şubeleri"); hiçbir şey yazılmadı |
    | 409   | `{"error":"archived","item":{...}}` | Panel menüden kaldırılmış kalemi `isActive: true` ile açmak istedi: önce `archived: false` (aşağıda "Menüden kaldır"); hiçbir şey yazılmadı |
    | 400 / 409 | `listed` hataları | Aşağıda "Kalemin şubeleri" › Yazım |
-   | 400   | `archived` hataları | Aşağıda "Menüden kaldır" |
+   | 400 / 409 | `archived` hataları | Aşağıda "Menüden kaldır" (geri koymada aynı ad: 409 `duplicate_name`) |
    | 400 / 409 | `branchPrice` hataları | Aşağıda "Şube fiyatı" |
    | 413   | `{"error":"too_large"}`          | Gövde 4 KB'tan büyük                                                       |
    | 503   | `{"error":"not_configured"}`     | Anahtar yok                                                                |
@@ -579,6 +579,13 @@ POST https://laffogato.net/api/panel/menu
   200 ve kalem olduğu gibi, hiçbir şey yazılmaz (kaldırılmamış taslağı ya da
   sitenin Tükendi'sini "geri koymak" onu açmaz). Arada başka bir yazım
   aynısını yaptıysa da 200 ve güncel kalem; kalem bu arada silindiyse 404.
+- **Geri koymada aynı ad.** Kalem kaldırılmışken aynı adla başka bir kalem
+  açıldıysa ya da biri o ada çevrildiyse (aynı ad kuralı kaldırılmış kalemi
+  saymaz), geri koyma iki aynı adlı kalem doğurmaz: 409
+  `{"error":"duplicate_name","item":{...},"same":{"id","name"}}` (açma ve ad
+  yazımındaki kod), hiçbir şey yazılmaz. Önce birinin adı değişir ya da öteki
+  kaldırılır. Sitenin listesindeki "Menüye geri koy" da aynı durumda yazmaz,
+  nedenini söyler.
 - **Şubelere dokunulmaz.** Şubenin Satışta / Tükendi ve listeli satırları
   ile şube fiyatı satırları silinmez: geri konan kalem her şubede eskisi gibi
   döner (Marina'da tükenmişse tükenmiş, kendi fiyatıyla).
@@ -591,6 +598,10 @@ POST https://laffogato.net/api/panel/menu
   `{"error":"archived","item":{...}}` (önce geri konur), kasanınki bugünkü
   gibi 409 `site_closed`. `isActive: false` zaten öyledir: 200, yazım yok.
   Fiyat ve ad yazımı kaldırılmış kalemde de geçer (geri konunca geçerli).
+  Panelin "Satışa aç"ı menünün bayrağını yalnız kaldırılmamış kalemde açar
+  (`setMenuItemSaleFields`'in `isActive: true` UPDATE'i `"archivedAt" IS
+  NULL` koşullu): okuma ile yazım arasına bir "Menüden kaldır" girerse
+  bayrak açılmaz, olay kaydı yazılmaz, yanıt yine 409 `archived`.
 - **Aynı ad kuralı** (kalem açma ve ad yazımı) yalnız kaldırılmamış
   kalemlere bakar: kaldırılmış kalemin adıyla yeni kalem açılabilir. Aynı
   `requestId`'nin tekrarı, açtığı kalem bu arada kaldırılmış olsa da 200
@@ -607,7 +618,9 @@ yalnız kaldırılmış kalem listede yok.
 **Sitenin paneli** (`/admin/menu`). Satırın ⋯ menüsünde "Menüden kaldır"
 (onaylı; onay: "<ad> menüden kalkar: uygulamada, webde ve bütün kasalarda
 satılmaz. Geçmiş satışlar ve raporlar değişmez; Menüye geri koy ile
-dönersiniz."), sekmelerde "Kaldırılanlar". Tümü, Satışta ve Tükendi
+dönersiniz."), sekmelerde "Kaldırılanlar". Seçenek kalemlerinde
+(şurup, ekstra shot, bitkisel süt) "Menüden kaldır" yoktur (`mayArchive`; uç
+gibi). Tümü, Satışta ve Tükendi
 kaldırılmış kalemi göstermez; Kaldırılanlar'da satırın düğmesi "Menüye geri
 koy", ⋯'de "Sil" (onayı: "Kalıcı olarak silinir; şube fiyatı geçmişi de
 gider ve panelle kasadaki bağ kopar. Artık satmıyorsanız silmeyin,
@@ -620,7 +633,10 @@ kaldırılmamış kalemi silmez (tek ve toplu). Kaldırılmış kalem "Satışa 
 bayrağı kapalıdır, eski kod da onu satmaz.
 
 Testler `tests/sube/menu-archive.test.ts` (çekirdek, uç, uygulamanın menüsü,
-sitenin listesi; veri katmanı taklit) ve `tests/sube/menu-archive-db.test.ts`
+sitenin listesi; veri katmanı taklit), `tests/sube/menu-archive-store.test.ts`
+(store'un gerçek kodu bellekte bir tabloyla: web ve `/masa` menüsü, sipariş
+fiyatlaması, "Satışa aç"ın `"archivedAt" IS NULL` koşulu; veritabanı
+istemez) ve `tests/sube/menu-archive-db.test.ts`
 (`TEST_DATABASE_URL`: müşteri yüzleri, sipariş fiyatı, bayrak elle açılınca,
 şube fiyatı satırı, Sil, göçün yeniden koşusu).
 

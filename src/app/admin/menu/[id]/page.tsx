@@ -34,7 +34,7 @@ import {
   getSettings,
   MENU_CATEGORY_LABELS,
 } from "@/lib/admin/store";
-import { isArchived } from "@/lib/panel/menu-archive-core";
+import { isArchived, mayArchive } from "@/lib/panel/menu-archive-core";
 import { kdvRateLabel, menuItemTaxRate } from "@/lib/utils/kdv";
 
 export const metadata = { title: "Admin · Menü kalemi" };
@@ -101,15 +101,20 @@ export default async function MenuItemPage({ params }: PageProps) {
             <ActionMenuLink href={menuItemCopyHref(item.id)}>
               Kopyala
             </ActionMenuLink>
-            <ActionMenuSeparator />
             {archived ? (
-              <DeleteMenuItem
-                item={{ id: item.id, name: item.name }}
-                thenList
-              />
-            ) : (
-              <ArchiveMenuItem item={{ id: item.id, name: item.name }} />
-            )}
+              <>
+                <ActionMenuSeparator />
+                <DeleteMenuItem
+                  item={{ id: item.id, name: item.name }}
+                  thenList
+                />
+              </>
+            ) : mayArchive(item.id) ? (
+              <>
+                <ActionMenuSeparator />
+                <ArchiveMenuItem item={{ id: item.id, name: item.name }} />
+              </>
+            ) : null}
           </ActionMenu>
         </div>
       </header>

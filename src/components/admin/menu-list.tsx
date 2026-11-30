@@ -27,6 +27,7 @@ import type { MenuCategoryKey } from "@/lib/admin/store";
 import {
   archiveConfirmText,
   DELETE_ARCHIVED_CONFIRM_TEXT,
+  mayArchive,
 } from "@/lib/panel/menu-archive-core";
 
 import { ActionButton, useHandPost } from "./action-form";
@@ -336,7 +337,7 @@ export function ArchiveMenuItem({
 
 /**
  * The row's "Tükendi" stays one click beside its ⋯ menu (Görüntüle,
- * Düzenle, Kopyala, Menüden kaldır). An archived row (Kaldırılanlar, S4):
+ * Düzenle, Kopyala, Menüden kaldır; not for an option's item, `mayArchive`). An archived row (Kaldırılanlar, S4):
  * "Menüye geri koy" and a ⋯ whose last row is "Sil", the only place it is.
  */
 function RowActions({ it }: { it: MenuListRow }) {
@@ -351,12 +352,17 @@ function RowActions({ it }: { it: MenuListRow }) {
         <ActionMenuLink href={menuItemHref(it.id)}>Görüntüle</ActionMenuLink>
         <ActionMenuLink href={menuItemEditHref(it.id)}>Düzenle</ActionMenuLink>
         <ActionMenuLink href={menuItemCopyHref(it.id)}>Kopyala</ActionMenuLink>
-        <ActionMenuSeparator />
         {it.archived ? (
-          <DeleteMenuItem item={it} />
-        ) : (
-          <ArchiveMenuItem item={it} />
-        )}
+          <>
+            <ActionMenuSeparator />
+            <DeleteMenuItem item={it} />
+          </>
+        ) : mayArchive(it.id) ? (
+          <>
+            <ActionMenuSeparator />
+            <ArchiveMenuItem item={it} />
+          </>
+        ) : null}
       </ActionMenu>
     </span>
   );

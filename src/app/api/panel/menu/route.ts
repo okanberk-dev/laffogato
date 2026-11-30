@@ -82,6 +82,7 @@ import {
   archivedStamp,
   asArchivedView,
   isArchived,
+  mayArchive,
   notArchived,
   planArchiveWrite,
 } from "@/lib/panel/menu-archive-core";
@@ -552,12 +553,15 @@ export async function POST(request: Request) {
     // "Satışta / Tükendi": the branch's own row; the panel's reopen puts
     // the item back on the menu first.
     if (availability.kind === "reopen") {
+      // Conditional on the flag still off and, in the store, on the item
+      // not archived (S4): a "Menüden kaldır" between the read and here
+      // leaves it archived, answered as such below.
       const next = await setMenuItemSaleFields(
         change.id,
         { isActive: true },
         { isActive: false },
       );
-      if (!next) return await staleOrGone(change.id, branch);
+      if (!next) return await staleOrGone(change.id, branch, caller);
     }
     // The reopen opens the branch's closed row, and lists a not listed one
     // only when the panel named the branch (S3b, `reopenRowTo`).
@@ -865,7 +869,7 @@ async function writeArchived(
   signer: SignedBy,
 ) {
   const { caller } = signer;
-  if (OPTION_MENU_ITEM_IDS.includes(change.id)) {
+  if (!mayArchive(change.id)) {
     return deny(400, "invalid", { field: "id" });
   }
   try {
@@ -878,6 +882,24 @@ async function writeArchived(
       );
     const plan = planArchiveWrite(read.view, archived);
     if (plan.kind === "none") return answer(read);
+    // Back on the menu beside another item of the same name (opened or
+    // renamed while this one was archived, which the same-name rule does
+    // not count): two items a customer cannot tell apart. The open's and
+    // the rename's 409, nothing written.
+    if (plan.kind === "restore") {
+      const same = findSameName(
+        notArchived(await listMenuItemsForPanel()).filter(
+          (other) => other.id !== change.id,
+        ),
+        read.view.name,
+      );
+      if (same) {
+        return deny(409, "duplicate_name", {
+          item: shape(read.view, branch, read.prices, read.content),
+          same: { id: same.id, name: same.name },
+        });
+      }
+    }
     const now = new Date();
     const written =
       plan.kind === "archive"
@@ -989,11 +1011,19 @@ async function branchPriceSettled(
  * A conditional write that touched nothing: the item moved in between
  * (409 `stale` with the item as it now is) or is gone (404).
  */
-async function staleOrGone(id: string, branch: string) {
+async function staleOrGone(
+  id: string,
+  branch: string,
+  /** The reopen's caller: an item archived in between is answered so (S4). */
+  reopenedBy?: SignedCaller,
+) {
   const now = await readAtBranch(id, branch);
-  return now
-    ? deny(409, "stale", {
-        item: shape(now.view, branch, now.prices, now.content),
-      })
-    : deny(404, "not_found");
+  if (!now) return deny(404, "not_found");
+  const item = shape(now.view, branch, now.prices, now.content);
+  if (reopenedBy && isArchived(now.view)) {
+    return deny(409, reopenedBy === "panel" ? "archived" : "site_closed", {
+      item,
+    });
+  }
+  return deny(409, "stale", { item });
 }

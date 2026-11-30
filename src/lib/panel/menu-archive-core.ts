@@ -1,3 +1,5 @@
+import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
+
 /**
  * "Menüden kaldır" (M-C1, S4, 30 Kas 2026; the Asil panel's design
  * docs/planlar/menu-yonetimi.md §4.5, §6.1). Pure: the routes, the store,
@@ -86,6 +88,22 @@ export function planArchiveWrite(
   if (archived === now) return { kind: "none" };
   return archived ? { kind: "archive" } : { kind: "restore" };
 }
+
+/**
+ * Whether an item may be taken off the menu. An option's item (S8,
+ * `OPTION_MENU_ITEM_IDS`: the syrup, the extra shot, the plant milk) prices
+ * the app's and the tills' options from every item, archived or not
+ * (`optionPricesFromMenu`): archiving it would take its line off a till
+ * while the app still charged the option. The signed write answers 400
+ * `field: "id"`, the site's list does not offer it.
+ */
+export function mayArchive(id: string): boolean {
+  return !OPTION_MENU_ITEM_IDS.includes(id);
+}
+
+/** The site's list when an option's item is asked to be archived. */
+export const OPTION_ITEM_ARCHIVE_REFUSAL =
+  "Seçenek kalemi menüden kaldırılamaz: uygulamanın ve kasaların seçeneklerini fiyatlar. Tükendi ile gizleyebilirsiniz.";
 
 /** The confirm dialog's words for "Menüden kaldır" (design §4.5). */
 export function archiveConfirmText(name: string): string {

@@ -825,8 +825,10 @@ yapılan değişiklik de panele bildirilir; panel kopyasını hemen günceller.
 artık satılmayan kalem satırın ⋯ menüsündeki "Menüden kaldır"la (onaylı)
 her şubeden, uygulamadan ve webden kalkar, geçmişi durur ve sekmelerdeki
 "Kaldırılanlar"a geçer. Orada "Menüye geri koy" ile döner; "Sil" yalnız
-oradadır (tek ve toplu). Panel de aynı yazımı yapar. Ayrıntı
-`docs/PANEL-MENU.md` "Menüden kaldır".
+oradadır (tek ve toplu). Panel de aynı yazımı yapar. Seçenek kalemlerinde
+(şurup, ekstra shot, bitkisel süt) "Menüden kaldır" yoktur: seçeneklerin
+fiyatıdırlar. Menüde aynı adlı başka kalem varken "Menüye geri koy" yazmaz,
+önce birinin adı değişir. Ayrıntı `docs/PANEL-MENU.md` "Menüden kaldır".
 
 Bir fiyat, hangi panelden olursa olsun, değiştiğinde Kafe menüsü sayfasının
 üstündeki satır, fiyat listesinin girilen günü daha eskiyse uyarır:

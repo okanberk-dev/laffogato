@@ -42,6 +42,7 @@ import {
   getMenuItem,
   markMenuPricesChanged,
   listMenuItemLabels,
+  listMenuItems,
   MENU_CATEGORY_KEYS,
   moveMenuItem,
   restoreMenuItem,
@@ -51,7 +52,13 @@ import {
   type MenuCategoryKey,
 } from "@/lib/admin/store";
 import { sameMenuAllergens, type MenuAllergen } from "@/lib/menu/allergens";
-import { isArchived } from "@/lib/panel/menu-archive-core";
+import {
+  isArchived,
+  mayArchive,
+  notArchived,
+  OPTION_ITEM_ARCHIVE_REFUSAL,
+} from "@/lib/panel/menu-archive-core";
+import { findSameName } from "@/lib/panel/menu-create-core";
 import { sceneColumns } from "@/lib/backdrop/scene";
 import {
   BACKDROP_FIELD,
@@ -480,12 +487,28 @@ async function setArchived(
   await requireRole("menu");
   const id = String(formData.get("id") ?? "");
   if (!id) return actionError("Kalem seçilmedi.");
+  if (archived && !mayArchive(id)) {
+    return actionError(OPTION_ITEM_ARCHIVE_REFUSAL);
+  }
   const item = await getMenuItem(id);
   if (!item) return actionError("Kalem bulunamadı; sayfayı yenile.");
   const already = archived
     ? `"${item.name}" zaten menüden kaldırılmış.`
     : `"${item.name}" menüden kaldırılmış değil.`;
   if (isArchived(item) === archived) return actionOk(already);
+  // Back beside another item of the same name (opened or renamed while
+  // this one was archived): the panel's write answers 409 duplicate_name.
+  if (!archived) {
+    const same = findSameName(
+      notArchived(await listMenuItems()).filter((other) => other.id !== id),
+      item.name,
+    );
+    if (same) {
+      return actionError(
+        `Menüde "${same.name}" adıyla başka bir kalem var; geri koymadan önce birinin adını değiştir.`,
+      );
+    }
+  }
   const now = new Date();
   const written = archived
     ? await archiveMenuItem(id, now)

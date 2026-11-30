@@ -861,6 +861,8 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   `field: "archived"`). GET her kalemde `archived` ve `writes.archive`.
   Kaldırılmış kalemi hiçbir müşteri yüzü ve fiyatlama satmaz, bayrağı açık
   olsa da (`menu-archive-core.ts`); şube satırları ve fiyatları durur.
+  Seçenek kalemi kaldırılmaz (`mayArchive`); geri koymada menüde aynı adlı
+  başka kalem varsa 409 `duplicate_name`.
   Sitenin listesinde "Menüden kaldır" ve "Kaldırılanlar"; "Sil" yalnız
   orada. Ayrıntı `docs/PANEL-MENU.md` "Menüden kaldır".
 - **kasaya işaret verir** (29 Kas 2026): imzalı `POST /api/panel/menu/mark

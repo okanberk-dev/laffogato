@@ -7436,7 +7436,8 @@ export type MenuItemSaleFields = Partial<
  * would put back what the other wrote. `where`: the write is conditional
  * on those columns' values (the panel's `expect`). Answers the item in the
  * panel's columns, the photo left in the database; null when the item is
- * gone or, with `where`, no longer holds those values.
+ * gone or, with `where`, no longer holds those values, or when `isActive:
+ * true` meets an archived item (S4).
  */
 export async function setMenuItemSaleFields(
   id: string,
@@ -7462,6 +7463,12 @@ export async function setMenuItemSaleFields(
   }
   if (where?.name !== undefined) {
     update = update.eq("name", where.name);
+  }
+  // S4: the menu's flag opens only on an item not archived ("Menüye geri
+  // koy", `restoreMenuItem`, is the way back). A "Menüden kaldır" landing
+  // between the route's read and this UPDATE leaves the row untouched: null.
+  if (fields.isActive === true) {
+    update = update.eq("archivedAt", null);
   }
   const updated = rows<MenuItemPanelView>(
     await update.select(MENU_PANEL_COLUMNS),

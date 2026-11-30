@@ -14,6 +14,7 @@ import {
   archivedStamp,
   asArchivedView,
   isArchived,
+  mayArchive,
   notArchived,
   planArchiveWrite,
 } from "@/lib/panel/menu-archive-core";
@@ -245,6 +246,14 @@ describe("çekirdek (menu-archive-core.ts)", () => {
     // A draft (flag off, not archived): "geri koy" does not open it.
     const draft = { ...latte, isActive: false };
     expect(planArchiveWrite(draft, false)).toEqual({ kind: "none" });
+  });
+
+  it("mayArchive: seçenek kalemleri (S8) kaldırılmaz, ötekiler kaldırılır", () => {
+    for (const id of ["mnu-0080", "mnu-0081", "mnu-0082"]) {
+      expect(mayArchive(id)).toBe(false);
+    }
+    expect(mayArchive(latte.id)).toBe(true);
+    expect(mayArchive(pistachio.id)).toBe(true);
   });
 
   it("onay metni tasarımdaki gibi", () => {
@@ -562,6 +571,81 @@ describe("POST /api/panel/menu archived", () => {
       body: { error: "invalid", field: "id" },
     });
     noWrite();
+  });
+
+  it("geri koy, menüde aynı adla başka kalem varken: 409 duplicate_name, hiçbir şey yazılmaz", async () => {
+    // Opened while Latte Fıstıklı was archived (the same-name rule does not
+    // count an archived item); the case and the spaces differ.
+    items.push({
+      ...latte,
+      id: "mnu-0110",
+      name: "latte  FISTIKLI",
+      sortOrder: 4,
+    });
+    const res = await post("panel", {
+      id: pistachio.id,
+      archived: false,
+      actor: "Selin",
+    });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      error: "duplicate_name",
+      item: { id: pistachio.id, archived: true, onMenu: false },
+      same: { id: "mnu-0110", name: "latte  FISTIKLI" },
+    });
+    noWrite();
+    expect(store.markMenuPricesChanged).not.toHaveBeenCalled();
+  });
+
+  it("geri koy: aynı adı taşıyan öteki kalem de kaldırılmışsa engel değil", async () => {
+    items = items.map((i) =>
+      i.id === stray.id ? { ...i, name: "Latte Fıstıklı" } : i,
+    );
+    const res = await post("panel", {
+      id: pistachio.id,
+      archived: false,
+      actor: "Selin",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.item).toMatchObject({ id: pistachio.id, archived: false });
+    expect(store.restoreMenuItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("Satışa aç ile Menüden kaldır yarışı: kalem açılmaz, panel 409 archived, olay kaydı yok", async () => {
+    // A site-wide "Tükendi": the panel's "Satışa aç" reopens it.
+    items = items.map((i) =>
+      i.id === latte.id ? { ...i, isActive: false } : i,
+    );
+    store.setMenuItemSaleFields.mockImplementation(async (id: string) => {
+      // "Menüden kaldır" landed after the route read the item: the store's
+      // reopen (`"archivedAt" IS NULL`, menu-archive-store.test.ts) takes no
+      // row.
+      Object.assign(
+        items.find((i) => i.id === id)!,
+        {
+          archivedAt: ARCHIVED_AT,
+          isActive: false,
+        },
+      );
+      return null;
+    });
+    const res = await post("panel", {
+      id: latte.id,
+      isActive: true,
+      actor: "Selin",
+    });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      error: "archived",
+      item: { id: latte.id, archived: true, onMenu: false, isActive: false },
+    });
+    expect(store.setMenuItemSaleFields).toHaveBeenCalledWith(
+      latte.id,
+      { isActive: true },
+      { isActive: false },
+    );
+    expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
+    expect(audit.safeAudit).not.toHaveBeenCalled();
   });
 
   it("kaldırılmışta isActive true: panel 409 archived, kasa 409 site_closed; hiçbir şey yazılmaz", async () => {
