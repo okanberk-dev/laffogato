@@ -16,6 +16,11 @@
 -- IDEMPOTENT and SAFE: only the seeded ids, only while they still carry the
 -- seeded outlet name - a row the operator replaced is left alone.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- Rollback: set "isActive" = true on the same ids.
 
 update public.press
@@ -23,4 +28,9 @@ update public.press
        "updatedAt" = to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
  where id in ('press-001', 'press-002', 'press-003', 'press-004')
    and name in ('Monocle', 'Cereal', 'Time Out İstanbul', 'Condé Nast Traveler')
-   and "isActive" = true;
+   and "isActive" = true
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923141000_retire_placeholder_press.sql'
+   );

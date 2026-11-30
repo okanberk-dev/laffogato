@@ -39,6 +39,9 @@
 -- Re-runnable: the bundle replays every migration when a deploy adds one.
 -- The backfill skips a product that already has a row; the clearing finds
 -- nothing once every compare-at price carries its dates.
+-- Both are also guarded on this file's own `_migrations` row (30 Nov
+-- 2026), so a replay does not run them at all: docs/DATABASE.md "Veri
+-- göçü bir kez koşar".
 --
 -- Rollback (the cleared compare-at prices are not restored: they were
 -- shown without the dates the regulation asks for):
@@ -94,9 +97,19 @@ select p.id,
   from public.products p
  where not exists (
    select 1 from public.product_price_history h where h."productId" = p.id
- );
+ )
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261019170300_product_price_history.sql'
+   );
 
 update public.products
    set "compareAtPriceMinor" = 0
  where "compareAtPriceMinor" <> 0
-   and ("discountStartsAt" is null or "discountEndsAt" is null);
+   and ("discountStartsAt" is null or "discountEndsAt" is null)
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261019170300_product_price_history.sql'
+   );

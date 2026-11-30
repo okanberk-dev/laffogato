@@ -532,6 +532,57 @@ tablolar).
 `db/migrations/YYYYMMDDHHMMSS_aciklama.sql` oluştur, sonra `npm run db:migrate`.
 Detay için `new-migration` skill'i.
 
+### Veri göçü bir kez koşar (30 Kas 2026)
+
+**Kural: veri değiştiren her göç kendi `_migrations` korumasını taşır; paket
+yeniden koşabilir.** Göçteki her üst düzey `UPDATE`, `DELETE`, `INSERT ...
+SELECT`, veri yazan CTE, veri yazan `DO` bloğu ve içinde satır olan bir
+tablonun `DROP TABLE`'ı, o dosyanın kendi adına bağlanır:
+
+```sql
+update public.menu_items
+   set name = 'Buzlu Americano'
+ where id = 'mnu-0022'
+   and name = 'Iced Americano'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
+```
+
+Veri yazan CTE'de koruma son `where`'e değil, her adımın okuduğu kümeye
+konur (CTE'deki yazımlar son ifade ne eşleşirse eşleşsin koşar;
+`20261122090000`). `DROP TABLE` ve öteki ifadeler için `DO` bloğu:
+`if not exists (select 1 from public._migrations where name = '<dosya>') then
+... end if;` (`20260826120000`). `db:migrate` ve paket dosyayı gövdeden
+**sonra** kaydeder; ilk koşuda koruma geçer, sonrakilerde hiçbir şey
+eşleşmez. Ayrık durumlar (gerekçesiyle) `tests/goc/bundle.test.ts`
+`UNGUARDED_ON_PURPOSE`'ta: paketin aynı koşuda boş yeniden kurup yeniden
+düşürdüğü üç eski tablo ve `on conflict do nothing` ile yazılan tek satırlık
+`iys_state`. Şema ifadeleri (`create ... if not exists`, `add column if not
+exists`, kısıt ekleyen `DO` blokları) zararsızdır, koruma istemez.
+
+**Neden.** "Yalnız eski değer hâlâ duruyorsa değiştir" koşulu idempotent
+görünür ama değildir: sahip değeri panelden eski haline döndürürse göç onu
+yeniden ezer. 30 Kas 2026'da site #311'in yayını yeni bir göç getirdi;
+uygulama o zaman kaydı eksik her göçte `db/schema.sql` paketinin
+**tamamını** yeniden koşuyordu ve 22 Eylül'ün iki ad göçü, sahibin o gece
+00:04'te panelden İngilizce yaptığı adlardan eski İngilizce adla aynı olan
+24 kalemi yeniden Türkçeye çevirdi. Aynı yeniden koşu 22 Kasım'dan beri her
+göçlü yayında `franchise_applications`'ı düşürüp boş kuruyordu
+(`20260826120000`, tablo adı `20261122135425`'te yeniden kullanıldı).
+
+**Uygulamanın kendi uygulaması artık yalnız eksik dosyaları koşar.**
+`src/lib/db/bootstrap.ts` `applyMissingMigrations`: `_migrations`'ta kaydı
+olmayan dosyaları sırayla, tek işlemde ve danışma kilidi altında koşar,
+her birini gövdeden sonra kaydeder (`db:migrate` ile aynı anlam; boş
+veritabanında hepsi koşar). `src/lib/db/schema-sql.ts` bu yüzden dosya
+başına bir kayıt taşır (`MIGRATIONS`); `db/schema.sql` elle (SQL konsolu)
+uygulama için kalır ve yeniden koşabilir. Korumalar yine de kalır: paket
+elle yeniden uygulanabilir. Testler: `npm run test:goc`
+(`tests/goc/README.md`).
+
 ## Periyodik imha (KVKK)
 
 Yayımlanan **Veri Saklama ve İmha Politikası** bağlayıcı bir taahhüttür: her

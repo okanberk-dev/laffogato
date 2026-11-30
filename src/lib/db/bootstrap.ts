@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Pool, PoolClient } from "pg";
 
-import { MIGRATION_NAMES, SCHEMA_SQL } from "./schema-sql";
+import { MIGRATIONS, MIGRATION_NAMES, type Migration } from "./schema-sql";
 
 /**
  * Creates the schema when the app finds an empty database.
@@ -13,11 +13,19 @@ import { MIGRATION_NAMES, SCHEMA_SQL } from "./schema-sql";
  * outage - it must not be masked, see `health.ts` - the site returns HTTP 500.
  * That is exactly how production broke the first time this variable was set.
  *
- * So the app bootstraps itself instead. This only ever runs when a query has
- * already failed with SQLSTATE 42P01, and the SQL it applies is the same
- * generated bundle `npm run db:migrate` would produce, which is idempotent and
- * records what it applied in `_migrations` - so a later CLI migration run is a
- * no-op rather than a conflict.
+ * So the app bootstraps itself instead. It runs the migration files
+ * `_migrations` has not recorded - every file on an empty database - in
+ * order, and records each one, exactly as `npm run db:migrate` does; so a
+ * later CLI migration run is a no-op rather than a conflict.
+ *
+ * Only the missing files, never the whole bundle again (30 Nov 2026). Until
+ * then any unrecorded file made the app run all of db/schema.sql, and every
+ * old data step ran again on each deploy that brought a migration: on 30 Nov
+ * site #311's deploy put the Turkish names of 20260922120000/130000 back on
+ * 24 menu items the owner had renamed in the panel that night, and each such
+ * deploy since 22 Nov dropped and re-created `franchise_applications`. The
+ * data steps also carry their own `_migrations` guard (docs/DATABASE.md
+ * "Veri göçü bir kez koşar"), so a hand apply of db/schema.sql stays safe.
  */
 
 /** Arbitrary but fixed key, so every instance contends on the same lock. */
@@ -150,6 +158,43 @@ export async function schemaIsFresh(pool: Pool): Promise<boolean> {
   }
 }
 
+/**
+ * Runs, in order, every migration `_migrations` has not recorded, and records
+ * each one after its body (`on conflict`: a file may record itself, as
+ * 20261124150000 does). Returns the names it ran.
+ *
+ * The caller owns the transaction and the lock: this issues no `begin` or
+ * `commit`, so a failing file leaves nothing behind once the caller rolls
+ * back. Each file goes in a single simple-protocol query, as in db:migrate,
+ * which keeps PL/pgSQL bodies intact without any statement splitting.
+ */
+export async function applyMissingMigrations(
+  client: PoolClient,
+  migrations: readonly Migration[],
+): Promise<string[]> {
+  await client.query(
+    `create table if not exists public._migrations (
+       name       text primary key,
+       applied_at timestamptz not null default now()
+     )`,
+  );
+  const recorded = await client.query("select name from public._migrations");
+  const applied = new Set(
+    recorded.rows.map((row) => (row as { name: string }).name),
+  );
+  const ran: string[] = [];
+  for (const migration of migrations) {
+    if (applied.has(migration.name)) continue;
+    await client.query(migration.sql);
+    await client.query(
+      "insert into public._migrations (name) values ($1) on conflict (name) do nothing",
+      [migration.name],
+    );
+    ran.push(migration.name);
+  }
+  return ran;
+}
+
 let inFlight: Promise<void> | null = null;
 
 export function ensureSchema(pool: Pool): Promise<void> {
@@ -184,10 +229,10 @@ async function applySchema(pool: Pool): Promise<void> {
     // pooler, and it is released by COMMIT/ROLLBACK rather than by a best-effort
     // unlock that may address the wrong backend.
     //
-    // Wrapping the bundle also makes the apply atomic: a crash halfway through
-    // leaves no half-built schema. Verified transaction-safe - the bundle has no
-    // CREATE INDEX CONCURRENTLY / VACUUM, and every `begin` in it is a PL/pgSQL
-    // body, not transaction control.
+    // Wrapping the files also makes the apply atomic: a crash halfway through
+    // leaves no half-built schema. Verified transaction-safe - no migration has
+    // CREATE INDEX CONCURRENTLY / VACUUM, and every `begin` in them is a
+    // PL/pgSQL body, not transaction control.
     await client.query("begin");
     try {
       await client.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
@@ -199,11 +244,13 @@ async function applySchema(pool: Pool): Promise<void> {
       }
 
       console.warn(
-        "[db-bootstrap] şema güncel değil — db/schema.sql uygulanıyor",
+        "[db-bootstrap] şema güncel değil — eksik göçler uygulanıyor",
       );
-      await client.query(SCHEMA_SQL);
+      const ran = await applyMissingMigrations(client, MIGRATIONS);
       await client.query("commit");
-      console.warn("[db-bootstrap] şema uygulandı");
+      console.warn(
+        `[db-bootstrap] ${ran.length} göç uygulandı: ${ran.join(", ")}`,
+      );
     } catch (err) {
       await client.query("rollback").catch(() => {
         // Already aborted or the connection is gone; the transaction - and

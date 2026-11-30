@@ -11,6 +11,10 @@
  * The bundle also records each file in `_migrations`, so a later `db:migrate`
  * against the same database correctly skips everything already applied.
  *
+ * It also writes src/lib/db/schema-sql.ts: the same files, one entry each,
+ * for the app's own apply (src/lib/db/bootstrap.ts), which runs only the
+ * ones `_migrations` has not recorded.
+ *
  * Usage:  npm run db:bundle
  */
 
@@ -38,8 +42,9 @@ export function buildBundle() {
     "--",
     "-- Every migration in db/migrations, concatenated in order. Apply this in a",
     "-- SQL console when the machine running `npm run db:migrate` cannot reach the",
-    "-- database. Running it twice is safe, and `db:migrate` will skip anything",
-    "-- recorded here.",
+    "-- database. Running it twice is safe: every data step is guarded on its",
+    "-- own file's _migrations row, so a replay changes no data (docs/DATABASE.md",
+    "-- \"Veri göçü bir kez koşar\"). `db:migrate` will skip anything recorded here.",
     "",
     "create table if not exists public._migrations (",
     "  name       text primary key,",
@@ -65,23 +70,40 @@ export function buildBundle() {
   return parts.join("\n");
 }
 
+/** Every migration file, in order, with its SQL as db:migrate reads it. */
+export function migrationFiles() {
+  return migrationNames().map((name) => ({
+    name,
+    sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8"),
+  }));
+}
+
 /**
- * The same SQL as a TypeScript module, so the running app can create its own
- * schema against an empty database. A serverless bundle has no reliable access
- * to files outside the compiled output, so the SQL has to ship as source.
+ * The migrations as a TypeScript module, so the running app can apply its own
+ * schema. A serverless bundle has no reliable access to files outside the
+ * compiled output, so the SQL has to ship as source.
+ *
+ * One entry per file, not the concatenated bundle (30 Nov 2026): the app runs
+ * only the files `_migrations` has not recorded, as db:migrate does. Running
+ * the whole bundle whenever one file was new replayed every old data step on
+ * each such deploy, and put back values the operator had since changed in
+ * the panel (src/lib/db/bootstrap.ts).
  */
-export function buildModule(bundle) {
+export function buildModule() {
   return [
     "// GENERATED FILE — do not edit by hand.",
     "// Regenerate with: npm run db:bundle",
     "//",
-    "// The full schema as a string, generated from db/migrations. Used by",
-    "// src/lib/db/bootstrap.ts to create the schema on an empty database.",
+    "// Every migration in db/migrations, in order, with its SQL. Used by",
+    "// src/lib/db/bootstrap.ts, which runs the ones public._migrations has not",
+    "// recorded (all of them on an empty database).",
     "",
-    `export const SCHEMA_SQL = ${JSON.stringify(bundle)};`,
+    "export type Migration = { readonly name: string; readonly sql: string };",
     "",
-    "// Every migration the bundle applies, in order. bootstrap.ts compares this",
-    "// against public._migrations to tell whether the database is up to date.",
+    `export const MIGRATIONS: readonly Migration[] = ${JSON.stringify(migrationFiles(), null, 2)};`,
+    "",
+    "// Every migration name, in order. bootstrap.ts compares this against",
+    "// public._migrations to tell whether the database is up to date.",
     "",
     `export const MIGRATION_NAMES = ${JSON.stringify(migrationNames(), null, 2)};`,
     "",
@@ -91,7 +113,7 @@ export function buildModule(bundle) {
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
   const bundle = buildBundle();
   writeFileSync(BUNDLE_PATH, bundle, "utf8");
-  writeFileSync(MODULE_PATH, buildModule(bundle), "utf8");
+  writeFileSync(MODULE_PATH, buildModule(), "utf8");
   console.log(
     `db/schema.sql (${bundle.split("\n").length} satır) + src/lib/db/schema-sql.ts yazıldı.`,
   );

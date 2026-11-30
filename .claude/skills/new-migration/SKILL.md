@@ -40,6 +40,7 @@ Bu projede her schema değişikliği `db/migrations/YYYYMMDDHHMMSS_aciklama.sql`
    - [ ] Yeni unique/foreign key → mevcut veriyle çakışma var mı? Önce data fix migration'ı yaz.
    - [ ] `created_at`/`updated_at` lazımsa trigger ekle (`public.set_updated_at()` mevcut).
    - [ ] Para alanı varsa `_minor int` kullan (TRY için kuruş).
+   - [ ] Veri değiştiren her ifade (`update`, `delete`, `insert ... select`, veri yazan CTE / `DO`, içi dolu tablonun `drop`'u) kendi dosyasının `_migrations` korumasını taşır: `and not exists (select 1 from public._migrations where name = '<bu dosya>')`. Paket yeniden koşabilir (`docs/DATABASE.md` "Veri göçü bir kez koşar"; `npm run test:goc` denetler).
 
 5. **Uygula:**
    - Önce migration'ı dosyaya yaz.

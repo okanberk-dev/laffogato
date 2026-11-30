@@ -24,7 +24,14 @@
 --    The row's "updatedAt" is the item's own stamp, and the item's stamp is
 --    not moved: lafmaliyet's sold-out marker keys on it (laterStamp).
 --
--- Re-runnable: every step only touches rows still in the old state.
+-- Re-runnable: every step only touches rows still in the old state. And
+-- runs once (30 Nov 2026): each step's source set (`codes`, `sold_out`) is
+-- guarded on this file's own `_migrations` row, so a replay of the whole
+-- db/schema.sql bundle finds nothing to move. A data-modifying CTE runs
+-- whatever the final statement matches, so the guard sits in the set every
+-- step reads, not in the last `where`. Without it a table the operator moved
+-- back to Tuzla, or an item a pre-branch write later took off the menu,
+-- would be moved again on an unrelated deploy.
 --
 -- Rollback: none needed for the code; the moved rows can be read back from
 -- the audit rows this file keys on.
@@ -44,6 +51,11 @@ with codes as (
    and not (a.payload ? 'branch')
    and a.payload ->> 'code' = t.code
   where t.branch = 'tuzla'
+    and not exists (
+      select 1
+        from public._migrations as applied
+       where applied.name = '20261122090000_pre_branch_lafpos_data.sql'
+    )
 ),
 moved_tables as (
   update public.cafe_tables
@@ -86,6 +98,11 @@ with sold_out as (
     and l.is_active = 'false'
     and not l.has_branch
     and l.via in ('panel', 'lafpos')
+    and not exists (
+      select 1
+        from public._migrations as applied
+       where applied.name = '20261122090000_pre_branch_lafpos_data.sql'
+    )
 ),
 rows_added as (
   insert into public.menu_item_availability
