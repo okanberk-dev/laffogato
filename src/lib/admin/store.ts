@@ -7153,7 +7153,11 @@ export async function listMenuItems(): Promise<AdminMenuItem[]> {
 /**
  * The columns of a menu item the köşk's panel reads (menu-link-core
  * `toPanelMenuItem`), and nothing else: not the photo, a data URL of up to
- * 2 MB that every panel read and write would otherwise carry.
+ * 2 MB that every panel read and write would otherwise carry. Since S2
+ * (30 Kas 2026) also the short content columns: the description, the tags,
+ * the allergens and the item's own KDV rate (resolved against the settings
+ * by the route, `menuItemTaxRate`). The photo's address comes from
+ * menu-panel-images.ts, which does not select a data URL either.
  */
 const MENU_PANEL_FIELDS = [
   "id",
@@ -7164,6 +7168,10 @@ const MENU_PANEL_FIELDS = [
   "isActive",
   "sortOrder",
   "updatedAt",
+  "desc",
+  "tags",
+  "allergens",
+  "taxRatePct",
 ] as const;
 
 const MENU_PANEL_COLUMNS = MENU_PANEL_FIELDS.join(", ");

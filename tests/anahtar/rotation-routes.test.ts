@@ -9,7 +9,10 @@ import { istanbulDayOf, signedHeaders } from "@/lib/panel/karaoke-sync-core";
 // değişimin iki yanında da çalışır; önceki değer LafPOS'a başka bir yetki
 // vermez. Veri katmanı taklit (tests/sube/panel-routes.test.ts gibi).
 
+// İçerik alanları (S2, 30 Kas 2026): oranın ayarı ve görsel adresleri.
+const panelImages = vi.hoisted(() => ({ listMenuImagesForPanel: vi.fn() }));
 const store = vi.hoisted(() => ({
+  getSettings: vi.fn(),
   countPanelAwaitingPaymentOrders: vi.fn(),
   listPanelOpenOrderRows: vi.fn(),
   listPanelClosedOrderRows: vi.fn(),
@@ -47,6 +50,7 @@ const desk = vi.hoisted(() => ({
 const audit = vi.hoisted(() => ({ safeAudit: vi.fn() }));
 
 vi.mock("@/lib/admin/store", () => store);
+vi.mock("@/lib/admin/menu-panel-images", () => panelImages);
 vi.mock("@/lib/admin/table-calls", () => calls);
 vi.mock("@/lib/admin/menu-availability", () => availability);
 vi.mock("@/lib/admin/menu-branch-prices", () => branchPrices);
@@ -122,6 +126,8 @@ beforeEach(() => {
   availability.listBranchAvailability.mockResolvedValue(new Map());
   availability.getBranchAvailability.mockResolvedValue(null);
   branchPrices.listBranchPrices.mockResolvedValue([]);
+  store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
+  panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
