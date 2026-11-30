@@ -736,9 +736,11 @@ kullanıcılığı (GİB'e e-Fatura mükellefi kaydı ve Paraşüt'te e-Fatura
 modülü)** açık olmalı. Kapalıysa kutu sorgusu ya da `e_invoices` reddedilir:
 sorgu reddi yukarıdaki gibi e-Arşiv'e döner; kutu bulunup `e_invoices`
 reddedilirse kayıt hata verir ve 5 denemede "elle kesilecek" olur (kart
-Paraşüt'ün nedenini yazar). §8 (22 Eki) ile panel zaten e-Fatura kesebiliyor
+Paraşüt'ün nedenini yazar). Sahip 30 Kasım'da hesapta e-Fatura modülünün
+açık olduğunu bildirdi. §8 (22 Eki) ile panel zaten e-Fatura kesebiliyor
 olmalıydı; canlıda bir e-Fatura kesildiği bu değişiklikte doğrulanmadı
-(canlı Paraşüt'e deneme faturası kesilmez).
+(canlı Paraşüt'e deneme faturası kesilmez): ilk kurumsal siparişin faturası
+panelde e-Fatura olarak görünmeli.
 
 **Sınanması:** `npm run test:efatura` (`tests/efatura/`, CI'da değil):
 sahte Paraşüt ve bellekte veritabanıyla e-Fatura / e-Arşiv dallanması
