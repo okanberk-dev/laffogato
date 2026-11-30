@@ -297,7 +297,7 @@ export function toMobileMenuItem(
     ...toMobileScene(it, image !== null),
     taxRatePct: menuItemTaxRate(it, rates),
     ...mobileAllergens(it.allergens),
-    optionGroups: optionGroupsFor(it.categoryKey, it.name),
+    optionGroups: optionGroupsFor(it.categoryKey, it.name, it.id),
   };
 }
 
