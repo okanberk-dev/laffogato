@@ -159,9 +159,29 @@ export async function schemaIsFresh(pool: Pool): Promise<boolean> {
 }
 
 /**
+ * The pending files whose name sorts before a file already recorded: they
+ * run after newer ones, so live ends up in a different order than an empty
+ * database, CI or a hand apply of db/schema.sql (filename order). Seen
+ * before: 20261023090000 reached main after 20261023100000. If two such
+ * files redefine the same function, live keeps the older file's body.
+ * db:migrate does the same; the old whole-bundle replay put live back in
+ * filename order. Names only, for the warning; the files still run.
+ */
+export function outOfOrderMigrations(
+  recorded: Iterable<string>,
+  pending: readonly string[],
+): string[] {
+  let newest = "";
+  for (const name of recorded) if (name > newest) newest = name;
+  return pending.filter((name) => name < newest);
+}
+
+/**
  * Runs, in order, every migration `_migrations` has not recorded, and records
  * each one after its body (`on conflict`: a file may record itself, as
- * 20261124150000 does). Returns the names it ran.
+ * 20261124150000 does). Returns the names it ran. A file older than one
+ * already recorded still runs, last, with a warning (`outOfOrderMigrations`;
+ * docs/DATABASE.md "Veri göçü bir kez koşar").
  *
  * The caller owns the transaction and the lock: this issues no `begin` or
  * `commit`, so a failing file leaves nothing behind once the caller rolls
@@ -182,6 +202,15 @@ export async function applyMissingMigrations(
   const applied = new Set(
     recorded.rows.map((row) => (row as { name: string }).name),
   );
+  const late = outOfOrderMigrations(
+    applied,
+    migrations.filter((m) => !applied.has(m.name)).map((m) => m.name),
+  );
+  if (late.length > 0) {
+    console.warn(
+      `[db-bootstrap] sıra dışı göç: ${late.join(", ")} kayıtlı daha yeni bir göçten sonra koşuyor (canlıdaki sıra dosya adı sırasından ayrılır)`,
+    );
+  }
   const ran: string[] = [];
   for (const migration of migrations) {
     if (applied.has(migration.name)) continue;

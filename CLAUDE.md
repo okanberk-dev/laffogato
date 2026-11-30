@@ -1467,7 +1467,9 @@ durum bozulmaya uygundur.
   yeniden koşabilir** (`and not exists (select 1 from public._migrations
   where name = '<o dosya>')`; 30 Kas 2026'da korumasız iki ad göçü 24 kalemin
   adını geri çevirdi). Ayrıntı ve örnek: `docs/DATABASE.md` "Veri göçü bir kez
-  koşar"; kural `npm run test:goc` ile denetlenir
+  koşar"; kural `npm run test:goc` ile denetlenir. Yeni göçün adı main'deki
+  en yeni göçten büyük olur (uygulama kaydı olmayan dosyayı en sona koşar;
+  birleştirmeden önce bakılır, gerekirse yeniden adlandırılır)
 - **Para birimleri:** Tüm fiyatlar **minor unit** (kuruş) `priceMinor: number`;
   UI'da `formatTRY()` ile render edilir
 - **Görsel değişiklik yaptıysan** sayfaları gerçekten render edip bak; layout

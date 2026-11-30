@@ -100,6 +100,108 @@ function writesData(text: string): boolean {
   return false;
 }
 
+/** Index just past the `)` that closes the `(` at `open`, skipping quotes and comments. */
+function closeParen(sql: string, open: number): number {
+  let depth = 0;
+  let i = open;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (c === "-" && sql[i + 1] === "-") {
+      while (i < sql.length && sql[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/" && sql[i + 1] === "*") {
+      i = sql.indexOf("*/", i + 2) + 2;
+      continue;
+    }
+    if (c === "'") {
+      i++;
+      while (i < sql.length && !(sql[i] === "'" && sql[i + 1] !== "'")) {
+        i += sql[i] === "'" ? 2 : 1;
+      }
+      i++;
+      continue;
+    }
+    if (c === '"') {
+      i = sql.indexOf('"', i + 1) + 1;
+      continue;
+    }
+    if (c === "(") depth++;
+    if (c === ")" && --depth === 0) return i + 1;
+    i++;
+  }
+  return -1;
+}
+
+/**
+ * A `with` statement split into its CTEs and the final statement, or null
+ * when it does not read as one.
+ */
+function withParts(
+  text: string,
+): { ctes: { name: string; body: string }[]; main: string } | null {
+  let rest = text.trimStart().replace(/^with\s+(recursive\s+)?/i, "");
+  const ctes: { name: string; body: string }[] = [];
+  for (;;) {
+    const head =
+      /^("[^"]+"|\w+)\s*(\([^)]*\)\s*)?as\s+((not\s+)?materialized\s+)?\(/i.exec(
+        rest,
+      );
+    if (!head) return null;
+    const open = head[0].length - 1;
+    const end = closeParen(rest, open);
+    if (end < 0) return null;
+    ctes.push({
+      name: head[1].replace(/"/g, "").toLowerCase(),
+      body: rest.slice(open + 1, end - 1),
+    });
+    rest = rest.slice(end).trimStart();
+    if (!rest.startsWith(",")) break;
+    rest = rest.slice(1).trimStart();
+  }
+  return { ctes, main: rest };
+}
+
+const STARTS_DML = /^(update|insert|delete|merge|truncate)\b/i;
+
+/**
+ * Whether a statement is guarded on `file`'s own `_migrations` row where it
+ * matters. A plain statement carries the guard anywhere in it. In a `with`
+ * statement each data-writing CTE runs whatever the final statement matches,
+ * so every writing part (each CTE and the final statement) must carry the
+ * guard itself or read a CTE that does (20261122090000: `codes`,
+ * `sold_out`); a guard in the last `where` alone leaves the CTE writes
+ * running on a replay.
+ */
+function guardedFor(file: string, text: string): boolean {
+  const carries = (part: string) =>
+    /public\._migrations/.test(part) && part.includes(`'${file}'`);
+  if (!/^with\b/i.test(text.trimStart())) return carries(text);
+  const parts = withParts(text);
+  if (!parts) return false;
+  const guardedSets = new Set<string>();
+  const reads = (part: string) =>
+    [...guardedSets].some((name) =>
+      new RegExp(`\\b${name}\\b`, "i").test(part),
+    );
+  let writes = 0;
+  for (const { name, body } of parts.ctes) {
+    const ok = carries(body) || reads(body);
+    if (ok) guardedSets.add(name);
+    if (STARTS_DML.test(body.trimStart())) {
+      writes++;
+      if (!ok) return false;
+    }
+  }
+  if (STARTS_DML.test(parts.main.trimStart())) {
+    writes++;
+    if (!carries(parts.main) && !reads(parts.main)) return false;
+  }
+  // A `with` whose only write sits deeper (a function call, a nested `with`)
+  // falls back to the plain rule.
+  return writes > 0 || carries(text);
+}
+
 /**
  * Data statements a replay of the bundle may run again, and why that leaves
  * live data as it is. Keyed "file:first words".
@@ -173,9 +275,7 @@ describe("veri göçü bir kez koşar", () => {
       const sql = readFileSync(new URL(file, MIGRATIONS_DIR), "utf8");
       for (const { text, line } of statements(sql)) {
         if (!writesData(text)) continue;
-        const guarded =
-          /public\._migrations/.test(text) && text.includes(`'${file}'`);
-        if (guarded) continue;
+        if (guardedFor(file, text)) continue;
         const key = keyOf(file, text);
         if (key in UNGUARDED_ON_PURPOSE) {
           exempt.add(key);
@@ -220,5 +320,77 @@ describe("veri göçü bir kez koşar", () => {
         expect(s.text).toContain(`'${file}'`);
       }
     }
+  });
+
+  describe("a data-writing CTE needs the guard where it writes", () => {
+    const file = "20991231000000_example.sql";
+    const guard = `not exists (select 1 from public._migrations where name = '${file}')`;
+
+    it("a guard in the last where alone leaves the CTE write unguarded", () => {
+      const sql = `with moved as (
+        update public.cafe_tables set branch = 'marina'
+         where branch = 'tuzla' returning id
+      )
+      update public.orders set branch = 'marina'
+       where id in (select id from moved) and ${guard}`;
+      expect(guardedFor(file, sql)).toBe(false);
+    });
+
+    it("a guarded set every write reads is enough (20261122090000)", () => {
+      const sql = `with codes as (
+        select code from public.cafe_tables where branch = 'tuzla' and ${guard}
+      ),
+      moved as (
+        update public.cafe_tables set branch = 'marina'
+         where code in (select code from codes) returning code
+      )
+      update public.table_calls set branch = 'marina'
+       where "tableCode" in (select code from codes)`;
+      expect(guardedFor(file, sql)).toBe(true);
+    });
+
+    it("a guard in a set the write does not read does not count", () => {
+      const sql = `with gate as (select 1 where ${guard}),
+      moved as (update public.cafe_tables set branch = 'marina' returning code)
+      select count(*) from moved, gate`;
+      expect(guardedFor(file, sql)).toBe(false);
+    });
+
+    it("a guarded write the last statement reads passes (20261017200000)", () => {
+      const sql = `with fixed as (
+        update public.products set stock = 0 where ${guard} returning id
+      )
+      insert into public.stock_moves (id) select id from fixed`;
+      expect(guardedFor(file, sql)).toBe(true);
+    });
+
+    it("a plain statement still takes the guard anywhere in it", () => {
+      expect(
+        guardedFor(
+          file,
+          `update public.menu_items set name = 'x' where ${guard}`,
+        ),
+      ).toBe(true);
+      expect(guardedFor(file, `update public.menu_items set name = 'x'`)).toBe(
+        false,
+      );
+    });
+  });
+});
+
+describe("sıra dışı göç", () => {
+  it("names the pending files older than the newest recorded one", async () => {
+    const { outOfOrderMigrations } = await import("@/lib/db/bootstrap");
+    // 20261023090000 reached main after 20261023100000 had shipped.
+    expect(
+      outOfOrderMigrations(
+        ["20261022180000_a.sql", "20261023100000_b.sql"],
+        ["20261023090000_c.sql", "20261024000000_d.sql"],
+      ),
+    ).toEqual(["20261023090000_c.sql"]);
+    expect(outOfOrderMigrations([], ["20261023090000_c.sql"])).toEqual([]);
+    expect(
+      outOfOrderMigrations(["20261023100000_b.sql"], ["20261024000000_d.sql"]),
+    ).toEqual([]);
   });
 });

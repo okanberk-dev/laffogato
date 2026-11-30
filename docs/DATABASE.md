@@ -581,7 +581,23 @@ veritabanında hepsi koşar). `src/lib/db/schema-sql.ts` bu yüzden dosya
 başına bir kayıt taşır (`MIGRATIONS`); `db/schema.sql` elle (SQL konsolu)
 uygulama için kalır ve yeniden koşabilir. Korumalar yine de kalır: paket
 elle yeniden uygulanabilir. Testler: `npm run test:goc`
-(`tests/goc/README.md`).
+(`tests/goc/README.md`). `tests/goc/bundle.test.ts` koruma kuralı veri yazan
+CTE'de korumayı her yazan adımda ya da onun okuduğu korumalı kümede arar;
+yalnız son `where`'deki koruma yetmez.
+
+**Sıra: yeni göç main'deki en yeni göçten sonra adlandırılır.** Uygulama da
+`db:migrate` gibi kaydı olmayan dosyayı en sona koşar. Dosya adı sırası dışında
+birleşen bir göç (daha önce oldu: `20261023090000`, `20261023100000`'dan sonra
+main'e girdi) canlıda kendinden yeni ve zaten uygulanmış göçlerin ardından
+koşar; boş veritabanında, CI'da ve paketin elle uygulanmasında ise dosya adı
+sırasıyla. İkisi aynı fonksiyonu `create or replace` ile yeniden tanımlıyorsa
+canlıda eski dosyanınki kalır ve canlı şema temiz şemadan sessizce ayrılır.
+Eski tam paket yeniden koşusu canlıyı her yayında dosya adı sırasına geri
+getiriyordu; artık getirmez. Bu yüzden birleştirmeden önce origin/main
+alındığında dalın göçü main'deki en yeni göçten eskiyse yeniden adlandırılır
+(yeni zaman damgası). Olursa uygulama günlüğe `[db-bootstrap] sıra dışı göç`
+yazar (`outOfOrderMigrations`); düzeltmesi, ayrışan tanımı yeniden kuran yeni
+bir göçtür.
 
 ## Periyodik imha (KVKK)
 

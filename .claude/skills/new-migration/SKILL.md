@@ -40,7 +40,8 @@ Bu projede her schema değişikliği `db/migrations/YYYYMMDDHHMMSS_aciklama.sql`
    - [ ] Yeni unique/foreign key → mevcut veriyle çakışma var mı? Önce data fix migration'ı yaz.
    - [ ] `created_at`/`updated_at` lazımsa trigger ekle (`public.set_updated_at()` mevcut).
    - [ ] Para alanı varsa `_minor int` kullan (TRY için kuruş).
-   - [ ] Veri değiştiren her ifade (`update`, `delete`, `insert ... select`, veri yazan CTE / `DO`, içi dolu tablonun `drop`'u) kendi dosyasının `_migrations` korumasını taşır: `and not exists (select 1 from public._migrations where name = '<bu dosya>')`. Paket yeniden koşabilir (`docs/DATABASE.md` "Veri göçü bir kez koşar"; `npm run test:goc` denetler).
+   - [ ] Veri değiştiren her ifade (`update`, `delete`, `insert ... select`, veri yazan CTE / `DO`, içi dolu tablonun `drop`'u) kendi dosyasının `_migrations` korumasını taşır: `and not exists (select 1 from public._migrations where name = '<bu dosya>')`. Paket yeniden koşabilir (`docs/DATABASE.md` "Veri göçü bir kez koşar"; `npm run test:goc` denetler). Veri yazan CTE'de koruma her yazan adımda ya da onun okuduğu kümede olur, yalnız son `where`'de değil.
+   - [ ] Dosya adı main'deki en yeni göçten büyük: birleştirmeden önce `git fetch origin && git ls-tree --name-only origin/main db/migrations/ | tail -1` ile bak; değilse yeni zaman damgasıyla yeniden adlandır (uygulama ve `db:migrate` kaydı olmayan dosyayı en sona koşar, sıra dışı dosya canlı şemayı temiz şemadan ayırır).
 
 5. **Uygula:**
    - Önce migration'ı dosyaya yaz.

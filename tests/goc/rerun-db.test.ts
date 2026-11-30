@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Göçlerin yeniden koşusu, gerçek Postgres'te (30 Kas 2026; docs/DATABASE.md
 // "Veri göçü bir kez koşar").
@@ -464,5 +464,34 @@ describe.skipIf(!local)("göçlerin yeniden koşusu, gerçek Postgres", () => {
     ).rejects.toMatchObject({ code: "42P01" });
     expect(await rows()).toEqual([1, 2, 3]);
     expect(await recorded()).toEqual(["a.sql", "b.sql", "c.sql"]);
+  });
+
+  it("applyMissingMigrations: kayıtlıdan eski dosya yine koşar, sonda ve uyarıyla", async () => {
+    const pool = await freshDatabase("late");
+    const a = { name: "a.sql", sql: "create table t (x int);" };
+    const b = { name: "b.sql", sql: "insert into t values (2);" };
+    const c = { name: "c.sql", sql: "insert into t values (3);" };
+    await inTransaction(pool, (cl) =>
+      bootstrap.applyMissingMigrations(cl, [a, c]),
+    );
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(
+        await inTransaction(pool, (cl) =>
+          bootstrap.applyMissingMigrations(cl, [a, b, c]),
+        ),
+      ).toEqual(["b.sql"]);
+      expect(warn.mock.calls.map((call) => String(call[0]))).toEqual([
+        expect.stringContaining("sıra dışı göç: b.sql"),
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+    const order = await pool.query<{ x: number }>(
+      "select x from t order by ctid",
+    );
+    // b ran after c: live order differs from filename order.
+    expect(order.rows.map((r) => r.x)).toEqual([3, 2]);
   });
 });
