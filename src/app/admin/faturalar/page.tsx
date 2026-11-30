@@ -169,6 +169,11 @@ function ConfigCard({
             {lastRun.errors.length ? ` · ${lastRun.errors[0]}` : ""}
           </p>
         ) : null}
+        {lastRun?.warnings?.map((w) => (
+          <p key={w} role="status" className="text-[var(--admin-warning)]">
+            {w}
+          </p>
+        ))}
       </div>
     </Section>
   );

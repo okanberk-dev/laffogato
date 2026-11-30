@@ -20,6 +20,12 @@ import {
   tokenSourceText,
 } from "@/lib/invoice/parasut-panel-token";
 import {
+  runInvoicesWith,
+  type InvoiceDeps,
+  type RunSummary,
+} from "@/lib/invoice/run";
+import type { InvoiceStore } from "@/lib/invoice/store";
+import {
   sign,
   TIMESTAMP_HEADER,
   SIGNATURE_HEADER,
@@ -574,5 +580,143 @@ describe("ayarlar", () => {
     expect(
       tokenSourceText({ panel: null, passwordLogin: true }, AFTER),
     ).toMatch(/^yok/);
+  });
+});
+
+describe("parola yedeğinin nedeni yöneticiye görünür", () => {
+  it("istemci panelin nedenini tutar; panel dönünce siler", async () => {
+    const f = fake();
+    f.panel.push(json(503, { error: "not_connected" }));
+    const c = client(f);
+    expect(c.panelFallback).toBeNull();
+    await c.request("GET", "contacts");
+    expect(c.panelFallback?.code).toBe("not_connected");
+    expect(c.panelFallback?.reason).toMatch(/Paraşüt hesabı bağlı değil/);
+    // 401 sonrası panel yeniden sorulur; anahtar verirse neden silinir.
+    f.data.push(json(401, {}));
+    f.panel.push(panelOk(PANEL_TOKEN_A, clock + 3_600_000));
+    await c.request("GET", "contacts");
+    expect(c.tokenSource).toBe("panel");
+    expect(c.panelFallback).toBeNull();
+  });
+
+  it("sına düğmesi panelin gerçek nedenini döndürür, 'ulaşılamadı' demez", async () => {
+    for (const [reply, code, text] of [
+      [
+        json(503, { error: "not_connected" }),
+        "not_connected",
+        /Paraşüt hesabı bağlı değil/,
+      ],
+      [
+        json(503, { error: "refresh_failed" }),
+        "refresh_failed",
+        /yenileyemedi/,
+      ],
+      [new TypeError("fetch failed"), "network", /ulaşılamadı/],
+    ] as const) {
+      const f = fake();
+      f.panel.push(reply);
+      const r = await checkParasutConnection(
+        { ...ENV },
+        {
+          tokens: memoryTokens(),
+          fetch: f.fetch,
+          sleep: async () => undefined,
+          now: () => clock,
+          panelTokens: new Map(),
+          log: (l) => logs.push(l),
+        },
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) continue;
+      expect(r.source).toBe("parola");
+      expect(r.fallback?.code).toBe(code);
+      expect(r.fallback?.reason).toMatch(text);
+      expectNoSecrets([JSON.stringify(r)]);
+    }
+    const f = fake();
+    f.panel.push(panelOk(PANEL_TOKEN_A, clock + 3_600_000));
+    const ok = await checkParasutConnection(
+      { ...ENV },
+      {
+        tokens: memoryTokens(),
+        fetch: f.fetch,
+        sleep: async () => undefined,
+        now: () => clock,
+        panelTokens: new Map(),
+        log: (l) => logs.push(l),
+      },
+    );
+    expect(ok).toEqual({ ok: true, source: "panel", fallback: null });
+  });
+
+  it("çalıştırma özeti kaynağı ve uyarıyı yazar; boş gün son uyarıyı korur", async () => {
+    const state = new Map<string, unknown>();
+    const known: Partial<InvoiceStore> = {
+      readState: async <T>(k: string) => (state.get(k) as T) ?? null,
+      writeState: async (k: string, v: unknown) =>
+        void state.set(k, structuredClone(v)),
+      carriers: async () => [],
+      claim: async () => [],
+    };
+    // Taramanın okuduğu her şey boş; run.ts taramadaki hatayı yakalar.
+    const store = new Proxy(known, {
+      get: (t, k: string) =>
+        k in t ? t[k as keyof InvoiceStore] : async () => [],
+    }) as InvoiceStore;
+    const env = {
+      ...ENV,
+      EARSIV_MODE: "draft",
+      EARSIV_START_AT: "15.10.2026",
+    };
+    const run = async (c: ParasutClient): Promise<RunSummary> =>
+      runInvoicesWith(
+        {
+          env,
+          production: false,
+          now: () => new Date(clock),
+          store,
+          client: () => c,
+          mail: async () => ({ ok: true }),
+          siteUrl: "https://site.test",
+          karaokeRate: async () => 20,
+          sleep: async () => undefined,
+        } satisfies InvoiceDeps,
+        { reason: "cron", budgetMs: 60_000 },
+      );
+
+    // Panel 503 not_connected: parola yedeği; özet nedeni söyler.
+    const f1 = fake();
+    f1.panel.push(json(503, { error: "not_connected" }));
+    const c1 = client(f1);
+    await c1.request("GET", "contacts");
+    const s1 = await run(c1);
+    expect(s1.tokenSource).toBe("parola");
+    expect(s1.errors.join(" ")).not.toMatch(/parola yedeği/i);
+    expect(s1.warnings).toHaveLength(1);
+    expect(s1.warnings?.[0]).toMatch(/Paraşüt hesabı bağlı değil/);
+    expect(s1.warnings?.[0]).toMatch(/10 Aralık/);
+    expectNoSecrets([JSON.stringify(s1)]);
+
+    // Anahtar alınmayan çalıştırma (işlenecek kayıt yok) son uyarıyı korur.
+    const s2 = await run(client(fake()));
+    expect(s2.tokenSource).toBe("parola");
+    expect(s2.warnings).toEqual(s1.warnings);
+
+    // Panel yeniden anahtar verince uyarı kalkar.
+    const f3 = fake();
+    f3.panel.push(panelOk(PANEL_TOKEN_A, clock + 3_600_000));
+    const c3 = client(f3);
+    await c3.request("GET", "contacts");
+    const s3 = await run(c3);
+    expect(s3.tokenSource).toBe("panel");
+    expect(s3.warnings).toBeUndefined();
+
+    // 10 Aralık'tan sonra eski yedek uyarısı taşınmaz (yedek yok).
+    await run(c1);
+    clock = AFTER;
+    const s4 = await run(client(fake()));
+    expect(s4.tokenSource).toBeUndefined();
+    expect(s4.warnings).toBeUndefined();
   });
 });

@@ -13,6 +13,7 @@ import { maskText, MAX_PDF_BYTES } from "./invoice-core";
 import {
   fetchPanelToken,
   PANEL_TOKEN_MARGIN_MS,
+  panelFallbackReason,
   panelNotConfigured,
   panelTokenCacheKey,
   passwordFallbackOpen,
@@ -250,6 +251,7 @@ export class ParasutClient {
   private lastCall = 0;
   private token: StoredToken | null = null;
   private source: TokenSource | null = null;
+  private fallback: PanelTokenFailure | null = null;
   private readonly panelTokens: PanelTokenCache;
   private readonly log: (line: string) => void;
   private deadlineAt = Number.POSITIVE_INFINITY;
@@ -272,6 +274,22 @@ export class ParasutClient {
   /** Where the last access token came from; null before the first. */
   get tokenSource(): TokenSource | null {
     return this.source;
+  }
+
+  /**
+   * Why the password login stood in for the panel, while it does: the
+   * panel's code and a short Turkish reason (never a value). Null when the
+   * token came from the panel or no token was taken yet.
+   */
+  get panelFallback(): {
+    code: PanelTokenFailure["code"];
+    reason: string;
+  } | null {
+    if (this.source !== "parola" || !this.fallback) return null;
+    return {
+      code: this.fallback.code,
+      reason: panelFallbackReason(this.fallback),
+    };
   }
 
   get companyId(): string {
@@ -414,6 +432,7 @@ export class ParasutClient {
       const hit = force ? undefined : this.panelTokens.get(key);
       if (hit && hit.expiresAt - PANEL_TOKEN_MARGIN_MS > this.now()) {
         this.source = "panel";
+        this.fallback = null;
         return hit.access;
       }
       this.ensureTime();
@@ -425,6 +444,7 @@ export class ParasutClient {
         this.log(tokenLogLine("panel", 200));
         this.panelTokens.set(key, { access: r.access, expiresAt: r.expiresAt });
         this.source = "panel";
+        this.fallback = null;
         return r.access;
       }
       this.log(tokenLogLine("panel", r.status, r.code));
@@ -456,6 +476,7 @@ export class ParasutClient {
       throw e;
     }
     this.source = "parola";
+    this.fallback = failed;
     return access;
   }
 

@@ -60,8 +60,14 @@ anahtarını panelden alır:
   numarası hiçbir günlüğe, hata iletisine ve işlem geçmişine yazılmaz.
 - **Panelde görünen:** Faturalar → "Bağlantı ve çalışma" kartında
   "Paraşüt bağlantısı: Asil yönetim paneli üzerinden" (10 Aralık'a dek
-  "; parola 10 Aralık'a dek yedek"). "Paraşüt bağlantısını sına" anahtarın
-  nereden alındığını söyler.
+  "; parola 10 Aralık'a dek yedek"); bu satır ayardan çıkan beklentidir.
+  Gerçekte kullanılan yol son çalıştırmanın özetindedir: parola yedeğine
+  düşüldüyse kartta sarı bir uyarı panelin nedenini yazar (ör. "Asil
+  yönetim panelinde Paraşüt hesabı bağlı değil"); anahtar almayan boş bir
+  çalıştırma son uyarıyı korur, panel yeniden anahtar verince uyarı kalkar.
+  "Paraşüt bağlantısını sına" anahtarın nereden alındığını, yedeğe
+  düşüldüyse panelin nedenini söyler (işlem geçmişine yalnız kaynak ve
+  panelin hata kodu yazılır).
 - **10 Aralık'tan sonra:** Vercel'den `PARASUT_USERNAME` ve
   `PARASUT_PASSWORD` silinebilir (`PARASUT_CLIENT_ID` ve
   `PARASUT_CLIENT_SECRET` de yalnız parola yolunda kullanılıyor). Panel
@@ -310,7 +316,9 @@ numaraları; kargo firmaları; son çalıştırma). PDF saklanmaz.
   (`PARASUT_COMPANY_ID`), 401 imza reddedildi (`KARAOKE_SYNC_SECRET` iki
   projede aynı mı, saat doğru mu), 503 panelde Paraşüt hesabı bağlı değil
   ("Paraşüt hesabını bağla") ya da yenileme düştü. Çalıştırma durur, kayıt
-  yeniden denenecek kalır; neden kartta yazar.
+  yeniden denenecek kalır; neden kartta yazar. 10 Aralık'a dek 503/5xx'te
+  parola yedeği devreye girer ve fatura kesilmeye devam eder; kart o zaman
+  sarı uyarıyla panelin nedenini gösterir: 10 Aralık'tan önce giderilmeli.
 - **Paraşüt girişi reddedildi** (parola yedeği, 10 Aralık'a dek):
   kullanıcı/parola/istemci bilgisi yanlış; çalıştırma durur, panelde ayar
   satırında görünür.

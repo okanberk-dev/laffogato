@@ -19,7 +19,16 @@ import type { TokenSource } from "./parasut-panel-token";
 type Env = Record<string, string | undefined>;
 
 export type ParasutCheck =
-  { ok: true; source: TokenSource | null } | { ok: false; error: string };
+  | {
+      ok: true;
+      source: TokenSource | null;
+      /**
+       * When the password login stood in: the panel's code and why, in a
+       * few Turkish words (parasut-panel-token.ts › panelFallbackReason).
+       */
+      fallback: { code: string; reason: string } | null;
+    }
+  | { ok: false; error: string };
 
 /** How long the check may take before it gives up. */
 const CHECK_BUDGET_MS = 20_000;
@@ -44,7 +53,11 @@ export async function checkParasutConnection(
   try {
     // The smallest read that needs both the login and the company.
     await client.request("GET", "contacts", { query: { "page[size]": 1 } });
-    return { ok: true, source: client.tokenSource };
+    return {
+      ok: true,
+      source: client.tokenSource,
+      fallback: client.panelFallback,
+    };
   } catch (err) {
     if (err instanceof ParasutPanelTokenError) {
       return { ok: false, error: err.message };

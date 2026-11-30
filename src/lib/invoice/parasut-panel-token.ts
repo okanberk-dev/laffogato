@@ -188,6 +188,37 @@ function failure(
   }
 }
 
+/**
+ * Why the password login stood in, in a few Turkish words and without the
+ * "tried again" tail (the work went on): for the "sına" answer and the
+ * last run's warning, so the operator sees the panel's own reason (e.g.
+ * not_connected) well before 10 December, not only in the server log.
+ */
+export function panelFallbackReason(f: PanelTokenFailure): string {
+  switch (f.code) {
+    case "not_connected":
+      return 'Asil yönetim panelinde Paraşüt hesabı bağlı değil (panelde "Paraşüt hesabını bağla")';
+    case "not_configured":
+      return "Asil yönetim panelinde site bağlantısı (KARAOKE_SYNC_SECRET) tanımlı değil";
+    case "refresh_failed":
+      return "Asil yönetim paneli Paraşüt anahtarını yenileyemedi (panelde Paraşüt bağlantısını denetle)";
+    case "site_not_configured":
+      return "bu sitede Asil yönetim paneli bağlantısı (KARAOKE_SYNC_SECRET, en az 32 karakter) tanımlı değil";
+    case "network":
+    case "timeout":
+      return "Asil yönetim paneline ulaşılamadı";
+    default:
+      return f.status
+        ? `Asil yönetim paneli Paraşüt anahtarını veremedi (HTTP ${f.status})`
+        : "Asil yönetim paneli Paraşüt anahtarını veremedi";
+  }
+}
+
+/** The last run's warning when the password login stood in. */
+export function panelFallbackWarning(reason: string): string {
+  return `Paraşüt anahtarı Asil yönetim panelinden alınamadı: ${reason}. Parola yedeğiyle giriş yapıldı; bu yedek 10 Aralık'ta kapanır, o güne dek paneldeki sorunu gider.`;
+}
+
 /** The panel link is off on this site. */
 export function panelNotConfigured(): PanelTokenFailure {
   return failure(0, "site_not_configured");
@@ -319,8 +350,10 @@ export function panelTokenCacheKey(
 }
 
 /**
- * The Faturalar card's "Paraşüt bağlantısı" line: where the token comes
- * from, read from the configuration (not from the last run).
+ * The Faturalar card's "Paraşüt bağlantısı" line: where the token is
+ * meant to come from, read from the configuration. What the last run
+ * actually used is its summary's `tokenSource` and `warnings` (run.ts),
+ * shown under it.
  */
 export function tokenSourceText(
   cfg: { panel: PanelSyncConfig | null; passwordLogin: boolean },
