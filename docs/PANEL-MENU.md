@@ -416,12 +416,14 @@ POST https://laffogato.net/api/panel/menu/items
   şubeler (`closedBranches`).
 - **Kalem ana şubenindir** (29 Kas 2026, sahibin kararı: her şube kendi
   ürününü ekler, yalnız Tuzla köşkü site ve uygulamayla uyumludur): açılışın
-  hemen ardından `SITE_BRANCHES`'taki öteki her şubede, taslakta da, şubenin
-  Satışta satırı kapalı yazılır (`writeBranchAvailability`; her deyim kendi
-  başına işlendiği için aynı işlemde değil), Marina'nın kasası isterse kendi
-  "Satışa aç"ıyla açar. Satır yazılamazsa kalem yine açılmış sayılır (201),
-  hata günlüğe düşer ve yanıt `otherBranchesClosed: false` der; tekrar (200)
-  satır yazmaz.
+  hemen ardından `SITE_BRANCHES`'taki öteki her şubede, taslakta da, kalem o
+  şubenin menüsünde **yok** yazılır (30 Kas 2026'dan beri listesiz satır,
+  `writeBranchNotListed`: `listed = false`; önce "Tükendi" satırıydı ve
+  Marina'nın Tükenenler listesini dolduruyordu; aşağıda "Kalemin şubeleri").
+  Her deyim kendi başına işlendiği için aynı işlemde değil. Marina'nın
+  kasası isterse kendi "Satışa aç"ıyla açar, bu kalemi orada listeler.
+  Satır yazılamazsa kalem yine açılmış sayılır (201), hata günlüğe düşer ve
+  yanıt `otherBranchesClosed: false` der; tekrar (200) satır yazmaz.
 - **Yanıt** 201 `{"item": {...}, "created": true, "otherBranchesClosed": true}`;
   `item` okumadaki biçim (Tuzla'nın, panelin okuması).
 - **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (Türkçe büyük / küçük
@@ -559,7 +561,8 @@ kapattığını açabiliyordu.
   masa siparişi masanın şubesi, öteki her sipariş Tuzla (`resolveCafeLines`).
 - **Sitenin paneli.** Kafe menüsü listesi menünün bayrağını gösterir ve
   menüdeki kalemin yanına şubelerin kendi Tükendi'sini yazar ("Marina:
-  tükendi"). Listedeki tek dokunuşla Tükendi ve form eskisi gibi menünün
+  tükendi"); 30 Kas 2026'dan beri kalemi listelemeyen şubeyi de ("Marina:
+  menüde yok"). Listedeki tek dokunuşla Tükendi ve form eskisi gibi menünün
   bayrağını (her şube) yazar.
 - Satır yazımı `pub:menu`'yu düşürür: ping, LafPOS'un menü işareti ve
   önbellekler kalemin kendi yazımındaki gibi.
@@ -568,6 +571,75 @@ kapattığını açabiliyordu.
 
 Testler `tests/sube/` (`npm run test:sube`; `TEST_DATABASE_URL` verilirse
 gerçek Postgres'e karşı da).
+
+## Kalemin şubeleri (30 Kas 2026)
+
+Ş-E3, S3 (Asil yönetim panelinin deposunda `docs/planlar/kasa-menu-panelden.md`
+§8.1, §8.2). Şubeye göre iki şey vardı: Satışta / Tükendi ve fiyat. "Bu kalem
+bu şubenin menüsünde hiç yok" bilgisi yoktu: panelin açtığı kalem öteki
+şubede "Tükendi" satırıyla kapatılıyordu, bu da o şubenin Tükenenler
+listesini dolduruyordu (Marina'nın kasası Tuzla'nın ürünlerini tükenmiş
+görüyordu); Marina'ya özel bir kalem webde ve şubesiz uygulama menüsünde
+görünürdü.
+
+- **Tek ek sütun** (göç `20261130140000_menu_item_listed.sql`, yalnız
+  ekleme): `menu_item_availability.listed boolean not null default true`.
+  Kalem bir şubede, menüdeyken (`menu_items."isActive"`), o şubede
+  listeliyken ve o şubede tükenmemişken satılır. Satırı olmayan şubede kalem
+  listelidir ve satıştadır (bugünkü kural). Kural tek yerde
+  (`src/lib/panel/menu-availability-core.ts` › `soldAtBranch`); şubenin
+  satırını okuyan her yer ondan geçer: uygulamanın menüsü
+  (`src/lib/mobile/menu.ts`), web ve masa QR'ı (`listMenuForCustomerLive`),
+  sipariş fiyatlaması (`resolveCafeLines`), panelin okuması, kasanın sürüm
+  sinyalinin özeti (listesiz satır özete girer; listesiz satır yokken özet
+  aynı).
+- **Geri doldurma** (aynı göç, tek deyim, tekrar güvenli): panelin açtığı
+  kalemin (`create` olay kaydı, `via: "panel"`) `closedBranches`'taki
+  satırı, **açılıştan beri dokunulmamışsa** (hâlâ kapalı, yazanı açılışın
+  yazanı, damgası olay kaydından önce) `listed = false, "isActive" = true`
+  olur. Kasanın sonradan açtığı ya da açıp yeniden kapattığı satır o şubenin
+  kendi kararıdır, dokunulmaz; olay kaydı yazılamamış açılışın satırı
+  "Tükendi" kalır. Damgalara dokunulmaz. Müşteriye görünen hiçbir şey
+  değişmez: Tükendi kalem de listesiz kalem de şubenin menüsünde yoktur
+  (`tests/sube/menu-listed-db.test.ts`: web, iki şubenin uygulama menüsü,
+  Marina masası ve kasanın `isActive`'i önce ve sonra aynı).
+- **Okuma** (`GET /api/panel/menu` ve her yazım yanıtının `item`'ı, kalem
+  açma dahil; iki anahtarla, her şubede): içerik alanlarının ardında
+  `listed` (okumanın şubesi kalemi listeliyor mu) ve `branches`
+  (`SITE_BRANCHES` sırasıyla onu listeleyen şubeler; satırsız kalemde hepsi).
+  Listesiz kalem o şubede `isActive: false` okunur; `listed: false` onu
+  Tükendi'den ayırır. **`version` 1 kalır:** iki okuyucu da tanımadığı alanı
+  atar (panel `src/lib/site-menu/schema.ts`: `z.literal(1)`, katı olmayan
+  `z.object`; LafPOS `server/sync/laffogato-menu.ts`: yalnız `id`,
+  `isActive`, `onMenu`, `priceMinor`, `priceMinorL`'yi seçer). Eski kasa
+  listesiz kalemi bugünkü gibi Tükendi görür. 150 kalemde yanıt ~6,5 KB
+  büyür (`tests/sube/menu-listed.test.ts`). Listesiz satırlar ayrı, küçük bir
+  sorguyla okunur (`listNotListedRows`).
+- **Yazım bu alanı almaz** (panelin yazımı ayrı iştir, P5): `listed` gövdede
+  gelirse şema katı olduğu için 400, `writes`'a bayrak eklenmedi. Var olan
+  Satışta yazımı listesiz kalemde: Tükendi hiçbir şey yazmaz (zaten
+  satılmıyor), Satışa aç kalemi o şubede **listeler** (S3'ten önce Marina'nın
+  kasası panelin açtığı kalemi kendi "Satışa aç"ıyla açabiliyordu; bu
+  sürüyor). Panelin menüye geri koyması da satırı listeler.
+- **Kim neyi görür:** web menüsü ve şubesiz uygulama yanıtı Tuzla'nın
+  listesidir: Marina'ya özel kalem (Tuzla'da listesiz) oraya girmez.
+  `/api/mobile/v1/menu?branch=marina`, Marina masasının QR menüsü ve
+  Marina'nın kasası onu görür. **Uygulamanın sözleşmesi değişmedi:** alan
+  eklenmedi; listesiz satır yokken yanıt bayt bayt aynı
+  (`tests/sube/menu-listed.test.ts`), bu yüzden `docs/API-MOBILE.md`'ye
+  dokunulmadı.
+- **Sitenin paneli:** Kafe menüsü listesinde "Marina: menüde yok" rozeti
+  (Tükendi rozetinden ayrı).
+- **Geri alma:** kod geri alınmadan **önce** bütün listesiz satırlar
+  Tükendi yapılır (eski kod sütunu okumaz; Marina'ya özel kalemin Tuzla
+  satırını satışa çıkarırdı):
+  `update public.menu_item_availability set "isActive" = false where listed = false;`
+  Sonra kod; sütun durabilir.
+
+Testler `tests/sube/menu-listed.test.ts` (kural, okuma, yazım, uygulamanın
+yanıtı; veri katmanı taklit) ve `tests/sube/menu-listed-db.test.ts`
+(`TEST_DATABASE_URL` ile gerçek Postgres: geri doldurma, Marina'ya özel
+kalem, geri alma cümlesi).
 
 ## Şube fiyatı (23 Kas 2026)
 

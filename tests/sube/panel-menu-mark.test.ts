@@ -22,6 +22,7 @@ const store = vi.hoisted(() => ({
 const calls = vi.hoisted(() => ({ listOpenTableCalls: vi.fn() }));
 const availability = vi.hoisted(() => ({
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
 }));
 const branchPrices = vi.hoisted(() => ({ listBranchPrices: vi.fn() }));
 
@@ -177,6 +178,7 @@ beforeEach(() => {
   store.listMenuItemsForPanel.mockResolvedValue([]);
   calls.listOpenTableCalls.mockResolvedValue([]);
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   branchPrices.listBranchPrices.mockResolvedValue([]);
 });
 

@@ -845,8 +845,9 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   `requestId` olay kaydında, aynı ad 409 `duplicate_name`. GET bunu
   `writes.create`, `homeBranch` ve `categories` ile duyurur. Ürün eklemenin
   yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Panelin
-  açtığı kalem Tuzla'nındır: öteki şubelerde Tükendi doğar. Ayrıntı
-  `docs/PANEL-MENU.md` "Kalem açma".
+  açtığı kalem Tuzla'nındır: öteki şubelerin menüsünde yok doğar (30 Kas
+  2026'dan beri listesiz satır; önce Tükendi). Ayrıntı `docs/PANEL-MENU.md`
+  "Kalem açma".
 - **adını değiştirir** (29 Kas 2026): aynı `POST /api/panel/menu`'de `name`,
   yalnız panelin anahtarıyla (kasanınki 403 `field: "name"`); `expect.name`
   eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
@@ -924,6 +925,16 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   İmzalı yazım yalnız şubenin satırını yazar; LafPOS menüden kalkmışı açamaz
   (409 `site_closed`). Site ve uygulama Tuzla'nınkini, `/masa/<kod>` masanın
   şubesininkini gösterir; sipariş siparişin şubesinde denetlenir.
+- Kalemin şubeleri (30 Kas 2026, Ş-E3, S3; göç
+  `20261130140000_menu_item_listed.sql`): `menu_item_availability.listed`
+  (varsayılan `true`) kalemin o şubenin menüsünde olup olmadığıdır. Kalem
+  şubede menüdeyken, listeliyken ve tükenmemişken satılır; kural tek yerde
+  (`soldAtBranch`), her okuyucu ondan geçer. Panelin okuması kalemde
+  `listed` ve `branches` verir (`version` 1); yazım bu alanı almaz (panelin
+  yazımı P5). Marina'ya özel kalem webde ve şubesiz uygulama menüsünde
+  görünmez; `/api/mobile/v1` biçimi aynı. Geri alma: önce
+  `update menu_item_availability set "isActive" = false where listed = false`,
+  sonra kod. Ayrıntı `docs/PANEL-MENU.md` "Kalemin şubeleri".
 - Satış fiyatı şubeye göre (23 Kas 2026, sahibin onayı): `menu_items` taban
   fiyat, `menu_item_branch_prices` şubenin `effectiveFrom`'dan geçerli satırı
   (yalnız eklenir; yalnız anı gelmemiş satır iptal edilir). Köşkün paneli

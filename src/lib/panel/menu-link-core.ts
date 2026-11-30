@@ -45,8 +45,9 @@ import type { SignedCaller } from "./signed-callers";
  * readers take exactly 1 (lafmaliyet src/lib/site-menu/schema.ts
  * `z.literal(SITE_MENU_VERSION)`, lafpos server/sync/laffogato-link.ts
  * `unknownSiteListVersion`) and drop fields they do not know, so a new
- * field is added under 1 (the content fields, S2, 30 Kas 2026); a 2 would
- * stop every panel and till in the field from reading the menu.
+ * field is added under 1 (the content fields, S2, and the item's branches,
+ * S3, 30 Kas 2026); a 2 would stop every panel and till in the field from
+ * reading the menu.
  */
 export const PANEL_MENU_VERSION = 1;
 
@@ -164,6 +165,24 @@ export interface PanelMenuItem {
   allergens: MenuAllergen[];
   /** The app's tags as stored (signature, new, iced, nuts); [] for none. */
   tags: string[];
+  /**
+   * The item's branches (S3, 30 Kas 2026; menu-availability-core.ts),
+   * added after the content fields. Every read and every write answer
+   * carries both, whatever the branch and the key; nothing here is written
+   * by `POST /api/panel/menu` (`writes` announces no `listed` yet).
+   *
+   * Whether the branch the read is for has the item on its menu at all.
+   * False: not sold there (`isActive` is false too), and not a "Tükendi"
+   * either: a till leaves it off its sale screen and its sold-out list. An
+   * older till reads `isActive: false` alone, as a "Tükendi", as before.
+   */
+  listed: boolean;
+  /**
+   * The site's branches (`SITE_BRANCHES`, in their order) whose menu has
+   * the item, on sale there or sold out there. An item no branch's row
+   * leaves out lists every branch (today's rule: no row, listed).
+   */
+  branches: string[];
 }
 
 /** The longest image address the read passes on; a longer value reads as none. */
@@ -203,6 +222,8 @@ function safeImageAddress(value: unknown): string | null {
 export interface PanelMenuContent {
   taxRatePct: number | null;
   image: string | null;
+  /** The branches that list the item (S3, `listedBranches`). */
+  branches: readonly string[];
 }
 
 /** The fields of a stored item the panel's shape is made from. */
@@ -215,6 +236,8 @@ export interface MenuItemForPanel {
   isActive: boolean;
   /** The site's own flag; absent (an item read without a branch) is `isActive`. */
   onMenu?: boolean;
+  /** Listed at the read's branch (`itemAtBranch`); absent is listed. */
+  listed?: boolean;
   sortOrder: number;
   updatedAt: string;
   /** Set together, for a branch other than home (`withBranchPrice`). */
@@ -268,6 +291,9 @@ export function toPanelMenuItem(
     tags: Array.isArray(item.tags)
       ? item.tags.filter((t): t is string => typeof t === "string")
       : [],
+    // S3: added after the content fields, none of which moved.
+    listed: item.listed !== false,
+    branches: [...content.branches],
   };
 }
 

@@ -99,6 +99,11 @@ kasasında ürünü kilitler, Marina'nın porsiyonu biten ürünü Tuzla'nın uy
   menüsünü kapatmaz. Menüden kalkmış (`onMenu: false`) kalemi açmak 409 `{"error":"site_closed","item":{…}}`,
   hiçbir şey yazılmaz. LafPOS'un `soldOutBy='site'` kilidi yalnız `onMenu: false` için anlamlıdır; kendi şubesinin
   Tükendi'si kendisinindir. LafPOS fiyat yazamaz.
+- **Kalemin şubeleri** (30 Kas 2026, S3; `docs/PANEL-MENU.md` "Kalemin şubeleri"): okumada her kalemde `listed`
+  (kalem bu şubenin menüsünde mi) ve `branches` (onu listeleyen şubeler). `listed: false` kalem bu şubede satılmaz
+  (`isActive: false`) ama Tükendi de değildir: kasa onu satış ekranından ve Tükenenler'den çıkarabilir. Alanı
+  okumayan kasa `isActive: false`'u bugünkü gibi Tükendi görür. Listesiz kalemde Tükendi yazımı hiçbir şey yazmaz;
+  Satışa aç kalemi o şubede listeler (panelin Tuzla için açtığı kalemi Marina'nın kasası bugünkü gibi açar).
 - **Şube fiyatı** (23 Kas 2026, `docs/PANEL-MENU.md` "Şube fiyatı"): köşkün paneli (lafmaliyet) bir kalemin şubedeki
   satış fiyatını bir andan itibaren yazar (`branchPrice`; Tuzla'nın fiyatı kalemin kendisidir). Marina adına okumada
   `priceMinor` / `priceMinorL` o an Marina'da geçerli fiyattır, yani bugünkü LafPOS (fiyatı imzalı okumadan alan)

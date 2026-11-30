@@ -31,6 +31,7 @@ const store = vi.hoisted(() => ({
 const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
   writeBranchAvailability: vi.fn(),
 }));
 const branchPrices = vi.hoisted(() => ({
@@ -96,6 +97,7 @@ beforeEach(() => {
   }
   availability.getBranchAvailability.mockResolvedValue(null);
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   branchPrices.listBranchPrices.mockResolvedValue([]);
   store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
   panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());

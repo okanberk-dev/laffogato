@@ -33,6 +33,7 @@ const calls = vi.hoisted(() => ({
 const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
   writeBranchAvailability: vi.fn(),
 }));
 const branchPrices = vi.hoisted(() => ({
@@ -124,6 +125,7 @@ beforeEach(() => {
   store.listPanelTillPaidOrderIds.mockResolvedValue(new Set());
   calls.listOpenTableCalls.mockResolvedValue([]);
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   availability.getBranchAvailability.mockResolvedValue(null);
   branchPrices.listBranchPrices.mockResolvedValue([]);
   store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
