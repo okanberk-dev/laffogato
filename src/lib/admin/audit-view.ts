@@ -135,6 +135,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   send: "Gönderim",
   send_test: "Test gönderimi",
   export: "Dışa aktarma",
+  archive: "Menüden kaldırma",
+  restore: "Menüye geri koyma",
 };
 
 export const AUDIT_ACTION_TONES: Record<AuditAction, AdminTone> = {
@@ -155,6 +157,8 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AdminTone> = {
   send_test: "neutral",
   // Personal data left the panel as a file: it should stand out.
   export: "accent",
+  archive: "warning",
+  restore: "success",
 };
 
 /**
@@ -630,7 +634,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   deletionRequest: { opened: "Açıldı", withdrawn: "Geri çekildi" },
   reset: { owner: "Sahip sıfırladı" },
   tracking: { set: "Kaydedildi" },
-  via: { app: "Uygulama", panel: "Yönetim paneli", lafpos: "LafPOS" },
+  via: { app: "Uygulama", panel: "Asil yönetim paneli", lafpos: "LafPOS" },
   source: { counter: "Kasa", admin: "Panel", app: "Uygulama" },
   move: { up: "Yukarı", down: "Aşağı" },
   outcome: { unknown: "Belirsiz", refunded: "Yapıldı", refused: "Reddedildi" },

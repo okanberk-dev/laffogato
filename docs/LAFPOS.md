@@ -227,7 +227,7 @@ sipariş yazılmaz ya da kapanmaz; menüde Satışta bilgisine dokunulmaz). Kara
   değişiklikten önceki gibidir: uçlar yalnız panelin anahtarını tanır.
 - **Olay kaydı.** LafPOS'un yazımları sitenin olay kaydına ve siparişin zaman
   çizelgesine `lafpos:<ad>` olarak düşer, ekranda "LafPOS · Selin" yazar
-  (panelinki `panel:<ad>`, "Yönetim paneli · Selin"); kaydın `via` alanı da
+  (panelinki `panel:<ad>`, "Asil yönetim paneli · Selin"); kaydın `via` alanı da
   `lafpos`'tur. `actor` LafPOS kullanıcısının adıdır (1-80 karakter).
 - Site LafPOS'a **ping atmaz**: kafedeki sunucu internetten erişilemez. Ping
   (`docs/PANEL-ORDERS.md` "Uçlar" 1) yalnız panele gider; LafPOS'un bir

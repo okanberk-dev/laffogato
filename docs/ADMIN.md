@@ -409,7 +409,8 @@ Kayıt eklemek ve çıkarmak için forma girmek gerekmeyen yerler:
   menüde sayı yalnız geniş ekranda (xl) görünür. Klavyeyle basınca odak
   taşınan satırın oklarında kalır. Kural `src/lib/admin/store.ts`
   (`moveRowInList`, `moveMenuItem`).
-- **Kayıt sayfasında Sil**: ürün, menü kalemi, promosyon, kategori
+- **Kayıt sayfasında Sil**: ürün, menü kalemi (yalnız menüden kaldırılmışsa;
+  öteki kalemde aynı yerde "Menüden kaldır"), promosyon, kategori
   (içinde ürün varken kapalı, nedeniyle), mağaza ve anasayfa slaytı ile
   uygulama slaytı, duyurusu ve gönderisi sayfasının başlığındaki ⋯
   menüsünde. Onay sorar; silince listeye döner ve bildirimi orada gösterir.
@@ -817,8 +818,15 @@ Durumu görmek ve açmak için: hesap menüsünde **Güvenlik / 2FA**
 Kalemin satış fiyatı ve "Satışta / Tükendi" durumu köşkün iç panelinden
 (ladmin.laffogato.net) de değişebilir: panel, kendi ürününü sitedeki kaleme
 bağlamışsa değişikliği önce siteye yazar (`docs/PANEL-MENU.md`). Böyle bir
-değişiklik Olay kaydı'nda "Yönetim paneli · <ad>" diye görünür. Buradan
+değişiklik Olay kaydı'nda "Asil yönetim paneli · <ad>" diye görünür. Buradan
 yapılan değişiklik de panele bildirilir; panel kopyasını hemen günceller.
+
+**Menüden kaldır ve Kaldırılanlar (30 Kas 2026).** "Tükendi" geçicidir;
+artık satılmayan kalem satırın ⋯ menüsündeki "Menüden kaldır"la (onaylı)
+her şubeden, uygulamadan ve webden kalkar, geçmişi durur ve sekmelerdeki
+"Kaldırılanlar"a geçer. Orada "Menüye geri koy" ile döner; "Sil" yalnız
+oradadır (tek ve toplu). Panel de aynı yazımı yapar. Ayrıntı
+`docs/PANEL-MENU.md` "Menüden kaldır".
 
 Bir fiyat, hangi panelden olursa olsun, değiştiğinde Kafe menüsü sayfasının
 üstündeki satır, fiyat listesinin girilen günü daha eskiyse uyarır:

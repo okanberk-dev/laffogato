@@ -456,6 +456,8 @@ describe("/api/panel/menu şubeye göre Satışta / Tükendi", () => {
       // Kalemin şubeleri yazımı (S3b, tests/sube/menu-listed-write.test.ts).
       listed: true,
       createBranches: true,
+      // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
+      archive: true,
     });
     expect(marina.items[0]).toMatchObject({ isActive: true, onMenu: true });
     const tuzla = await (

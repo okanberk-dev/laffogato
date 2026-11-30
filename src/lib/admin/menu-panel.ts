@@ -2,6 +2,8 @@
 // The page fetches (store.ts listMenuItems); the tabs, the search and the
 // grouping by category are decided here, so the list and the tests agree.
 
+import { isArchived } from "@/lib/panel/menu-archive-core";
+
 import type { AdminMenuItem, MenuCategoryKey } from "./store";
 import {
   firstParam,
@@ -93,6 +95,12 @@ export interface MenuListRow {
    * 2026: an item the köşk's panel opened for Tuzla, at Marina), by name.
    */
   notListedAt?: string[];
+  /**
+   * Taken off the menu at every branch ("Menüden kaldır", S4, 30 Kas 2026;
+   * menu-archive-core.ts): only the Kaldırılanlar tab lists it, with
+   * "Menüye geri koy" and "Sil". Absent: not archived.
+   */
+  archived?: boolean;
 }
 
 export function toMenuListRow(
@@ -100,6 +108,7 @@ export function toMenuListRow(
   soldOutAt: readonly string[] = [],
   notListedAt: readonly string[] = [],
 ): MenuListRow {
+  const archived = isArchived(item);
   return {
     id: item.id,
     categoryKey: item.categoryKey,
@@ -108,18 +117,25 @@ export function toMenuListRow(
     priceMinor: item.priceMinor,
     priceMinorL: item.priceMinorL,
     tags: [...(item.tags ?? [])],
-    isActive: item.isActive,
+    // An archived item is not sold, whatever its flag says (S4).
+    isActive: archived ? false : item.isActive,
     sortOrder: item.sortOrder,
     ...(soldOutAt.length > 0 ? { soldOutAt: [...soldOutAt] } : {}),
     ...(notListedAt.length > 0 ? { notListedAt: [...notListedAt] } : {}),
+    ...(archived ? { archived: true } : {}),
   };
 }
 
-export type MenuTab = "tumu" | "satista" | "tukendi";
+export type MenuTab = "tumu" | "satista" | "tukendi" | "kaldirilanlar";
 
 export const MENU_TAB_PARAM = "durum";
 
-/** "Tükendi" is what the counter calls a hidden item (the row's one-click button). */
+/**
+ * "Tükendi" is what the counter calls a hidden item (the row's one-click
+ * button). "Kaldırılanlar" (S4): the items taken off the menu at every
+ * branch, and only those; the other three tabs leave them out. "Sil" is
+ * this tab's alone.
+ */
 export const MENU_TABS: ReadonlyArray<{
   tab: MenuTab;
   value: string | null;
@@ -128,6 +144,7 @@ export const MENU_TABS: ReadonlyArray<{
   { tab: "tumu", value: null, label: "Tümü" },
   { tab: "satista", value: "satista", label: "Satışta" },
   { tab: "tukendi", value: "tukendi", label: "Tükendi" },
+  { tab: "kaldirilanlar", value: "kaldirilanlar", label: "Kaldırılanlar" },
 ];
 
 export function parseMenuTab(sp: SearchParamsInput): MenuTab {
@@ -165,7 +182,12 @@ export function matchesMenuSearch(
   return includesTr(item.name, q) || includesTr(item.desc ?? "", q);
 }
 
-function inTab(item: Pick<MenuListRow, "isActive">, tab: MenuTab): boolean {
+function inTab(
+  item: Pick<MenuListRow, "isActive" | "archived">,
+  tab: MenuTab,
+): boolean {
+  if (tab === "kaldirilanlar") return item.archived === true;
+  if (item.archived) return false;
   if (tab === "satista") return item.isActive;
   if (tab === "tukendi") return !item.isActive;
   return true;
@@ -214,7 +236,12 @@ export function menuList(
     categoryKeys: readonly MenuCategoryKey[];
   },
 ): MenuListResult {
-  const counts: Record<MenuTab, number> = { tumu: 0, satista: 0, tukendi: 0 };
+  const counts: Record<MenuTab, number> = {
+    tumu: 0,
+    satista: 0,
+    tukendi: 0,
+    kaldirilanlar: 0,
+  };
   const byKey = new Map<MenuCategoryKey, MenuListRow[]>(
     opts.categoryKeys.map((k) => [k, []]),
   );
@@ -257,6 +284,8 @@ export function menuAuditSummary(
 ): string {
   if (row.action === "create") return "Eklendi";
   if (row.action === "delete") return "Silindi";
+  if (row.action === "archive") return "Menüden kaldırıldı";
+  if (row.action === "restore") return "Menüye geri kondu";
   const p = row.payload ?? {};
   const parts: string[] = [];
   if (typeof p.isActive === "boolean") {

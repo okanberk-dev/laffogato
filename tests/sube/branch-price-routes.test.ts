@@ -171,6 +171,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       // Kalemin şubeleri yazımı (S3b, tests/sube/menu-listed-write.test.ts).
       listed: true,
       createBranches: true,
+      // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
+      archive: true,
     });
     const byId = new Map(
       (body.items as { id: string }[]).map((i) => [i.id, i]),
@@ -198,6 +200,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       // Kalemin şubeleri (S3, 30 Kas 2026): içerik alanlarının ardında.
       listed: true,
       branches: ["tuzla", "marina"],
+      // Menüden kaldır (S4, 30 Kas 2026): kalemin şubelerinin ardında.
+      archived: false,
     });
     expect(byId.get("mnu-0059")).toMatchObject({
       priceMinor: 18000,
@@ -241,6 +245,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       // Kalemin şubeleri (S3, 30 Kas 2026): içerik alanlarının ardında.
       listed: true,
       branches: ["tuzla", "marina"],
+      // Menüden kaldır (S4, 30 Kas 2026): kalemin şubelerinin ardında.
+      archived: false,
     });
     expect(body).not.toHaveProperty("nextPriceAt");
     // Satırlar beyaz listeden: yazanın adı gitmez.

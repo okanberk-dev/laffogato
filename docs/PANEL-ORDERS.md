@@ -358,7 +358,7 @@ gövde en çok 1 KB, katı JSON:
   imzanın beş dakikası içinde tekrar gönderilen aynı istek, siparişi ikinci
   kez ilerletmez: 409 alır.
 - `actor` panel kullanıcısının adıdır (1-80 karakter); sitenin olay
-  kaydına ve sipariş zaman çizelgesine "Yönetim paneli · Selin" olarak düşer
+  kaydına ve sipariş zaman çizelgesine "Asil yönetim paneli · Selin" olarak düşer
   (`panel:Selin`).
 
 | Yanıt                              | Ne zaman                                                                               |

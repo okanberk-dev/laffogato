@@ -3,9 +3,11 @@
 import { useActionState, useState } from "react";
 
 import {
+  archiveMenuItemAction,
   bulkMenuAction,
   deleteMenuItemAction,
   moveMenuItemAction,
+  restoreMenuItemAction,
   setMenuItemActiveAction,
   type BulkMenuActionState,
 } from "@/app/admin/menu/actions";
@@ -22,6 +24,10 @@ import {
 } from "@/lib/admin/menu-panel";
 import { quickLookHref } from "@/lib/admin/quick-look-core";
 import type { MenuCategoryKey } from "@/lib/admin/store";
+import {
+  archiveConfirmText,
+  DELETE_ARCHIVED_CONFIRM_TEXT,
+} from "@/lib/panel/menu-archive-core";
 
 import { ActionButton, useHandPost } from "./action-form";
 import { BulkActionBar, SelectAllCheckbox, useSelection } from "./bulk";
@@ -66,6 +72,12 @@ interface Props {
    * menu has, which a filtered list may not show.
    */
   reorderable?: boolean;
+  /**
+   * The Kaldırılanlar tab (S4): its rows are archived items, and its bulk
+   * bar is "Sil" (only there) and the category; the other tabs' is
+   * "Satışa aç", "Gizle" and the category, without "Sil".
+   */
+  archivedView?: boolean;
 }
 
 const initialBulkState: BulkMenuActionState = {};
@@ -140,8 +152,16 @@ function Price({ it, row = false }: { it: MenuListRow; row?: boolean }) {
 function StatusBadge({
   it,
 }: {
-  it: Pick<MenuListRow, "isActive" | "soldOutAt" | "notListedAt">;
+  it: Pick<MenuListRow, "isActive" | "soldOutAt" | "notListedAt" | "archived">;
 }) {
+  // Taken off the menu at every branch (S4): neither on sale nor sold out.
+  if (it.archived) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <Badge tone="neutral">Kaldırıldı</Badge>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge tone={it.isActive ? "success" : "neutral"} dot>
@@ -169,7 +189,8 @@ function StatusBadge({
 
 /**
  * One click, no tick and no bulk bar: "Tükendi" hides the item from the menu
- * (site and app), "Satışa aç" brings it back. The answer is a toast.
+ * at every branch for now (site, app and tills), "Satışa aç" brings it
+ * back. The answer is a toast. For good is "Menüden kaldır" (S4).
  */
 export function SoldOutToggle({
   item,
@@ -194,7 +215,7 @@ export function SoldOutToggle({
       ariaLabel={`${item.isActive ? "Tükendi" : "Satışa aç"}: ${item.name}`}
       title={
         item.isActive
-          ? "Menüden gizle: tükendi ya da satışta değil"
+          ? "Her şubede menüden gizler (geçici)"
           : "Menüde yeniden göster"
       }
     >
@@ -224,7 +245,7 @@ export function SoldOutToggleRow({
           title={item.isActive ? "Tükendi işaretle" : "Satışa aç"}
           description={
             item.isActive
-              ? "Menüden, siteden ve uygulamadan gizlenir."
+              ? "Her şubede menüden gizlenir (geçici)."
               : "Menüde yeniden görünür."
           }
         />
@@ -233,25 +254,118 @@ export function SoldOutToggleRow({
   );
 }
 
-/** The row's "Tükendi" stays one click beside its ⋯ menu (Görüntüle, Düzenle, Sil). */
+/**
+ * "Menüye geri koy" (S4): one click, as "Satışa aç". The item is back on the
+ * menu; each branch's own "Tükendi" and price hold again as they were.
+ */
+export function RestoreMenuItem({
+  item,
+  row = false,
+}: {
+  item: Pick<MenuListRow, "id" | "name">;
+  row?: boolean;
+}) {
+  return (
+    <ActionButton
+      action={restoreMenuItemAction}
+      hidden={{ id: item.id }}
+      variant={row ? "bare" : "primary"}
+      className={
+        row
+          ? `${ROW_CONTROL.textStrong} whitespace-nowrap`
+          : "whitespace-nowrap"
+      }
+      ariaLabel={`Menüye geri koy: ${item.name}`}
+      title="Menüye, her şubeye, uygulamaya ve webe geri koyar"
+    >
+      Menüye geri koy
+    </ActionButton>
+  );
+}
+
+/** The same as a quick look's action row (ui/quick-look-parts.tsx). */
+export function RestoreMenuItemRow({
+  item,
+}: {
+  item: Pick<MenuListRow, "id" | "name">;
+}) {
+  return (
+    <li>
+      <ActionButton
+        action={restoreMenuItemAction}
+        hidden={{ id: item.id }}
+        variant="bare"
+        wide
+        className={QUICK_LOOK_ACTION_ROW}
+      >
+        <QuickLookActionBody
+          icon="show"
+          hue="green"
+          title="Menüye geri koy"
+          description="Her şubede, uygulamada ve webde yeniden satılır."
+        />
+      </ActionButton>
+    </li>
+  );
+}
+
+/**
+ * "Menüden kaldır" (S4, M-C1) in a ⋯ menu or as a button: a confirm with
+ * the design's words, then a toast. The item stays in Kaldırılanlar.
+ */
+export function ArchiveMenuItem({
+  item,
+  inMenu = true,
+}: {
+  item: Pick<MenuListRow, "id" | "name">;
+  /** A row of an ActionMenu (the list), else a button (the item's page). */
+  inMenu?: boolean;
+}) {
+  return (
+    <ConfirmButton
+      action={archiveMenuItemAction}
+      hidden={{ id: item.id }}
+      label="Menüden kaldır"
+      ariaLabel={`Menüden kaldır: ${item.name}`}
+      variant={inMenu ? "menuDanger" : "danger"}
+      title={`"${item.name}" menüden kaldırılsın mı?`}
+      description={archiveConfirmText(item.name)}
+    />
+  );
+}
+
+/**
+ * The row's "Tükendi" stays one click beside its ⋯ menu (Görüntüle,
+ * Düzenle, Kopyala, Menüden kaldır). An archived row (Kaldırılanlar, S4):
+ * "Menüye geri koy" and a ⋯ whose last row is "Sil", the only place it is.
+ */
 function RowActions({ it }: { it: MenuListRow }) {
   return (
     <span className="flex items-center justify-end gap-2">
-      <SoldOutToggle item={it} row />
+      {it.archived ? (
+        <RestoreMenuItem item={it} row />
+      ) : (
+        <SoldOutToggle item={it} row />
+      )}
       <ActionMenu label={`${it.name} işlemleri`}>
         <ActionMenuLink href={menuItemHref(it.id)}>Görüntüle</ActionMenuLink>
         <ActionMenuLink href={menuItemEditHref(it.id)}>Düzenle</ActionMenuLink>
         <ActionMenuLink href={menuItemCopyHref(it.id)}>Kopyala</ActionMenuLink>
         <ActionMenuSeparator />
-        <DeleteMenuItem item={it} />
+        {it.archived ? (
+          <DeleteMenuItem item={it} />
+        ) : (
+          <ArchiveMenuItem item={it} />
+        )}
       </ActionMenu>
     </span>
   );
 }
 
 /**
- * "Sil" in a ⋯ menu: a confirm dialog, then a toast. On the item's own page
- * (`thenList`) the answer is the menu list, with the toast.
+ * "Sil" in a ⋯ menu, for an archived item only (Kaldırılanlar, S4): a
+ * confirm dialog, then a toast. On the item's own page (`thenList`) the
+ * answer is the menu list, with the toast.
  */
 export function DeleteMenuItem({
   item,
@@ -268,7 +382,7 @@ export function DeleteMenuItem({
       ariaLabel={`Sil: ${item.name}`}
       variant="menuDanger"
       title={`"${item.name}" silinsin mi?`}
-      description="Kalem menüden ve panelden kalıcı olarak silinir. Bir süreliğine kaldırmak istiyorsan Tükendi'ye bas."
+      description={DELETE_ARCHIVED_CONFIRM_TEXT}
     />
   );
 }
@@ -372,6 +486,7 @@ export function MenuList({
   emptyTitle = "Bu süzgece uyan kalem yok.",
   emptyAction = null,
   reorderable = false,
+  archivedView = false,
 }: Props) {
   // A row opens its quick look over the list (`?gor=`); the full page is
   // "Tam sayfa" there and "Görüntüle" in the row's ⋯.
@@ -514,24 +629,30 @@ export function MenuList({
           className="contents"
         >
           <input type="hidden" name="ids" value={idsCsv} />
-          <button
-            type="submit"
-            name="op"
-            value="activate"
-            disabled={pending}
-            className={BUTTON.ghost}
-          >
-            Satışa aç
-          </button>
-          <button
-            type="submit"
-            name="op"
-            value="deactivate"
-            disabled={pending}
-            className={BUTTON.ghost}
-          >
-            Gizle
-          </button>
+          {/* Kaldırılanlar (S4): an archived item goes back one by one
+              with "Menüye geri koy", not with "Satışa aç". */}
+          {archivedView ? null : (
+            <>
+              <button
+                type="submit"
+                name="op"
+                value="activate"
+                disabled={pending}
+                className={BUTTON.ghost}
+              >
+                Satışa aç
+              </button>
+              <button
+                type="submit"
+                name="op"
+                value="deactivate"
+                disabled={pending}
+                className={BUTTON.ghost}
+              >
+                Gizle
+              </button>
+            </>
+          )}
           <span className="order-last flex items-center gap-2">
             <select
               name="value"
@@ -559,24 +680,30 @@ export function MenuList({
             </button>
           </span>
         </form>
-        <ActionModal
-          action={async (_prev, formData) => {
-            const next = await bulkMenuAction({}, formData);
-            if (next.ok) return actionOk(`Silindi: ${next.ok.updated} kalem.`);
-            return actionError(next.error ?? "Silinemedi.");
-          }}
-          title={`${count} kalem silinsin mi?`}
-          description="Seçili kalemler menüden ve panelden kalıcı olarak silinir. Bir süreliğine kaldırmak istiyorsan Gizle'ye bas."
-          trigger="Sil"
-          triggerVariant="danger"
-          tone="danger"
-          submitLabel="Sil"
-          confirmPhrase={String(count)}
-          confirmLabel={`Onaylamak için ${count} yaz`}
-          hidden={{ ids: idsCsv, op: "delete" }}
-          onSuccess={(result) => setState({ ok: result })}
-          size="sm"
-        />
+        {/* "Sil" is Kaldırılanlar' alone (S4): elsewhere an item is first
+            taken off the menu, and the store deletes archived items only. */}
+        {archivedView ? (
+          <ActionModal
+            action={async (_prev, formData) => {
+              const next = await bulkMenuAction({}, formData);
+              if (next.ok) {
+                return actionOk(`Silindi: ${next.ok.updated} kalem.`);
+              }
+              return actionError(next.error ?? "Silinemedi.");
+            }}
+            title={`${count} kalem silinsin mi?`}
+            description={DELETE_ARCHIVED_CONFIRM_TEXT}
+            trigger="Sil"
+            triggerVariant="danger"
+            tone="danger"
+            submitLabel="Sil"
+            confirmPhrase={String(count)}
+            confirmLabel={`Onaylamak için ${count} yaz`}
+            hidden={{ ids: idsCsv, op: "delete" }}
+            onSuccess={(result) => setState({ ok: result })}
+            size="sm"
+          />
+        ) : null}
       </BulkActionBar>
     </>
   );

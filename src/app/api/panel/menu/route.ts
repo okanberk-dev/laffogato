@@ -15,10 +15,12 @@ import {
 } from "@/lib/admin/menu-branch-prices";
 import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
+  archiveMenuItem,
   getMenuItemForPanel,
   getSettings,
   listMenuItemsForPanel,
   markMenuPricesChanged,
+  restoreMenuItem,
   MENU_CATEGORY_KEYS,
   MENU_CATEGORY_LABELS,
   setMenuItemSaleFields,
@@ -76,6 +78,13 @@ import {
   type SignedBy,
   type SignedCaller,
 } from "@/lib/panel/signed-callers";
+import {
+  archivedStamp,
+  asArchivedView,
+  isArchived,
+  notArchived,
+  planArchiveWrite,
+} from "@/lib/panel/menu-archive-core";
 import { findSameName } from "@/lib/panel/menu-create-core";
 import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
 import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
@@ -168,6 +177,21 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  * branch's row only where that branch lists it (`reopenRowTo`): it never
  * lists a branch by itself.
  *
+ * "Menüden kaldır" (S4, M-C1, 30 Kas 2026; menu-archive-core.ts,
+ * `writes.archive`): every item of the read and of every write answer also
+ * carries `archived` (after `branches`; true only for an item taken off the
+ * menu, which then reads `onMenu: false`, `isActive: false`). The panel's
+ * key writes `{id, archived, actor}`, `archived` alone (with a sale field,
+ * a `branchPrice` or a `listed`: 400 `{field:"archived"}`), not for an
+ * option's item (400 `{field:"id"}`); LafPOS's key 403
+ * `{field:"archived"}`, the item not read. True: `"archivedAt"` set and the
+ * menu's flag off in one UPDATE; false: cleared and the flag on. Already
+ * so: 200 and the item as it is, nothing written. The branch rows and
+ * prices are not touched. Audit `archive` / `restore`. An `isActive: true`
+ * for an archived item: the panel gets 409 `{error:"archived", item}` (put
+ * it back first), LafPOS 409 `site_closed` as for any item off the menu.
+ * The rename's same-name rule skips archived items.
+ *
  * Server to server, no cookie: signed with the shared `KARAOKE_SYNC_SECRET`
  * like the karaoke route (CLAUDE.md rule 7), or by LafPOS, the café's till,
  * with its own `LAFPOS_SYNC_SECRET` (signed-callers.ts, docs/LAFPOS.md):
@@ -256,7 +280,7 @@ async function readAtBranch(
   ]);
   return item
     ? {
-        view: itemAtBranch(item, row),
+        view: asArchivedView(itemAtBranch(item, row)),
         row,
         prices,
         content: {
@@ -312,7 +336,9 @@ export async function GET(request: Request) {
         listMenuImagesForPanel(),
         listNotListedRows(),
       ]);
-    items = all.map((item) => itemAtBranch(item, rows.get(item.id)));
+    items = all.map((item) =>
+      asArchivedView(itemAtBranch(item, rows.get(item.id))),
+    );
     priceRows = branchPrices;
     content = {
       rates: settings.taxRates,
@@ -401,7 +427,9 @@ export async function POST(request: Request) {
               ? "name"
               : change.listed !== undefined
                 ? "listed"
-                : null;
+                : change.archived !== undefined
+                  ? "archived"
+                  : null;
     if (priceField) return deny(403, "forbidden", { field: priceField });
   }
   // A branch's menu is changed for a branch the panel names, never for the
@@ -420,6 +448,9 @@ export async function POST(request: Request) {
   if (change.listed !== undefined) {
     return writeListed(change, change.listed, branch, signer);
   }
+  if (change.archived !== undefined) {
+    return writeArchived(change, change.archived, branch, signer);
+  }
 
   try {
     const read = await readAtBranch(change.id, branch);
@@ -437,6 +468,14 @@ export async function POST(request: Request) {
         { item: shape(view, branch, read.prices, read.content) },
         { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
       );
+    }
+    // An item taken off the menu (S4) opens only by "Menüye geri koy"
+    // (`archived: false`): the panel's reopen is refused as such, LafPOS's
+    // "Satışa aç" as for any item the site took off the menu.
+    if (fields.isActive === true && isArchived(view)) {
+      return deny(409, caller === "panel" ? "archived" : "site_closed", {
+        item: shape(view, branch, read.prices, read.content),
+      });
     }
     // A field the writer would change moved here after it read it: its
     // older view does not go over the newer value.
@@ -461,7 +500,8 @@ export async function POST(request: Request) {
     // A new name another item already has: two items a customer cannot
     // tell apart (the open's rule, menu-create-core `findSameName`).
     if (fields.name !== undefined) {
-      const others = (await listMenuItemsForPanel()).filter(
+      // An archived item is no longer on any menu (S4, the open's rule).
+      const others = notArchived(await listMenuItemsForPanel()).filter(
         (other) => other.id !== change.id,
       );
       const same = findSameName(others, fields.name);
@@ -801,6 +841,83 @@ async function writeListed(
     );
   } catch (err) {
     console.error("[panel-menu] listed could not be written", err);
+    return deny(503, "unavailable");
+  }
+}
+
+/**
+ * `archived` (S4, M-C1): the panel takes the item off the menu at every
+ * branch (true) or puts it back (false). In this order: the item (not an
+ * option's: those price the app's and the till's options), the item itself
+ * (404), already so (200 and the item as it is, nothing written), then one
+ * conditional UPDATE (`archiveMenuItem` / `restoreMenuItem`); a write in
+ * between that left it so answers as "already so", the item gone 404. The
+ * branch rows ("Tükendi", not listed) and prices are left as they are, so a
+ * restore finds each branch as it was. The price list's date is marked
+ * (the printed list loses or regains a line), the audit row is `archive` /
+ * `restore` and the table's write expires `pub:menu` (ping, signal,
+ * caches). The answer: the item as the branch reads it.
+ */
+async function writeArchived(
+  change: PanelMenuChange,
+  archived: boolean,
+  branch: string,
+  signer: SignedBy,
+) {
+  const { caller } = signer;
+  if (OPTION_MENU_ITEM_IDS.includes(change.id)) {
+    return deny(400, "invalid", { field: "id" });
+  }
+  try {
+    const read = await readAtBranch(change.id, branch);
+    if (!read) return deny(404, "not_found");
+    const answer = (at: AtBranch) =>
+      NextResponse.json(
+        { item: shape(at.view, branch, at.prices, at.content) },
+        { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
+      );
+    const plan = planArchiveWrite(read.view, archived);
+    if (plan.kind === "none") return answer(read);
+    const now = new Date();
+    const written =
+      plan.kind === "archive"
+        ? await archiveMenuItem(change.id, now)
+        : await restoreMenuItem(change.id, now);
+    if (!written) {
+      // Another write landed in between: gone, or already so (the same
+      // request sent twice at once), or moved back (read again: that).
+      const again = await readAtBranch(change.id, branch);
+      if (!again) return deny(404, "not_found");
+      return answer(again);
+    }
+
+    // From here on the write is done (as in POST above).
+    await markMenuPricesChanged(now);
+    const after = await readAtBranch(change.id, branch).catch(() => null);
+    const actor = panelAuditActor(change.actor, caller);
+    const view = after?.view ?? asArchivedView(itemAtBranch(written, read.row));
+    await safeAudit({
+      action: plan.kind,
+      entity: "menu_item",
+      entityId: change.id,
+      actor,
+      payload: {
+        name: view.name,
+        archived,
+        ...(plan.kind === "restore"
+          ? { archivedAt: archivedStamp(read.view.archivedAt) }
+          : {}),
+        via: caller,
+      },
+    });
+    return answer({
+      view,
+      row: after?.row ?? read.row,
+      prices: after?.prices ?? read.prices,
+      content: after?.content ?? read.content,
+    });
+  } catch (err) {
+    console.error("[panel-menu] archived could not be written", err);
     return deny(503, "unavailable");
   }
 }

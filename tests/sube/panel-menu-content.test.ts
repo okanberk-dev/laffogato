@@ -225,6 +225,8 @@ describe("GET /api/panel/menu: içerik alanları", () => {
       // Kalemin şubeleri (S3, 30 Kas 2026; tests/sube/menu-listed.test.ts).
       listed: true,
       branches: ["tuzla", "marina"],
+      // Menüden kaldır (S4, 30 Kas 2026; tests/sube/menu-archive.test.ts).
+      archived: false,
     });
   });
 
@@ -353,6 +355,8 @@ describe("POST /api/panel/menu: yazım yeni alan almaz", () => {
       name: true,
       listed: true,
       createBranches: true,
+      // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
+      archive: true,
     });
     for (const field of ["taxRatePct", "image", "desc", "allergens", "tags"]) {
       expect(PANEL_MENU_WRITES).not.toHaveProperty(field);

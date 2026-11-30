@@ -207,7 +207,7 @@ export function deskBookingRules(): [string, string] {
 
 /**
  * Writes a desk booking or block. `actor` names who did it in the audit log
- * ("Yönetim paneli · Ad", "lafpos:Kasa 1", an admin's e-mail).
+ * ("Asil yönetim paneli · Ad", "lafpos:Kasa 1", an admin's e-mail).
  */
 export async function createDeskReservation(
   input: DeskReservationInput,

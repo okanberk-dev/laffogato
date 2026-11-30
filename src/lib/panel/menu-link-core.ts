@@ -12,6 +12,7 @@ import {
   parseBranchPriceWrite,
   type BranchPriceWrite,
 } from "./branch-prices-core";
+import { isArchived } from "./menu-archive-core";
 import type { SignedCaller } from "./signed-callers";
 
 /**
@@ -84,7 +85,10 @@ export const PANEL_MENU_NAME_MAX = 120;
  * (S3b) is a field of the open's route, not of this write:
  * `POST /api/panel/menu/items` takes `branches`, the branches whose menu
  * the new item is on (menu-create-core.ts). P5 offers "Hangi şubede" only
- * after a read that carried them.
+ * after a read that carried them. `archive` (S4, M-C1, 30 Kas 2026): the
+ * panel may take an item off the menu at every branch or put it back
+ * (`{id, archived, actor}`, menu-archive-core.ts); P10 offers "Menüden
+ * kaldır" only after a read that carried it.
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
@@ -94,6 +98,7 @@ export const PANEL_MENU_WRITES = {
   name: true,
   listed: true,
   createBranches: true,
+  archive: true,
 } as const;
 
 /**
@@ -191,6 +196,15 @@ export interface PanelMenuItem {
    * leaves out lists every branch (today's rule: no row, listed).
    */
   branches: string[];
+  /**
+   * Taken off the menu at every branch (S4, M-C1, 30 Kas 2026;
+   * `menu_items."archivedAt"`, menu-archive-core.ts), added after the
+   * item's branches. True only for an archived item, which also reads
+   * `onMenu: false` and `isActive: false` whatever its flag says: an older
+   * reader sees an item the site took off the menu, as before. The panel's
+   * key writes it (`{id, archived, actor}`, `writes.archive`).
+   */
+  archived: boolean;
 }
 
 /** The longest image address the read passes on; a longer value reads as none. */
@@ -246,6 +260,8 @@ export interface MenuItemForPanel {
   onMenu?: boolean;
   /** Listed at the read's branch (`itemAtBranch`); absent is listed. */
   listed?: boolean;
+  /** When the item was taken off the menu (S4); null or absent: it was not. */
+  archivedAt?: unknown;
   sortOrder: number;
   updatedAt: string;
   /** Set together, for a branch other than home (`withBranchPrice`). */
@@ -269,6 +285,8 @@ export function toPanelMenuItem(
   categoryLabel: string,
   content: PanelMenuContent,
 ): PanelMenuItem {
+  // S4: an archived item is off the menu and not sold, whatever its flag.
+  const archived = isArchived(item);
   return {
     id: item.id,
     name: item.name,
@@ -276,8 +294,8 @@ export function toPanelMenuItem(
     categoryLabel,
     priceMinor: item.priceMinor,
     priceMinorL: item.priceMinorL > 0 ? item.priceMinorL : 0,
-    isActive: item.isActive,
-    onMenu: item.onMenu ?? item.isActive,
+    isActive: archived ? false : item.isActive,
+    onMenu: archived ? false : (item.onMenu ?? item.isActive),
     sortOrder: item.sortOrder,
     updatedAt: item.updatedAt,
     ...(item.basePriceMinor !== undefined
@@ -302,6 +320,8 @@ export function toPanelMenuItem(
     // S3: added after the content fields, none of which moved.
     listed: item.listed !== false,
     branches: [...content.branches],
+    // S4: added after the item's branches, none of which moved.
+    archived,
   };
 }
 
@@ -364,6 +384,10 @@ const nameSchema = z.string().trim().min(1).max(PANEL_MENU_NAME_MAX);
  * Or, alone too (S3b, 30 Kas 2026), `listed`: the item on or off the
  * branch's menu (the body's `branch`, which the route then requires);
  * `expect.listed` guards it like the sale fields.
+ *
+ * Or, alone too (S4, M-C1, 30 Kas 2026), `archived`: the item off the menu
+ * at every branch (true) or back on it (false; menu-archive-core.ts). An
+ * `expect` beside it is read by nothing: the write is "make it so".
  */
 export const panelMenuChangeSchema = z
   .object({
@@ -376,6 +400,7 @@ export const panelMenuChangeSchema = z
     expect: expectSchema.optional(),
     branchPrice: z.unknown().optional(),
     listed: z.boolean().optional(),
+    archived: z.boolean().optional(),
   })
   .strict();
 
@@ -411,7 +436,8 @@ type SaleView = Pick<
  * panel then tries once without it); a broken one names its key
  * ("branchPrice.effectiveFrom"). A `listed` comes alone too: with a sale
  * field or a `branchPrice`, "listed" (membership is not a sale field; the
- * panel lists first, then writes the rest).
+ * panel lists first, then writes the rest). An `archived` comes alone as
+ * well: with a sale field, a `branchPrice` or a `listed`, "archived" (S4).
  */
 export function parsePanelMenuChange(
   raw: unknown,
@@ -422,6 +448,19 @@ export function parsePanelMenuChange(
     return { ok: false, field: typeof path === "string" ? path : "body" };
   }
   const { branchPrice, ...c } = parsed.data;
+  if (c.archived !== undefined) {
+    if (
+      branchPrice !== undefined ||
+      c.listed !== undefined ||
+      c.priceMinor !== undefined ||
+      c.priceMinorL !== undefined ||
+      c.isActive !== undefined ||
+      c.name !== undefined
+    ) {
+      return { ok: false, field: "archived" };
+    }
+    return { ok: true, change: c };
+  }
   if (c.listed !== undefined) {
     if (
       branchPrice !== undefined ||

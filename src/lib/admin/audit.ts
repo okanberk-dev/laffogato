@@ -86,7 +86,11 @@ export type AuditAction =
   | "send_test"
   // A file of personal data left the panel (order CSV, audit log CSV): who
   // took it, with which filters, how many rows (admin audit ORD-15).
-  | "export";
+  | "export"
+  // A menu item taken off the menu at every branch and put back ("Menüden
+  // kaldır" / "Menüye geri koy", S4, 30 Kas 2026).
+  | "archive"
+  | "restore";
 
 export interface AdminAuditLog {
   id: string;
