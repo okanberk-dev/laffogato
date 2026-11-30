@@ -951,6 +951,25 @@ Gövde `POST /orders` ile aynı (legalConsent hariç). Yanıt:
 
 `invite.people[].rewarded` (yalnız ekleme): bu kişinin daveti davet edene kupon kazandırdı mı. `false` ise ya davetli henüz şartı sağlamadı ya da davet eden 5 ödül tavanını (§5) aşmıştı. Alan gelmezse uygulama `joined` satırını ödüllenmiş sayar (eski sunucu).
 
+`loyalty.milestones` ve kilometre taşı hediyesinin kalemi (karar 175; 30 Kas
+2026, yanıt biçimi değişmedi): hediye kalemi menü **adıyla değil kalem kimliğiyle**
+(`mnu-…`) bulunur; menü adları İngilizceye çevrildi ve yine değişebilir.
+`src/lib/mobile/milestones-core.ts` › `MILESTONE_GIFTS`: 10. damga `mnu-0020`
+(bugün "Filtre Kahve"), 20. damga `mnu-0006` ("Americano"); 30. ve 40. damga
+adsızdır, menüden rastgele bir içecek ya da tatlı. Sıra: (1) kimlik satışta
+(etkin, fiyatlı, içecek ya da tatlı kategorisi) ise o kalem; (2) değilse
+`item` ve `itemNames` adları ("Filtre Kahve", "Filter Coffee"; büyük-küçük harf,
+boşluk ve İ/I farkı yok sayılır, `customization.ts` ile aynı kural); (3) ikisi
+de yoksa o taşta hediye **verilmez** (adlı hediye rastgele kaleme düşmez), hak
+serbest kalır ve günlüğe `[milestones] gift not found: milestone <n>, item
+<kimlik>; not given` yazılır; menü düzelince sonraki damga hediyeyi verir.
+`/me` `milestones[].title` taşın kendi adıdır ("Filtre Kahve"), `gift` verilmiş
+kalemin o andaki adıdır; ikisinin biçimi ve alanları aynıdır. Yeni bir adlı
+taş eklerken `itemId` yazılır, `itemNames` yedek adlardır. Aynı yerdeki ada
+bağlı başka eşleme: `loyalty-core.ts` rozetleri (`first-affogato` adı
+"L'Affogato", `matcha-fan` adında "matcha" geçmesi) sipariş satırının
+`productName`'ine bakar; bugünkü adlarla doğru çalışır, bu işte değiştirilmedi.
+
 `staff.till` (15 Eki 2026, yalnız ekleme): `true` ise panel bu üye hesabına
 uygulamadan kasa yetkisi vermiştir (barista, §21); uygulama okutucuyu yalnız o
 zaman gösterir. Sunucu alanı her `/me` yanıtında (GET ve PATCH) gönderir; yetki
