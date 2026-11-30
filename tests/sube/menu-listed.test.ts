@@ -296,24 +296,45 @@ describe("kural: menüde, şubede listeli ve şubede tükenmemiş", () => {
     );
   });
 
-  it("yazım: listesizi kapatmak hiçbir şey yazmaz, açmak orada listeler (iki anahtar)", () => {
+  it("yazım: listesizi kapatmak hiçbir şey yazmaz; açmak yalnız şubeyi söyleyen panelle listeler (S3b)", () => {
     const unlisted = { isActive: true, listed: false };
     for (const caller of ["panel", "lafpos"] as const) {
-      expect(
-        planAvailabilityWrite(
-          { onMenu: true, branchRow: unlisted },
-          false,
-          caller,
-        ),
-      ).toEqual({ kind: "none" });
+      for (const mayList of [false, true]) {
+        expect(
+          planAvailabilityWrite(
+            { onMenu: true, branchRow: unlisted },
+            false,
+            caller,
+            mayList,
+          ),
+        ).toEqual({ kind: "none" });
+      }
+      // No right to list (the default): 409 not_listed.
       expect(
         planAvailabilityWrite(
           { onMenu: true, branchRow: unlisted },
           true,
           caller,
         ),
-      ).toEqual({ kind: "branch", isActive: true });
+      ).toEqual({ kind: "not_listed" });
     }
+    expect(
+      planAvailabilityWrite(
+        { onMenu: true, branchRow: unlisted },
+        true,
+        "panel",
+        true,
+      ),
+    ).toEqual({ kind: "branch", isActive: true });
+    // LafPOS's key never lists, whatever it says.
+    expect(
+      planAvailabilityWrite(
+        { onMenu: true, branchRow: unlisted },
+        true,
+        "lafpos",
+        true,
+      ),
+    ).toEqual({ kind: "not_listed" });
     // Off the menu: as before.
     expect(
       planAvailabilityWrite(
@@ -348,14 +369,14 @@ async function read(who: "panel" | "lafpos", query = "") {
 }
 
 describe("GET /api/panel/menu: kalemin şubeleri", () => {
-  it("her kalemde `listed` ve `branches`, içerik alanlarının ardında; version 1, writes aynı", async () => {
+  it("her kalemde `listed` ve `branches`, içerik alanlarının ardında; version 1, writes S3b'nin bayraklarıyla", async () => {
     for (const who of ["panel", "lafpos"] as const) {
       const { body } = await read(who);
       expect(body.version).toBe(1);
       expect(PANEL_MENU_VERSION).toBe(1);
-      // No write is announced for the field (P5's).
+      // S3b announces the panel's write (menu-listed-write.test.ts).
       expect(body.writes).toEqual(PANEL_MENU_WRITES);
-      expect(body.writes).not.toHaveProperty("listed");
+      expect(body.writes).toMatchObject({ listed: true, createBranches: true });
       for (const item of body.items as Record<string, unknown>[]) {
         const keys = Object.keys(item);
         expect(keys.slice(-7)).toEqual([
@@ -482,16 +503,15 @@ describe("POST /api/panel/menu: listesiz kalem", () => {
     return { status: res.status, body: await res.json() };
   }
 
-  it("`listed` yazılmaz: şema katı, 400 (P5'in işi), hiçbir şey yazılmaz", async () => {
-    const res = await post("panel", {
+  it("`listed` kasanın anahtarıyla 403 (S3b; panelin yazımı menu-listed-write.test.ts), hiçbir şey yazılmaz", async () => {
+    const res = await post("lafpos", {
       id: pistachio.id,
       branch: "marina",
       listed: true,
       actor: "Selin",
     });
-    expect(res.status).toBe(400);
-    // A key the strict schema does not know: "body", as for S2's fields.
-    expect(res.body).toEqual({ error: "invalid", field: "body" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "forbidden", field: "listed" });
     expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
   });
 
@@ -506,25 +526,24 @@ describe("POST /api/panel/menu: listesiz kalem", () => {
     expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
   });
 
-  it("Marina'nın kasasının Satışa aç'ı kalemi orada listeler (S3 öncesindeki gibi açılır)", async () => {
-    const res = await post("lafpos", {
-      id: pistachio.id,
-      isActive: true,
-      actor: "Selin",
-    });
-    expect(res.status).toBe(200);
-    expect(availability.writeBranchAvailability).toHaveBeenCalledWith(
-      pistachio.id,
-      "marina",
-      true,
-      "lafpos:Selin",
-      expect.objectContaining({ listed: false }),
-    );
-    expect(res.body.item).toMatchObject({
-      isActive: true,
-      listed: true,
-      branches: ["tuzla", "marina"],
-    });
+  it("Marina'nın kasasının Satışa aç'ı listesiz kalemi listelemez: 409 not_listed (S3b), hiçbir şey yazılmaz", async () => {
+    for (const body of [
+      { id: pistachio.id, isActive: true, actor: "Selin" },
+      { id: pistachio.id, branch: "marina", isActive: true, actor: "Selin" },
+    ]) {
+      const res = await post("lafpos", body);
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe("not_listed");
+      expect(res.body.item).toMatchObject({
+        id: pistachio.id,
+        isActive: false,
+        listed: false,
+        branches: ["tuzla"],
+      });
+    }
+    expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
+    expect(store.setMenuItemSaleFields).not.toHaveBeenCalled();
+    expect(audit.safeAudit).not.toHaveBeenCalled();
   });
 
   it("menüden kalkmış listesiz kalemi panel açınca menüye ve şubenin menüsüne koyar", async () => {

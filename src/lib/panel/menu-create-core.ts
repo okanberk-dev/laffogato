@@ -33,8 +33,17 @@ import { PANEL_MENU_ACTOR_MAX, PANEL_MENU_NAME_MAX } from "./menu-link-core";
  * `menu_item_availability` row, not listed since 30 Kas 2026, S3; a
  * "Tükendi" before) as it opens (`branchesClosedAtOpen`). The owner,
  * 29 Kas 2026: each branch adds its own products, and only the Tuzla köşk
- * follows the site and the app. Another branch's till opens it with its own
- * "Satışa aç" if it sells it, which lists it there.
+ * follows the site and the app. Until S3b another branch's till opened it
+ * with its own "Satışa aç", which listed it there; since S3b only the
+ * panel lists it at a branch (its `listed` write, menu-link-core.ts), the
+ * till's "Satışa aç" gets 409 `not_listed`.
+ *
+ * `branches` (S3b, 30 Kas 2026; `writes.createBranches`): the branches
+ * whose menu the new item is on, known ones (`SITE_BRANCHES`), at least
+ * one. Every other known branch, the home branch included when it is not
+ * named, gets a not listed row (`branchesNotListedAtOpen`): a Marina-only
+ * item is never on the web or in the app without a branch. Absent: the
+ * home branch's item, as before.
  *
  * Pure: the route and the tests share it.
  */
@@ -59,7 +68,10 @@ const money = (min: number) =>
  * the item's own KDV rate a whole number from 0 to 100 or null for the
  * menu's default (`isTaxRate`, as `parseTaxRateInput` reads the form).
  */
-function createSchema(categoryKeys: readonly string[]) {
+function createSchema(
+  categoryKeys: readonly string[],
+  branchKeys: readonly string[],
+) {
   return z
     .object({
       requestId: z.guid().transform((id) => id.toLowerCase()),
@@ -78,6 +90,15 @@ function createSchema(categoryKeys: readonly string[]) {
         .default(null),
       onMenu: z.boolean().optional().default(true),
       desc: z.string().trim().max(PANEL_MENU_DESC_MAX).optional().default(""),
+      // S3b: known branches, at least one; repeats count once.
+      branches: z
+        .array(
+          z.string().refine((b) => branchKeys.includes(b), "unknown branch"),
+        )
+        .min(1)
+        .max(32)
+        .transform((list) => [...new Set(list)])
+        .optional(),
     })
     .strict();
 }
@@ -94,18 +115,22 @@ export interface PanelMenuCreate {
   taxRatePct: number | null;
   onMenu: boolean;
   desc: string;
+  /** S3b: the branches whose menu the item is on; absent: the home branch's item. */
+  branches?: string[];
 }
 
 /**
- * Parses an open's raw JSON against the site's categories. On a refusal,
- * the first field that broke a rule, or "body" for a body that is not an
+ * Parses an open's raw JSON against the site's categories and branches
+ * (`SITE_BRANCHES`; the default list when not given). On a refusal, the
+ * first field that broke a rule, or "body" for a body that is not an
  * object: the panel shows which one.
  */
 export function parsePanelMenuCreate(
   raw: unknown,
   categoryKeys: readonly string[],
+  branchKeys: readonly string[] = siteBranches({}),
 ): { ok: true; create: PanelMenuCreate } | { ok: false; field: string } {
-  const parsed = createSchema(categoryKeys).safeParse(raw);
+  const parsed = createSchema(categoryKeys, branchKeys).safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     // A key the strict object does not know names itself.
@@ -147,6 +172,19 @@ export function branchesClosedAtOpen(
   env: Record<string, string | undefined>,
 ): string[] {
   return siteBranches(env).filter((branch) => branch !== HOME_BRANCH);
+}
+
+/**
+ * The branches a new item is not listed at (S3b): without `branches` (an
+ * older panel) every known branch but home (`branchesClosedAtOpen`); with
+ * them every known branch they do not name, the home branch included.
+ */
+export function branchesNotListedAtOpen(
+  env: Record<string, string | undefined>,
+  branches: readonly string[] | undefined,
+): string[] {
+  if (!branches) return branchesClosedAtOpen(env);
+  return siteBranches(env).filter((branch) => !branches.includes(branch));
 }
 
 /**

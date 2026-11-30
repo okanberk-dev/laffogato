@@ -453,6 +453,9 @@ describe("/api/panel/menu şubeye göre Satışta / Tükendi", () => {
       create: true,
       // Kalemin adı (29 Kas 2026, tests/sube/menu-rename-route.test.ts).
       name: true,
+      // Kalemin şubeleri yazımı (S3b, tests/sube/menu-listed-write.test.ts).
+      listed: true,
+      createBranches: true,
     });
     expect(marina.items[0]).toMatchObject({ isActive: true, onMenu: true });
     const tuzla = await (

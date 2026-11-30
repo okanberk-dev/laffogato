@@ -681,6 +681,9 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
       branchPrice: true,
       create: true,
       name: true,
+      // S3b: kalemin şubeleri (tests/sube/menu-listed-write.test.ts).
+      listed: true,
+      createBranches: true,
     });
     const ids = (body.items as { id: string }[]).map((i) => i.id);
     // Menünün sırası: Latte (4), Iced Latte (9), yeni kalem (10), sonra tatlı.

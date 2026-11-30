@@ -135,22 +135,43 @@ export function itemsSoldAtBranch<T extends { id: string; isActive: boolean }>(
 }
 
 /**
- * What a signed "Satışta / Tükendi" write does. Opening an item at a branch
- * that does not list it lists it there (S3): until 30 Kas 2026 such an item
- * was a "Tükendi" row, which that branch's till opened with its own "Satışa
- * aç" (the panel's open, 29 Kas 2026); that stays so. Every row the write
- * leaves is listed.
+ * What a signed "Satışta / Tükendi" write does.
+ *
+ * Opening an item at a branch that does not list it (S3b, 30 Kas 2026):
+ * only the panel's key, naming that branch in the body (`mayList`), lists
+ * it there, as since S3. Anyone else gets 409 `not_listed` and nothing is
+ * written: LafPOS's key (a till's "Satışa aç", an older one included) and
+ * the panel's write that names no branch. Before S3b the till's "Satışa aç"
+ * listed it, which once the panel writes Marina-only items (P5: their Tuzla
+ * row not listed) would have put such an item on sale at Tuzla, on the web
+ * and in the app without a branch, at Marina's base price. Every row the
+ * write leaves is listed. Membership itself is the panel's `listed` write
+ * (menu-link-core.ts, `writeBranchListed`).
  */
 export type AvailabilityWrite =
   /** Already so at this branch: nothing is written. */
   | { kind: "none" }
   /** The branch's own row, to `isActive` (and listed). */
   | { kind: "branch"; isActive: boolean }
-  /** The panel puts an item the site took off back on the menu (and the branch's row, if closed). */
+  /**
+   * The panel puts an item the site took off back on the menu (and the
+   * branch's row: a closed one opens; a not listed one is listed only with
+   * `mayList`, the route decides).
+   */
   | { kind: "reopen" }
   /** LafPOS asked to open an item the site took off the menu: 409 `site_closed`. */
-  | { kind: "site_closed" };
+  | { kind: "site_closed" }
+  /**
+   * Opening an item the branch does not list, without the right to list it
+   * there (`mayList` false): 409 `not_listed`, nothing written (S3b).
+   */
+  | { kind: "not_listed" };
 
+/**
+ * `mayList`: the write may list the item at the branch (S3b): only the
+ * panel's key naming the branch in the body. Absent is false, so a caller
+ * that does not say so never lists a branch by itself.
+ */
 export function planAvailabilityWrite(
   current: {
     onMenu: boolean;
@@ -158,9 +179,9 @@ export function planAvailabilityWrite(
   },
   wanted: boolean,
   caller: SignedCaller,
+  mayList = false,
 ): AvailabilityWrite {
-  // Not listed here is not on sale here: closing it writes nothing, opening
-  // it lists it.
+  // Not listed here is not on sale here: closing it writes nothing.
   const branchOpen =
     listedAt(current.branchRow) &&
     (current.branchRow ? current.branchRow.isActive : true);
@@ -172,7 +193,42 @@ export function planAvailabilityWrite(
   if (!current.onMenu) {
     return caller === "panel" ? { kind: "reopen" } : { kind: "site_closed" };
   }
-  return branchOpen ? { kind: "none" } : { kind: "branch", isActive: true };
+  if (branchOpen) return { kind: "none" };
+  if (!listedAt(current.branchRow) && !(caller === "panel" && mayList)) {
+    return { kind: "not_listed" };
+  }
+  return { kind: "branch", isActive: true };
+}
+
+/**
+ * The branch row a panel's reopen (`kind: "reopen"`) writes, given the row
+ * it read: a listed, closed row opens; a not listed row is listed (and
+ * opened) only with `mayList`, the panel naming that branch (S3b); otherwise
+ * nothing. A reopen without a branch thus opens the item where it is
+ * listed and never lists the home branch by itself (a Marina-only item put
+ * back on the menu stays off Tuzla's, the web's and the app's).
+ */
+export function reopenRowTo(
+  row: BranchSaleRow | null,
+  mayList: boolean,
+): true | null {
+  if (!row) return null;
+  if (listedAt(row)) return row.isActive ? null : true;
+  return mayList ? true : null;
+}
+
+/**
+ * A panel's `listed` write at a branch (S3b): "none" when the row already
+ * says so (nothing written, the answer is the item as it is), else the row
+ * to `listed`, its "Satışta / Tükendi" left as it is.
+ */
+export function planListedWrite(
+  row: BranchSaleRow | null,
+  listed: boolean,
+): { kind: "none" } | { kind: "write"; listed: boolean } {
+  return listedAt(row) === listed
+    ? { kind: "none" }
+    : { kind: "write", listed };
 }
 
 /** `branches` in `order`, then any `order` does not name, sorted. */

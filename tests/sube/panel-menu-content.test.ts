@@ -344,14 +344,19 @@ describe("POST /api/panel/menu: yazım yeni alan almaz", () => {
     });
   }
 
-  it("duyuru değişmedi: writes'ta yeni bayrak yok", () => {
+  it("duyuru: içerik alanları için bayrak yok (S3b'nin `listed` ve `createBranches`'ı içerik değil)", () => {
     expect(PANEL_MENU_WRITES).toEqual({
       expect: true,
       branch: true,
       branchPrice: true,
       create: true,
       name: true,
+      listed: true,
+      createBranches: true,
     });
+    for (const field of ["taxRatePct", "image", "desc", "allergens", "tags"]) {
+      expect(PANEL_MENU_WRITES).not.toHaveProperty(field);
+    }
   });
 });
 

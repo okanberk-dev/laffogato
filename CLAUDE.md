@@ -847,8 +847,9 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   `writes.create`, `homeBranch` ve `categories` ile duyurur. Ürün eklemenin
   yolu artık panel de (sahip panelden ekledi, kasaya yansımadı). Panelin
   açtığı kalem Tuzla'nındır: öteki şubelerin menüsünde yok doğar (30 Kas
-  2026'dan beri listesiz satır; önce Tükendi). Ayrıntı `docs/PANEL-MENU.md`
-  "Kalem açma".
+  2026'dan beri listesiz satır; önce Tükendi). S3b'den beri isteğe bağlı
+  `branches` (`writes.createBranches`) kalemi yalnız o şubelerde listeli
+  açar. Ayrıntı `docs/PANEL-MENU.md` "Kalem açma".
 - **adını değiştirir** (29 Kas 2026): aynı `POST /api/panel/menu`'de `name`,
   yalnız panelin anahtarıyla (kasanınki 403 `field: "name"`); `expect.name`
   eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
@@ -931,8 +932,14 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   (varsayılan `true`) kalemin o şubenin menüsünde olup olmadığıdır. Kalem
   şubede menüdeyken, listeliyken ve tükenmemişken satılır; kural tek yerde
   (`soldAtBranch`), her okuyucu ondan geçer. Panelin okuması kalemde
-  `listed` ve `branches` verir (`version` 1); yazım bu alanı almaz (panelin
-  yazımı P5). Marina'ya özel kalem webde ve şubesiz uygulama menüsünde
+  `listed` ve `branches` verir (`version` 1). Yazım (S3b, 30 Kas 2026;
+  `writes.listed`, `writes.createBranches`): yalnız panelin anahtarı
+  `POST /api/panel/menu` `{id, branch, listed}` ile kalemi bir şubenin
+  menüsüne koyar ya da çıkarır (`expect.listed`; LafPOS 403) ve kalem
+  açarken `branches` verebilir (verilmezse ana şube). Listesiz satırı
+  yalnız şubeyi söyleyen panel listeler: kasanın `isActive: true`'su 409
+  `not_listed`, `branch`'sız menüye geri koyma listesiz ana şubeyi
+  listelemez. Marina'ya özel kalem webde ve şubesiz uygulama menüsünde
   görünmez; `/api/mobile/v1` biçimi aynı. Geri alma: önce
   `update menu_item_availability set "isActive" = false where listed = false`,
   sonra kod. Ayrıntı `docs/PANEL-MENU.md` "Kalemin şubeleri".
