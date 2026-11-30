@@ -27,6 +27,7 @@ import {
 } from "@/lib/panel/menu-availability-core";
 import {
   branchesNotListedAtOpen,
+  branchesOpenedWith,
   findSameName,
   openedByRequest,
   PANEL_MENU_CREATE_HUE,
@@ -89,8 +90,13 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * moment between the two statements. The home row not written: the item
  * stays a draft (`onMenu: false` in the answer, logged). The price list's
  * mark (Tuzla's printed list) only when the item is on the home branch's
- * menu. The audit row also carries `branches`. A repeat (200) writes
- * nothing, whatever `branches` it carries.
+ * menu. The audit row also carries `branches`. A repeat (200) goes by the
+ * first open's `branches` (its audit row), whatever its own body carries:
+ * a branch the first open meant to take the item off and left without a
+ * row (its insert failed) gets its not listed row now (`fillNotListed`),
+ * a row already there is left as it is, and nothing else is written (a
+ * draft stays a draft). Otherwise, with every row in place, a repeat
+ * writes nothing.
  *
  * `item` is the read's shape for the home branch, the panel's own read,
  * content fields included (S2: the rate in force, the photo's address) and
@@ -181,10 +187,26 @@ export async function POST(request: Request) {
         action: "create",
         limit: 20,
       });
-      const item = await homeShape(same);
-      return openedByRequest(rows, create.requestId)
-        ? answer(200, { item, created: false }, signer)
-        : deny(409, "duplicate_name", { item });
+      if (!openedByRequest(rows, create.requestId)) {
+        return deny(409, "duplicate_name", { item: await homeShape(same) });
+      }
+      // The repeat of an open sent with `branches` (S3b): the not listed
+      // rows the first one did not write are written now, so that putting
+      // the item back on the menu later does not list it there.
+      const opened = branchesOpenedWith(rows, create.requestId);
+      if (opened) {
+        await fillNotListed(
+          same,
+          panelAuditActor(create.actor, "panel"),
+          branchesNotListedAtOpen(process.env, opened),
+          create.requestId,
+        );
+      }
+      return answer(
+        200,
+        { item: await homeShape(same), created: false },
+        signer,
+      );
     }
   } catch (err) {
     console.error("[panel-menu] menu could not be read for an open", err);
@@ -324,6 +346,48 @@ async function closeAtOtherBranches(
   );
   const branches = results.filter((b): b is string => b !== null);
   return { all: branches.length === wanted.length, branches };
+}
+
+/**
+ * A repeat's part (S3b): of `wanted` (the branches the first open, sent
+ * with `branches`, meant to take the item off), those with no row at all
+ * get the not listed row the first open did not write. A branch with a row
+ * (written by the open, or by any write since) is left as it is: nothing
+ * is overwritten. Reads one row per branch (few), writes only what is
+ * missing; the audit row `update` names the branches written. Never
+ * throws: a failure is logged and the answer is the item as it is.
+ */
+async function fillNotListed(
+  item: MenuItemPanelView,
+  actor: string,
+  wanted: readonly string[],
+  requestId: string,
+): Promise<void> {
+  let missing: string[];
+  try {
+    const rows = await Promise.all(
+      wanted.map((branch) => getBranchAvailability(item.id, branch)),
+    );
+    missing = wanted.filter((_, i) => rows[i] === null);
+  } catch (err) {
+    console.error(`[panel-menu] ${item.id} rows could not be read`, err);
+    return;
+  }
+  if (missing.length === 0) return;
+  const closed = await closeAtOtherBranches(item.id, actor, missing);
+  if (closed.branches.length === 0) return;
+  await safeAudit({
+    action: "update",
+    entity: "menu_item",
+    entityId: item.id,
+    actor,
+    payload: {
+      name: item.name,
+      closedBranches: closed.branches,
+      requestId,
+      via: "panel",
+    },
+  });
 }
 
 /**

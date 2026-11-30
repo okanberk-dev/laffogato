@@ -15,6 +15,9 @@ import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 //    listeden çıkar, Satışta / Tükendi yerinde; `expect.listed` 409 `stale`;
 //    kasanın anahtarı 403.
 // 4. `branch`'sız menüye geri koyma listesiz ana şubeyi listelemez.
+// 5. Satışa aç'ta da `expect.listed` (arada listeden çıkan şubede 409
+//    `stale`); `branches`'la açılışın tekrarı ilk açılışın yazamadığı
+//    Tuzla satırını yazar, sonraki geri koyma Tuzla'yı listelemez.
 //
 //   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/laf_test npm run test:sube
 //
@@ -358,5 +361,101 @@ describe.skipIf(!local)("kalemin şubeleri yazımı, gerçek Postgres", () => {
     expect(bare.status).toBe(409);
     expect(bare.body.error).toBe("not_listed");
     expect(await rowAt(e, "tuzla")).toMatchObject({ listed: false });
+  });
+
+  it("Satışa aç'ta expect.listed: arada listeden çıkan şubede 409 stale, satır aynı", async () => {
+    const a = idOf(names.a);
+    // Marina's "Tükendi", then off its menu by another writer.
+    expect(
+      (await post(LAFPOS_KEY, { id: a, isActive: false, actor: "Ayşe" }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await post(PANEL_KEY, {
+          id: a,
+          branch: "marina",
+          listed: false,
+          actor: "Selin",
+        })
+      ).status,
+    ).toBe(200);
+    const stale = await post(PANEL_KEY, {
+      id: a,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+      expect: { isActive: false, listed: true },
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toBe("stale");
+    expect(await rowAt(a, "marina")).toMatchObject({
+      listed: false,
+      isActive: false,
+    });
+    const fresh = await post(PANEL_KEY, {
+      id: a,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+      expect: { isActive: false, listed: false },
+    });
+    expect(fresh.status).toBe(200);
+    expect(await rowAt(a, "marina")).toMatchObject({
+      listed: true,
+      isActive: true,
+    });
+  });
+
+  it("branches'la açılışın tekrarı eksik Tuzla satırını yazar; sonraki geri koyma Tuzla'yı listelemez", async () => {
+    const name = `Deneme S3b F ${tag}`;
+    const requestId = crypto.randomUUID();
+    const { POST } = await import("@/app/api/panel/menu/items/route");
+    const openIt = async () => {
+      const res = await POST(
+        signed(PANEL_KEY, "POST", "/api/panel/menu/items", {
+          requestId,
+          actor: "Selin",
+          name,
+          categoryKey: "dessert",
+          priceMinor: 21000,
+          branches: ["marina"],
+        }),
+      );
+      return { status: res.status, body: await res.json() };
+    };
+    const first = await openIt();
+    expect(first.status).toBe(201);
+    const f = first.body.item.id as string;
+    // As if the first open's Tuzla insert had failed: a draft, no row.
+    await pool.query(
+      `delete from public.menu_item_availability where "menuItemId" = $1 and branch = 'tuzla'`,
+      [f],
+    );
+    await pool.query(
+      `update public.menu_items set "isActive" = false where id = $1`,
+      [f],
+    );
+    const again = await openIt();
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({
+      created: false,
+      item: { id: f, onMenu: false, branches: ["marina"] },
+    });
+    expect(await rowAt(f, "tuzla")).toMatchObject({ listed: false });
+    expect(await onMenu(f)).toBe(false);
+
+    const reopened = await post(PANEL_KEY, {
+      id: f,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+    });
+    expect(reopened.status).toBe(200);
+    expect(await rowAt(f, "tuzla")).toMatchObject({ listed: false });
+    const view = await faces();
+    expect(view.web).not.toContain(name);
+    expect(view.appPlain).not.toContain(name);
+    expect(view.appMarina).toContain(name);
   });
 });

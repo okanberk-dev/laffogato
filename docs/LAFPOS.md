@@ -104,7 +104,11 @@ kasasında ürünü kilitler, Marina'nın porsiyonu biten ürünü Tuzla'nın uy
   (`isActive: false`) ama Tükendi de değildir: kasa onu satış ekranından ve Tükenenler'den çıkarabilir. Alanı
   okumayan kasa `isActive: false`'u bugünkü gibi Tükendi görür. Listesiz kalemde Tükendi yazımı hiçbir şey yazmaz.
   S3b'den (30 Kas 2026) beri Satışa aç listesiz kalemi **listelemez**: 409 `{"error":"not_listed","item":{…}}`,
-  hiçbir şey yazılmaz (eski kasa bunu hata olarak görür, ürün Tükendi görünmeye devam eder). Kalemi bir şubenin
+  hiçbir şey yazılmaz. Çevrimiçiyken eski kasa bunu hata olarak görür, ürün Tükendi görünmeye devam eder.
+  Çevrimdışı kuyruğa alınmış Satışa aç'ta ise bugünkü kasa (`server/sync/site-outbox.ts`) 409'u park eder ama
+  ürünü yerelde yalnız `site_closed`'da kapatır: kalem o kasada bir sonraki menü değişikliğine dek satılır (site
+  hiçbir şey yazmaz, web, uygulama ve öteki kasalar etkilenmez). Kasa tarafında ayrı iş: `not_listed`'i
+  `site_closed` gibi ele alıp ürünü yerelde kapatmak. Kalemi bir şubenin
   menüsüne yalnız panel koyar (`listed`, LafPOS'un anahtarıyla 403 `{"field":"listed"}`). Kasa kendi Tükendi'sini
   (listeli satır) eskisi gibi açar.
 - **Şube fiyatı** (23 Kas 2026, `docs/PANEL-MENU.md` "Şube fiyatı"): köşkün paneli (lafmaliyet) bir kalemin şubedeki

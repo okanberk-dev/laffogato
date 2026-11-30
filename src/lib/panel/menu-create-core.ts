@@ -213,11 +213,39 @@ export function openedByRequest(
   rows: readonly { action: string; payload: Record<string, unknown> }[],
   requestId: string,
 ): boolean {
+  return openingRow(rows, requestId) !== null;
+}
+
+/** The `create` audit row this `requestId` made, or null. */
+function openingRow<
+  T extends { action: string; payload: Record<string, unknown> },
+>(rows: readonly T[], requestId: string): T | null {
   const wanted = requestId.toLowerCase();
-  return rows.some(
-    (row) =>
-      row.action === "create" &&
-      typeof row.payload.requestId === "string" &&
-      row.payload.requestId.toLowerCase() === wanted,
+  return (
+    rows.find(
+      (row) =>
+        row.action === "create" &&
+        typeof row.payload.requestId === "string" &&
+        row.payload.requestId.toLowerCase() === wanted,
+    ) ?? null
   );
+}
+
+/**
+ * The `branches` the open this `requestId` made was sent with (its `create`
+ * audit row, S3b), or undefined: an open without them (an older panel), or
+ * none by this request. A repeat reads them, not its own body's: it fills
+ * the not listed rows the first open meant to write and did not
+ * (items/route.ts, `fillNotListed`).
+ */
+export function branchesOpenedWith(
+  rows: readonly { action: string; payload: Record<string, unknown> }[],
+  requestId: string,
+): string[] | undefined {
+  const branches = openingRow(rows, requestId)?.payload.branches;
+  if (!Array.isArray(branches) || branches.length === 0) return undefined;
+  if (!branches.every((b): b is string => typeof b === "string")) {
+    return undefined;
+  }
+  return branches;
 }

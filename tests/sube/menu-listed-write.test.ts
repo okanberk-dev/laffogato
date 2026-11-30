@@ -604,6 +604,48 @@ describe("POST /api/panel/menu `{id, branch, listed}`", () => {
     nothingWritten();
   });
 
+  it("Satışa aç'ta da expect.listed okunur: arada listeden çıkan şubede 409 stale; fiyat yazımında okunmaz", async () => {
+    // A read Marina listed and sold out; B took it off Marina's menu since.
+    put(row(latte.id, "marina", false, false));
+    const stale = await post("panel", {
+      id: latte.id,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+      expect: { isActive: false, listed: true },
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toBe("stale");
+    expect(stale.body.item).toMatchObject({
+      id: latte.id,
+      listed: false,
+      branches: ["tuzla"],
+    });
+    nothingWritten();
+    expect(find(latte.id, "marina")).toMatchObject({ listed: false });
+
+    // Read as it is: the named branch's "Satışa aç" lists it.
+    const fresh = await post("panel", {
+      id: latte.id,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+      expect: { isActive: false, listed: false },
+    });
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.item).toMatchObject({ isActive: true, listed: true });
+
+    // A price does not touch `listed`: its `expect.listed` is not read.
+    const price = await post("panel", {
+      id: latte.id,
+      priceMinor: 13500,
+      actor: "Selin",
+      expect: { priceMinor: 13000, listed: false },
+    });
+    expect(price.status).toBe(200);
+    expect(price.body.item).toMatchObject({ priceMinor: 13500 });
+  });
+
   it("okuma ile yazım arasında satır değişti: 409 stale; kalem silindi: 404", async () => {
     availability.writeBranchListed.mockResolvedValueOnce({
       ok: false,
@@ -974,6 +1016,80 @@ describe("POST /api/panel/menu/items `branches`", () => {
     });
     expect(availability.writeBranchNotListed).not.toHaveBeenCalled();
     expect(db.rows).toEqual(rowsAfter);
+  });
+
+  it("tekrar, ilk açılışın yazamadığı Tuzla satırını yazar; taslak kalır, sonraki geri koyma Tuzla'yı listelemez", async () => {
+    availability.writeBranchNotListed.mockImplementationOnce(async () => ({
+      ok: false,
+      reason: "stale",
+    }));
+    const first = await open({ branches: ["marina"] });
+    expect(first.status).toBe(201);
+    const id = first.body.item.id as string;
+    expect(first.body).toMatchObject({
+      otherBranchesClosed: false,
+      item: { onMenu: false, branches: ["tuzla", "marina"] },
+    });
+    expect(find(id, "tuzla")).toBeNull();
+
+    // The same request again, its body's branches aside: the first open's.
+    const again = await open({ branches: ["tuzla", "marina"] });
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({
+      created: false,
+      item: { id, onMenu: false, listed: false, branches: ["marina"] },
+    });
+    expect(find(id, "tuzla")).toMatchObject({
+      listed: false,
+      updatedBy: "panel:Selin",
+    });
+    expect(store.setMenuItemSaleFields).not.toHaveBeenCalled();
+    expect(db.audit.at(-1)).toMatchObject({
+      action: "update",
+      entityId: id,
+      payload: {
+        closedBranches: ["tuzla"],
+        requestId: "7f9c2b1e-4d3a-4c5b-9e8f-0a1b2c3d4e5f",
+        via: "panel",
+      },
+    });
+
+    // A third: every row in place, nothing written.
+    availability.writeBranchNotListed.mockClear();
+    const third = await open({ branches: ["marina"] });
+    expect(third.status).toBe(200);
+    expect(availability.writeBranchNotListed).not.toHaveBeenCalled();
+
+    // Put on the menu for Marina: Tuzla's row stays not listed.
+    const reopened = await post("panel", {
+      id,
+      branch: "marina",
+      isActive: true,
+      actor: "Selin",
+    });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.item).toMatchObject({
+      onMenu: true,
+      isActive: true,
+      branches: ["marina"],
+    });
+    expect(find(id, "tuzla")).toMatchObject({ listed: false });
+  });
+
+  it("branches'sız açılışın tekrarı bugünkü gibi satır yazmaz", async () => {
+    availability.writeBranchNotListed.mockImplementationOnce(async () => ({
+      ok: false,
+      reason: "stale",
+    }));
+    const first = await open({});
+    expect(first.body.otherBranchesClosed).toBe(false);
+    const again = await open({});
+    expect(again.status).toBe(200);
+    expect(availability.writeBranchNotListed).toHaveBeenCalledTimes(1);
+    expect(availability.getBranchAvailability).not.toHaveBeenCalledWith(
+      first.body.item.id,
+      "marina",
+    );
   });
 
   it("bozuk branches 400 field branches, hiçbir şey açılmaz", async () => {

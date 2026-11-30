@@ -445,6 +445,19 @@ export async function POST(request: Request) {
         item: shape(view, branch, read.prices, read.content),
       });
     }
+    // `expect.listed` (S3b) guards the write that may list the item here,
+    // "Satışta / Tükendi": the panel's "Satışa aç" over a branch whose
+    // menu another write took the item off since does not put it back.
+    // A price or a name does not touch `listed`: there it is not read.
+    if (
+      fields.isActive !== undefined &&
+      change.expect?.listed !== undefined &&
+      change.expect.listed !== listedAt(row)
+    ) {
+      return deny(409, "stale", {
+        item: shape(view, branch, read.prices, read.content),
+      });
+    }
     // A new name another item already has: two items a customer cannot
     // tell apart (the open's rule, menu-create-core `findSameName`).
     if (fields.name !== undefined) {
