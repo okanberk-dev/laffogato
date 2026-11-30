@@ -3,8 +3,9 @@
 --
 -- Every migration in db/migrations, concatenated in order. Apply this in a
 -- SQL console when the machine running `npm run db:migrate` cannot reach the
--- database. Running it twice is safe, and `db:migrate` will skip anything
--- recorded here.
+-- database. Running it twice is safe: every data step is guarded on its
+-- own file's _migrations row, so a replay changes no data (docs/DATABASE.md
+-- "Veri göçü bir kez koşar"). `db:migrate` will skip anything recorded here.
 
 create table if not exists public._migrations (
   name       text primary key,
@@ -605,8 +606,28 @@ insert into public._migrations (name) values ('20260620120000_customer_coupons.s
 --
 -- `if exists` so the migration is safe on a database created after this point,
 -- and `cascade` to take the indexes and constraints with them.
+--
+-- franchise_applications came back on 22 Nov 2026
+-- (20261122135425_franchise_applications.sql, the site's /franchise form)
+-- under the same name. Its drop is therefore guarded on this file's own
+-- `_migrations` row (30 Nov 2026): a replay of the whole db/schema.sql bundle
+-- (a hand apply, or the app's bootstrap before it ran only missing files)
+-- would otherwise drop the live table with every application in it, and
+-- 20261122135425 would create it again empty. The other two names were
+-- never reused: a replay creates them empty in 20260602120000 and drops them
+-- here again, which is what keeps them gone, so they stay unguarded.
 
-drop table if exists public.franchise_applications cascade;
+do $$
+begin
+  if not exists (
+    select 1
+      from public._migrations
+     where name = '20260826120000_drop_franchise_tables.sql'
+  ) then
+    drop table if exists public.franchise_applications cascade;
+  end if;
+end
+$$;
 drop table if exists public.franchise_process cascade;
 drop table if exists public.franchise_packages cascade;
 
@@ -1132,16 +1153,31 @@ insert into public._migrations (name) values ('20260901170000_newsletter_consent
 -- Deliberately narrow: each column is only touched while it still holds the
 -- exact superseded value, so anything an owner has since typed themselves is
 -- left alone, and running this twice changes nothing.
+--
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
 
 update public.settings
   set email = 'info@nextgenlab.com.tr'
   where id = 'main'
-    and email in ('tuzla@laffogato.it', 'merhaba@laffogato.it');
+    and email in ('tuzla@laffogato.it', 'merhaba@laffogato.it')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901180000_settings_identity_backfill.sql'
+   );
 
 update public.settings
   set address = 'Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1 (Menemenci Cumhur' || chr(8217) || 'un yanı), 34940 Tuzla / İstanbul'
   where id = 'main'
-    and address like '%29 Ekim%';
+    and address like '%29 Ekim%'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901180000_settings_identity_backfill.sql'
+   );
 
 insert into public._migrations (name) values ('20260901180000_settings_identity_backfill.sql')
   on conflict (name) do nothing;
@@ -1171,13 +1207,23 @@ insert into public._migrations (name) values ('20260901180000_settings_identity_
 -- has since typed in the panel is left alone and running this twice changes
 -- nothing.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- NOTE: no `insert into public._migrations` here. scripts/db-migrate.mjs does
 -- that itself, with no `on conflict`, inside the same transaction.
 
 update public.settings
   set phone = '+90 536 429 09 19'
   where id = 'main'
-    and phone in ('+90 216 459 30 60', '02164593060', '+902164593060');
+    and phone in ('+90 216 459 30 60', '02164593060', '+902164593060')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901190000_settings_phone_and_hours.sql'
+   );
 
 update public.settings
   set "weeklyHours" = jsonb_build_object(
@@ -1195,7 +1241,12 @@ update public.settings
     and "weeklyHours" -> 'mon' ->> 'open'  = '10:00'
     and "weeklyHours" -> 'mon' ->> 'close' = '23:00'
     and "weeklyHours" -> 'fri' ->> 'close' = '24:00'
-    and "weeklyHours" -> 'sun' ->> 'close' = '23:00';
+    and "weeklyHours" -> 'sun' ->> 'close' = '23:00'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901190000_settings_phone_and_hours.sql'
+   );
 
 insert into public._migrations (name) values ('20260901190000_settings_phone_and_hours.sql')
   on conflict (name) do nothing;
@@ -2806,136 +2857,253 @@ insert into public._migrations (name) values ('20260922100000_order_shipment_mil
 --
 -- Rollback: aynı satırları ters yönde güncelleyen bir migration yazılır;
 -- burada geri alınacak bir şema yok.
+--
+-- BİR KEZ KOŞAR (30 Kas 2026): her ifade bu dosyanın kendi `_migrations`
+-- satırına bağlı. "İkinci koşuda hiçbir şey eşleşmez" yalnız ad hâlâ
+-- Türkçeyken doğruydu: sahip 30 Kas 00:04'te panelden adları İngilizceye
+-- çevirdi, eski İngilizce adla aynı olanları site #311'in yayını (yeni bir
+-- göç, paketin tamamı yeniden koştu) yeniden Türkçeye çevirdi. Kural:
+-- docs/DATABASE.md "Veri göçü bir kez koşar".
 
 update public.products
    set name = 'Sirena — Espresso Harmanı',
        tag  = case when tag = 'Whole Bean · 250g' then 'Çekirdek · 250 g' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0001'
-   and name in ('Sirena — Espresso Blend', 'Sirena - Espresso Blend');
+   and name in ('Sirena — Espresso Blend', 'Sirena - Espresso Blend')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Notturna — Filtre Lotu',
        tag  = case when tag = 'Whole Bean · 200g' then 'Çekirdek · 200 g' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0002'
-   and name in ('Notturna — Filter Lot', 'Notturna - Filter Lot');
+   and name in ('Notturna — Filter Lot', 'Notturna - Filter Lot')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Yenilebilir Kup — 6''lı Kutu',
        tag  = case when tag = 'Waffle Vessels' then 'Waffle kupları' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0003'
-   and name in ('Edible Cups — 6 Box', 'Edible Cups - 6 Box');
+   and name in ('Edible Cups — 6 Box', 'Edible Cups - 6 Box')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Affogato Seti — İki Kişilik',
        tag  = case when tag = 'Gift Box' then 'Hediye kutusu' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0004'
-   and name in ('Affogato Kit — For Two', 'Affogato Kit - For Two');
+   and name in ('Affogato Kit — For Two', 'Affogato Kit - For Two')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Uji Matcha — Seremoni Sınıfı',
        tag  = case when tag = 'Tin · 40g' then 'Teneke kutu · 40 g' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0005'
-   and name in ('Uji Matcha — Ceremonial', 'Uji Matcha - Ceremonial');
+   and name in ('Uji Matcha — Ceremonial', 'Uji Matcha - Ceremonial')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Moka — Bialetti × L''Affogato',
        tag  = case when tag = '3-cup, brushed aluminium' then '3 fincanlık, fırçalanmış alüminyum' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0006'
-   and name in ('Moka — Bialetti × L''Affogato', 'Moka - Bialetti × L''Affogato');
+   and name in ('Moka — Bialetti × L''Affogato', 'Moka - Bialetti × L''Affogato')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Porselen Fincan Seti',
        tag  = case when tag = 'Espresso · Set of 2' then 'Espresso · 2''li set' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0007'
-   and name in ('Porcelain Cup Set', 'Porcelain Cup Set');
+   and name in ('Porcelain Cup Set', 'Porcelain Cup Set')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Pamuk Önlük',
        tag  = case when tag = 'Heavyweight canvas' then 'Kalın kanvas' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0009'
-   and name in ('Cotton Apron', 'Cotton Apron');
+   and name in ('Cotton Apron', 'Cotton Apron')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Emaye Bardak',
        tag  = case when tag = '350ml, double wall' then '350 ml, çift cidarlı' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0010'
-   and name in ('Enamel Tumbler', 'Enamel Tumbler');
+   and name in ('Enamel Tumbler', 'Enamel Tumbler')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.products
    set name = 'Cantucci — Bronte Pistachio',
        tag  = case when tag = 'Biscotti · 180g' then 'Biscotti · 180 g' else tag end,
        "desc" = replace(replace(replace(replace(replace("desc", 'edible kup', 'yenilebilir kup'), 'ceremonial grade', 'seremoni sınıfı'), 'Bone china', 'Kemik porseleni'), '200g Sirena', '200 g Sirena'), '60ml', '60 ml')
  where id = 'prd-0011'
-   and name in ('Cantucci — Bronte Pistachio', 'Cantucci - Bronte Pistachio');
+   and name in ('Cantucci — Bronte Pistachio', 'Cantucci - Bronte Pistachio')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Americano'
  where id = 'mnu-0022'
-   and name = 'Iced Americano';
+   and name = 'Iced Americano'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Caffè Latte'
  where id = 'mnu-0023'
-   and name = 'Iced Caffè Latte';
+   and name = 'Iced Caffè Latte'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Caffè Mocha'
  where id = 'mnu-0024'
-   and name = 'Iced Caffè Mocha';
+   and name = 'Iced Caffè Mocha'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Beyaz Çikolatalı Mocha'
  where id = 'mnu-0025'
-   and name = 'Iced White Ch. Mocha';
+   and name = 'Iced White Ch. Mocha'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Tuzlu Karamel Latte'
  where id = 'mnu-0026'
-   and name = 'Iced Salted Caramel Latte';
+   and name = 'Iced Salted Caramel Latte'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Toffeenut Latte'
  where id = 'mnu-0027'
-   and name = 'Iced Toffeenut Latte';
+   and name = 'Iced Toffeenut Latte'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu Balkabağı Latte'
  where id = 'mnu-0028'
-   and name = 'Iced Pumpkin Spice Latte';
+   and name = 'Iced Pumpkin Spice Latte'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Buzlu İspanyol Latte'
  where id = 'mnu-0029'
-   and name = 'Iced Spanish Latte';
+   and name = 'Iced Spanish Latte'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Sıcak Çikolata'
  where id = 'mnu-0038'
-   and name = 'Hot Chocolate';
+   and name = 'Hot Chocolate'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Beyaz Sıcak Çikolata'
  where id = 'mnu-0039'
-   and name = 'White Hot Chocolate';
+   and name = 'White Hot Chocolate'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Karamelli Sıcak Çikolata'
  where id = 'mnu-0040'
-   and name = 'Caramel Hot Chocolate';
+   and name = 'Caramel Hot Chocolate'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 update public.menu_items
    set name = 'Ekstra Shot'
  where id = 'mnu-0081'
-   and name = 'Extra Shot';
+   and name = 'Extra Shot'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260922120000_turkish_catalogue_names.sql'
+   );
 
 insert into public._migrations (name) values ('20260922120000_turkish_catalogue_names.sql')
   on conflict (name) do nothing;
@@ -2960,39 +3128,44 @@ insert into public._migrations (name) values ('20260922120000_turkish_catalogue_
 -- sitenin tohumları aynı haritayla aynı gün güncellendi.
 --
 -- Rollback: aynı satırları ters yönde güncelleyen bir migration; şema yok.
+--
+-- BİR KEZ KOŞAR (30 Kas 2026): her ifade bu dosyanın kendi `_migrations`
+-- satırına bağlı; paket yeniden koşunca sahibin panelden verdiği ad (eski
+-- İngilizce adla aynı olsa da) yerinde kalır. 20260922120000'deki nota ve
+-- docs/DATABASE.md "Veri göçü bir kez koşar"a bakın.
 
-update public.menu_items set name = 'Çilekli Matcha' where id = 'mnu-0002' and name = 'Strawberry Matcha';
-update public.menu_items set name = 'Espresso Macchiato' where id = 'mnu-0011' and name = 'Esp. Macchiato';
-update public.menu_items set name = 'İspanyol Latte' where id = 'mnu-0012' and name = 'Spanish Latte';
-update public.menu_items set name = 'Beyaz Çikolatalı Mocha' where id = 'mnu-0014' and name = 'White Choc. Mocha';
-update public.menu_items set name = 'Karamel Latte' where id = 'mnu-0015' and name = 'Caramel Latte';
-update public.menu_items set name = 'Tuzlu Karamel Latte' where id = 'mnu-0016' and name = 'Salted Caramel Latte';
-update public.menu_items set name = 'Balkabağı Latte' where id = 'mnu-0018' and name = 'Pumpkin Spice Latte';
-update public.menu_items set name = 'Buzlu Chai' where id = 'mnu-0021' and name = 'Chai Tea';
-update public.menu_items set name = 'Sürpriz İçecek' where id = 'mnu-0032' and name = 'Surprise Drink';
-update public.menu_items set name = 'Chai Latte' where id = 'mnu-0037' and name = 'Chai Tea Latte';
-update public.menu_items set name = 'Çay' where id = 'mnu-0042' and name = 'Tea';
-update public.menu_items set name = 'Karamel Frappe' where id = 'mnu-0046' and name = 'Caramel Frappe';
-update public.menu_items set name = 'Yaban Mersini' where id = 'mnu-0047' and name = 'Blueberry';
-update public.menu_items set name = 'Elma' where id = 'mnu-0049' and name = 'Apple';
-update public.menu_items set name = 'Çilek' where id = 'mnu-0051' and name = 'Strawberry';
-update public.menu_items set name = 'Frambuaz' where id = 'mnu-0052' and name = 'Raspberry';
-update public.menu_items set name = 'Çarkıfelek' where id = 'mnu-0053' and name = 'Passionfruit';
-update public.menu_items set name = 'Ananas' where id = 'mnu-0054' and name = 'Pineapple';
-update public.menu_items set name = 'Limonlu Soğuk Çay' where id = 'mnu-0055' and name = 'Lemon Tea';
-update public.menu_items set name = 'Şeftalili Soğuk Çay' where id = 'mnu-0056' and name = 'Peach Tea';
-update public.menu_items set name = 'Donostia (L''Af Özel)' where id = 'mnu-0057' and name = 'Donostia (L''Af Special)';
-update public.menu_items set name = 'Yaban Mersinli San Sebastian' where id = 'mnu-0059' and name = 'Blueberry San Sebastian';
-update public.menu_items set name = 'L''Af Kahve' where id = 'mnu-0061' and name = 'L''Af Coffee';
-update public.menu_items set name = 'Çıtır Granola Bar (Kenya)' where id = 'mnu-0076' and name = 'Crunchy Granola Bar (Kenya)';
-update public.menu_items set name = 'Şurup' where id = 'mnu-0080' and name = 'Syrup';
+update public.menu_items set name = 'Çilekli Matcha' where id = 'mnu-0002' and name = 'Strawberry Matcha' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Espresso Macchiato' where id = 'mnu-0011' and name = 'Esp. Macchiato' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'İspanyol Latte' where id = 'mnu-0012' and name = 'Spanish Latte' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Beyaz Çikolatalı Mocha' where id = 'mnu-0014' and name = 'White Choc. Mocha' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Karamel Latte' where id = 'mnu-0015' and name = 'Caramel Latte' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Tuzlu Karamel Latte' where id = 'mnu-0016' and name = 'Salted Caramel Latte' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Balkabağı Latte' where id = 'mnu-0018' and name = 'Pumpkin Spice Latte' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Buzlu Chai' where id = 'mnu-0021' and name = 'Chai Tea' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Sürpriz İçecek' where id = 'mnu-0032' and name = 'Surprise Drink' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Chai Latte' where id = 'mnu-0037' and name = 'Chai Tea Latte' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Çay' where id = 'mnu-0042' and name = 'Tea' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Karamel Frappe' where id = 'mnu-0046' and name = 'Caramel Frappe' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Yaban Mersini' where id = 'mnu-0047' and name = 'Blueberry' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Elma' where id = 'mnu-0049' and name = 'Apple' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Çilek' where id = 'mnu-0051' and name = 'Strawberry' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Frambuaz' where id = 'mnu-0052' and name = 'Raspberry' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Çarkıfelek' where id = 'mnu-0053' and name = 'Passionfruit' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Ananas' where id = 'mnu-0054' and name = 'Pineapple' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Limonlu Soğuk Çay' where id = 'mnu-0055' and name = 'Lemon Tea' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Şeftalili Soğuk Çay' where id = 'mnu-0056' and name = 'Peach Tea' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Donostia (L''Af Özel)' where id = 'mnu-0057' and name = 'Donostia (L''Af Special)' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Yaban Mersinli San Sebastian' where id = 'mnu-0059' and name = 'Blueberry San Sebastian' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'L''Af Kahve' where id = 'mnu-0061' and name = 'L''Af Coffee' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Çıtır Granola Bar (Kenya)' where id = 'mnu-0076' and name = 'Crunchy Granola Bar (Kenya)' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.menu_items set name = 'Şurup' where id = 'mnu-0080' and name = 'Syrup' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
 
-update public.categories set label = 'Espresso' where (id = 'espresso' or slug = 'espresso') and label = 'Espresso Based';
-update public.categories set label = 'Soğuk Kahve' where (id = 'ice-coffee' or slug = 'ice-coffee') and label = 'Ice Coffee';
-update public.categories set label = 'Soğuk İçecekler' where (id = 'cold' or slug = 'cold') and label = 'Cold Drinks';
-update public.categories set label = 'Sıcak İçecekler' where (id = 'hot' or slug = 'hot') and label = 'Hot Drinks';
-update public.categories set label = 'Soğuk Çay' where (id = 'ice-tea' or slug = 'ice-tea') and label = 'Ice Tea';
-update public.categories set label = 'Ekstralar' where (id = 'extras' or slug = 'extras') and label = 'Extras';
+update public.categories set label = 'Espresso' where (id = 'espresso' or slug = 'espresso') and label = 'Espresso Based' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.categories set label = 'Soğuk Kahve' where (id = 'ice-coffee' or slug = 'ice-coffee') and label = 'Ice Coffee' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.categories set label = 'Soğuk İçecekler' where (id = 'cold' or slug = 'cold') and label = 'Cold Drinks' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.categories set label = 'Sıcak İçecekler' where (id = 'hot' or slug = 'hot') and label = 'Hot Drinks' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.categories set label = 'Soğuk Çay' where (id = 'ice-tea' or slug = 'ice-tea') and label = 'Ice Tea' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
+update public.categories set label = 'Ekstralar' where (id = 'extras' or slug = 'extras') and label = 'Extras' and not exists (select 1 from public._migrations where name = '20260922130000_turkish_menu_names_pass2.sql');
 
 insert into public._migrations (name) values ('20260922130000_turkish_menu_names_pass2.sql')
   on conflict (name) do nothing;
@@ -3345,19 +3518,34 @@ insert into public._migrations (name) values ('20260923130000_invite_reward_prog
 -- marked (or renamed) the row is left alone. The seeds were changed the same
 -- day, so a fresh database starts marked.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- Rollback: the same rows with `tags - 'nuts'`; no schema change.
 
 update public.products
    set tags = tags || '["nuts"]'::jsonb
  where id = 'prd-0011'
    and name ilike '%pistachio%'
-   and not (tags @> '["nuts"]'::jsonb);
+   and not (tags @> '["nuts"]'::jsonb)
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923140000_mark_nut_allergens.sql'
+   );
 
 update public.menu_items
    set tags = tags || '["nuts"]'::jsonb
  where id = 'mnu-0082'
    and name = 'Alternatif Süt'
-   and not (tags @> '["nuts"]'::jsonb);
+   and not (tags @> '["nuts"]'::jsonb)
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923140000_mark_nut_allergens.sql'
+   );
 
 insert into public._migrations (name) values ('20260923140000_mark_nut_allergens.sql')
   on conflict (name) do nothing;
@@ -3383,6 +3571,11 @@ insert into public._migrations (name) values ('20260923140000_mark_nut_allergens
 -- IDEMPOTENT and SAFE: only the seeded ids, only while they still carry the
 -- seeded outlet name - a row the operator replaced is left alone.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- Rollback: set "isActive" = true on the same ids.
 
 update public.press
@@ -3390,7 +3583,12 @@ update public.press
        "updatedAt" = to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
  where id in ('press-001', 'press-002', 'press-003', 'press-004')
    and name in ('Monocle', 'Cereal', 'Time Out İstanbul', 'Condé Nast Traveler')
-   and "isActive" = true;
+   and "isActive" = true
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923141000_retire_placeholder_press.sql'
+   );
 
 insert into public._migrations (name) values ('20260923141000_retire_placeholder_press.sql')
   on conflict (name) do nothing;
@@ -3923,6 +4121,11 @@ insert into public._migrations (name) values ('20260923230400_customer_consents.
 -- (bootstrap, a hand apply of db/schema.sql), and this file runs after it in
 -- the same replay, so the end state is the hyphen spelling either way.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- Rollback: a migration that sets the old values back under the same keys.
 --
 -- NOTE: no `insert into public._migrations` here. scripts/db-migrate.mjs does
@@ -3932,43 +4135,83 @@ insert into public._migrations (name) values ('20260923230400_customer_consents.
 update public.products
    set name = 'Sirena - Espresso Harmanı'
  where id = 'prd-0001'
-   and name = 'Sirena ' || chr(8212) || ' Espresso Harmanı';
+   and name = 'Sirena ' || chr(8212) || ' Espresso Harmanı'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Notturna - Filtre Lotu'
  where id = 'prd-0002'
-   and name = 'Notturna ' || chr(8212) || ' Filtre Lotu';
+   and name = 'Notturna ' || chr(8212) || ' Filtre Lotu'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Yenilebilir Kup - 6''lı Kutu'
  where id = 'prd-0003'
-   and name = 'Yenilebilir Kup ' || chr(8212) || ' 6''lı Kutu';
+   and name = 'Yenilebilir Kup ' || chr(8212) || ' 6''lı Kutu'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Affogato Seti - İki Kişilik'
  where id = 'prd-0004'
-   and name = 'Affogato Seti ' || chr(8212) || ' İki Kişilik';
+   and name = 'Affogato Seti ' || chr(8212) || ' İki Kişilik'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Uji Matcha - Seremoni Sınıfı'
  where id = 'prd-0005'
-   and name = 'Uji Matcha ' || chr(8212) || ' Seremoni Sınıfı';
+   and name = 'Uji Matcha ' || chr(8212) || ' Seremoni Sınıfı'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Moka - Bialetti × L''Affogato'
  where id = 'prd-0006'
-   and name = 'Moka ' || chr(8212) || ' Bialetti × L''Affogato';
+   and name = 'Moka ' || chr(8212) || ' Bialetti × L''Affogato'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 update public.products
    set name = 'Cantucci - Bronte Pistachio'
  where id = 'prd-0011'
-   and name = 'Cantucci ' || chr(8212) || ' Bronte Pistachio';
+   and name = 'Cantucci ' || chr(8212) || ' Bronte Pistachio'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 -- ── menu_items."desc" (1) ───────────────────────────────────────────────
 update public.menu_items
    set "desc" = 'Espresso, buharlı süt ve bol köpük - eşit üç katman.'
  where id = 'mnu-0010'
-   and "desc" = 'Espresso, buharlı süt ve bol köpük ' || chr(8212) || ' eşit üç katman.';
+   and "desc" = 'Espresso, buharlı süt ve bol köpük ' || chr(8212) || ' eşit üç katman.'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 -- ── story_timeline.title (1) ────────────────────────────────────────────
 -- The public endpoint does not expose the row id, so the key is the year
@@ -3978,13 +4221,23 @@ update public.menu_items
 update public.story_timeline
    set title = replace(title, chr(8212), '-')
  where btrim(year) = '2008'
-   and btrim(title) = 'Sicily ' || chr(8212) || ' Bronte pistacchio anlaşması';
+   and btrim(title) = 'Sicily ' || chr(8212) || ' Bronte pistacchio anlaşması'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 -- ── app_posts.body (1) ──────────────────────────────────────────────────
 update public.app_posts
    set body = 'Hafta içi 09:00-11:00 arası espresso bazlı içeceklerde ikinci kahve yarı fiyatına.'
  where id = 'apost-001'
-   and body = 'Hafta içi 09:00' || chr(8211) || '11:00 arası espresso bazlı içeceklerde ikinci kahve yarı fiyatına.';
+   and body = 'Hafta içi 09:00' || chr(8211) || '11:00 arası espresso bazlı içeceklerde ikinci kahve yarı fiyatına.'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260923230500_hyphen_only_live_text.sql'
+   );
 
 insert into public._migrations (name) values ('20260923230500_hyphen_only_live_text.sql')
   on conflict (name) do nothing;
@@ -4166,12 +4419,22 @@ insert into public._migrations (name) values ('20260926090000_karaoke_price_and_
 -- value only where it is still that untouched default; an operator's own
 -- title stays.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- NOTE: no `insert into public._migrations` here. scripts/db-migrate.mjs does
 -- that itself, inside the same transaction.
 
 update public.settings
    set "seoTitle" = ''
- where "seoTitle" = 'L''Affogato - Tuzla';
+ where "seoTitle" = 'L''Affogato - Tuzla'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260926100000_clear_default_seo_title.sql'
+   );
 
 insert into public._migrations (name) values ('20260926100000_clear_default_seo_title.sql')
   on conflict (name) do nothing;
@@ -4721,6 +4984,9 @@ alter table public.orders
 
 -- Manual orders written before the column: their creation's audit row says
 -- so (createManualOrderAction logs `payload.manual = true`).
+-- Once only (30 Nov 2026): guarded on this file's own `_migrations` row,
+-- like every data step the bundle replays (docs/DATABASE.md "Veri göçü bir
+-- kez koşar").
 update public.orders o
    set source = 'manual'
  where o.source = ''
@@ -4731,6 +4997,11 @@ update public.orders o
         and a.action = 'create'
         and a."entityId" = o.id
         and a.payload ->> 'manual' = 'true'
+   )
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261017100000_admin_order_management.sql'
    );
 
 -- ── credit_product_stock ──────────────────────────────────────────────────
@@ -7389,6 +7660,9 @@ insert into public._migrations (name) values ('20261019170200_product_food_label
 -- Re-runnable: the bundle replays every migration when a deploy adds one.
 -- The backfill skips a product that already has a row; the clearing finds
 -- nothing once every compare-at price carries its dates.
+-- Both are also guarded on this file's own `_migrations` row (30 Nov
+-- 2026), so a replay does not run them at all: docs/DATABASE.md "Veri
+-- göçü bir kez koşar".
 --
 -- Rollback (the cleared compare-at prices are not restored: they were
 -- shown without the dates the regulation asks for):
@@ -7444,12 +7718,22 @@ select p.id,
   from public.products p
  where not exists (
    select 1 from public.product_price_history h where h."productId" = p.id
- );
+ )
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261019170300_product_price_history.sql'
+   );
 
 update public.products
    set "compareAtPriceMinor" = 0
  where "compareAtPriceMinor" <> 0
-   and ("discountStartsAt" is null or "discountEndsAt" is null);
+   and ("discountStartsAt" is null or "discountEndsAt" is null)
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261019170300_product_price_history.sql'
+   );
 
 insert into public._migrations (name) values ('20261019170300_product_price_history.sql')
   on conflict (name) do nothing;
@@ -10827,7 +11111,14 @@ insert into public._migrations (name) values ('20261121150719_branches.sql')
 --    The row's "updatedAt" is the item's own stamp, and the item's stamp is
 --    not moved: lafmaliyet's sold-out marker keys on it (laterStamp).
 --
--- Re-runnable: every step only touches rows still in the old state.
+-- Re-runnable: every step only touches rows still in the old state. And
+-- runs once (30 Nov 2026): each step's source set (`codes`, `sold_out`) is
+-- guarded on this file's own `_migrations` row, so a replay of the whole
+-- db/schema.sql bundle finds nothing to move. A data-modifying CTE runs
+-- whatever the final statement matches, so the guard sits in the set every
+-- step reads, not in the last `where`. Without it a table the operator moved
+-- back to Tuzla, or an item a pre-branch write later took off the menu,
+-- would be moved again on an unrelated deploy.
 --
 -- Rollback: none needed for the code; the moved rows can be read back from
 -- the audit rows this file keys on.
@@ -10847,6 +11138,11 @@ with codes as (
    and not (a.payload ? 'branch')
    and a.payload ->> 'code' = t.code
   where t.branch = 'tuzla'
+    and not exists (
+      select 1
+        from public._migrations as applied
+       where applied.name = '20261122090000_pre_branch_lafpos_data.sql'
+    )
 ),
 moved_tables as (
   update public.cafe_tables
@@ -10889,6 +11185,11 @@ with sold_out as (
     and l.is_active = 'false'
     and not l.has_branch
     and l.via in ('panel', 'lafpos')
+    and not exists (
+      select 1
+        from public._migrations as applied
+       where applied.name = '20261122090000_pre_branch_lafpos_data.sql'
+    )
 ),
 rows_added as (
   insert into public.menu_item_availability

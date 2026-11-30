@@ -40,6 +40,9 @@ alter table public.orders
 
 -- Manual orders written before the column: their creation's audit row says
 -- so (createManualOrderAction logs `payload.manual = true`).
+-- Once only (30 Nov 2026): guarded on this file's own `_migrations` row,
+-- like every data step the bundle replays (docs/DATABASE.md "Veri göçü bir
+-- kez koşar").
 update public.orders o
    set source = 'manual'
  where o.source = ''
@@ -50,6 +53,11 @@ update public.orders o
         and a.action = 'create'
         and a."entityId" = o.id
         and a.payload ->> 'manual' = 'true'
+   )
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261017100000_admin_order_management.sql'
    );
 
 -- ── credit_product_stock ──────────────────────────────────────────────────

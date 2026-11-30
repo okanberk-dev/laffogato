@@ -27,10 +27,8 @@ const local = (() => {
   }
 })();
 
-const FIX = new URL(
-  "../../db/migrations/20261122090000_pre_branch_lafpos_data.sql",
-  import.meta.url,
-);
+const FIX_NAME = "20261122090000_pre_branch_lafpos_data.sql";
+const FIX = new URL(`../../db/migrations/${FIX_NAME}`, import.meta.url);
 
 describe.skipIf(!local)("şubelerden önceki LafPOS verisi", () => {
   let pool: pg.Pool;
@@ -86,9 +84,36 @@ describe.skipIf(!local)("şubelerden önceki LafPOS verisi", () => {
       [id, isActive],
     );
 
-  const runFix = async () => {
+  /**
+   * The file as db:migrate runs it on a database that has not recorded it
+   * (`first`): the body, then its `_migrations` row, in one transaction. The
+   * test database was built from db/schema.sql, which already recorded the
+   * file, so a first run takes that row out first (other files never see it
+   * gone: one transaction). Without `first` it is a replay of the bundle:
+   * the row is there and the guarded steps touch nothing (30 Nov 2026).
+   */
+  const runFix = async (first: boolean) => {
     expect(existsSync(FIX)).toBe(true);
-    await pool.query(readFileSync(FIX, "utf8"));
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      if (first) {
+        await client.query("delete from public._migrations where name = $1", [
+          FIX_NAME,
+        ]);
+      }
+      await client.query(readFileSync(FIX, "utf8"));
+      await client.query(
+        "insert into public._migrations (name) values ($1) on conflict (name) do nothing",
+        [FIX_NAME],
+      );
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback");
+      throw err;
+    } finally {
+      client.release();
+    }
   };
 
   beforeAll(async () => {
@@ -211,8 +236,8 @@ describe.skipIf(!local)("şubelerden önceki LafPOS verisi", () => {
     expect(await importCafeTables(list, "marina")).toEqual({
       wrongBranch: { index: 0, code: lafposCode },
     });
-    await runFix();
-    await runFix(); // yeniden çalıştırılabilir
+    await runFix(true);
+    await runFix(false); // paketin yeniden koşusu: dokunmaz
     const after = await importCafeTables(list, "marina");
     expect("created" in after && after.created.length).toBe(1);
 
@@ -254,8 +279,8 @@ describe.skipIf(!local)("şubelerden önceki LafPOS verisi", () => {
   });
 
   it("eski Tükendi'ler şubesine iner: Tuzla aynı kalır, Marina açılabilir", async () => {
-    await runFix();
-    await runFix();
+    await runFix(true);
+    await runFix(false);
     const { listBranchAvailability } =
       await import("@/lib/admin/menu-availability");
     const { soldAtBranch, planAvailabilityWrite } =

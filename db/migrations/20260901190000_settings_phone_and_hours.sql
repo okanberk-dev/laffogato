@@ -20,13 +20,23 @@
 -- has since typed in the panel is left alone and running this twice changes
 -- nothing.
 --
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
+--
 -- NOTE: no `insert into public._migrations` here. scripts/db-migrate.mjs does
 -- that itself, with no `on conflict`, inside the same transaction.
 
 update public.settings
   set phone = '+90 536 429 09 19'
   where id = 'main'
-    and phone in ('+90 216 459 30 60', '02164593060', '+902164593060');
+    and phone in ('+90 216 459 30 60', '02164593060', '+902164593060')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901190000_settings_phone_and_hours.sql'
+   );
 
 update public.settings
   set "weeklyHours" = jsonb_build_object(
@@ -44,4 +54,9 @@ update public.settings
     and "weeklyHours" -> 'mon' ->> 'open'  = '10:00'
     and "weeklyHours" -> 'mon' ->> 'close' = '23:00'
     and "weeklyHours" -> 'fri' ->> 'close' = '24:00'
-    and "weeklyHours" -> 'sun' ->> 'close' = '23:00';
+    and "weeklyHours" -> 'sun' ->> 'close' = '23:00'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901190000_settings_phone_and_hours.sql'
+   );

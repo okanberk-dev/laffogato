@@ -10,13 +10,28 @@
 -- Deliberately narrow: each column is only touched while it still holds the
 -- exact superseded value, so anything an owner has since typed themselves is
 -- left alone, and running this twice changes nothing.
+--
+-- Runs once (30 Nov 2026): every data statement here is guarded on this
+-- file's own `_migrations` row, so a replay of the whole db/schema.sql
+-- bundle leaves what the operator has since written alone, even a value
+-- that matches the old one again. docs/DATABASE.md "Veri göçü bir kez koşar".
 
 update public.settings
   set email = 'info@nextgenlab.com.tr'
   where id = 'main'
-    and email in ('tuzla@laffogato.it', 'merhaba@laffogato.it');
+    and email in ('tuzla@laffogato.it', 'merhaba@laffogato.it')
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901180000_settings_identity_backfill.sql'
+   );
 
 update public.settings
   set address = 'Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1 (Menemenci Cumhur' || chr(8217) || 'un yanı), 34940 Tuzla / İstanbul'
   where id = 'main'
-    and address like '%29 Ekim%';
+    and address like '%29 Ekim%'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20260901180000_settings_identity_backfill.sql'
+   );
