@@ -13,7 +13,10 @@ import {
 // uygulamada ve kasada aynı olsun. Veri katmanı taklit: hangi sütunun hangi
 // koşulla yazıldığı ve olay kaydı denetlenir.
 
+// İçerik alanları (S2, 30 Kas 2026): oranın ayarı ve görsel adresleri.
+const panelImages = vi.hoisted(() => ({ listMenuImagesForPanel: vi.fn() }));
 const store = vi.hoisted(() => ({
+  getSettings: vi.fn(),
   getMenuItemForPanel: vi.fn(),
   listMenuItemsForPanel: vi.fn(),
   setMenuItemSaleFields: vi.fn(),
@@ -38,6 +41,7 @@ const branchPrices = vi.hoisted(() => ({
 const audit = vi.hoisted(() => ({ safeAudit: vi.fn() }));
 
 vi.mock("@/lib/admin/store", () => store);
+vi.mock("@/lib/admin/menu-panel-images", () => panelImages);
 vi.mock("@/lib/admin/menu-availability", () => availability);
 vi.mock("@/lib/admin/menu-branch-prices", () => branchPrices);
 vi.mock("@/lib/admin/audit", () => audit);
@@ -93,6 +97,8 @@ beforeEach(() => {
   availability.getBranchAvailability.mockResolvedValue(null);
   availability.listBranchAvailability.mockResolvedValue(new Map());
   branchPrices.listBranchPrices.mockResolvedValue([]);
+  store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
+  panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());
   store.getMenuItemForPanel.mockResolvedValue(americano);
   store.listMenuItemsForPanel.mockResolvedValue([
     americano,

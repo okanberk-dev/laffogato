@@ -32,7 +32,9 @@ değişince diğer yerlerden de değişsin"_.
   site müşteriye Türkçe yazar, panel tedarik ve kasa adlarını kullanır).
   29 Kasım 2026'dan beri panel kalemin **adını** siteye yazabilir (aşağıda
   "Kalemin adı"); kendiliğinden eşitleme yine yoktur, her ad değişikliği
-  paneldeki bir yöneticinin onayıyla gider.
+  paneldeki bir yöneticinin onayıyla gider. 30 Kasım 2026'dan beri okuma
+  açıklamayı, görselin adresini, alerjenleri, etiketleri ve etkin KDV
+  oranını da verir (aşağıda "İçerik alanları"); panel bunları yazmaz.
 
 ## Eşleştirme panelde tutulur
 
@@ -129,7 +131,12 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
          "isActive": true,
          "onMenu": true,
          "sortOrder": 6,
-         "updatedAt": "2026-10-20T08:00:00.000Z"
+         "updatedAt": "2026-10-20T08:00:00.000Z",
+         "taxRatePct": 10,
+         "image": "https://pub-….r2.dev/img/6f1c2a9d3b40e1a2.webp",
+         "desc": "Espresso üzerine bir kaşık süt köpüğü.",
+         "allergens": ["sut"],
+         "tags": []
        }
      ],
      "homeBranch": "tuzla",
@@ -164,15 +171,22 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    ürünü sitenin kategorisini buradan seçtirir). `writes.create`: kalem açma
    ucu var (aşağıda "Kalem açma"); bir istek alanı değil, uçtur.
 
+   30 Kasım 2026'dan beri her kalemde beş içerik alanı daha (S2; iki
+   anahtarla da, her şubede; ekleme, `version` 1 kalır): `taxRatePct`,
+   `image`, `desc`, `allergens`, `tags`. Anlamları ve boş kuralları aşağıda
+   "İçerik alanları".
+
    Bütün kalemler, satışta olmayanlar da (panel bağlıyı gizlemek için onu da
    görmeli). `writes` yazma ucunun ilk sürümden sonra kabul ettiği isteğe
    bağlı alanların duyurusudur (yetenek bayrağı, 28 Eki 2026): yazma şeması
    katı olduğundan bilinmeyen alan 400'dür, panel `expect`'i ancak son
    çekmesinde `writes.expect` gördüyse gönderir. Yeni bir isteğe bağlı alan
    aynı değişiklikte buraya eklenir; `version` değişmez. `Cache-Control: no-store`. Site veritabanından yalnız yanıtın
-   sekiz sütununu okur (`listMenuItemsForPanel`; `categoryLabel` sitenin
-   kendi etiketidir), fotoğrafları (`image`, kalem başına 2 MB'a kadar data
-   URL) hiç okumaz; yazma ucu da öyle. `now` okumadan **önce** alınır
+   sütunlarını okur (`listMenuItemsForPanel`: sekiz satış sütunu ve 30 Kas
+   2026'dan beri dört kısa içerik sütunu; `categoryLabel` sitenin kendi
+   etiketidir), fotoğrafları (`image`, kalem başına 2 MB'a kadar data URL)
+   liste sorgusunda hiç okumaz, yalnız adreslerini ("İçerik alanları");
+   yazma ucu da öyle. `now` okumadan **önce** alınır
    (sipariş ucu gibi): okuma sürerken başlayan bir yazımın `updatedAt`'i
    `now`'dan sonra düşer, liste o yazımdan yeni sayılmaz. Pencere daralır ama
    kapanmaz: `updatedAt` yazım veritabanına gitmeden sunucuda damgalanır;
@@ -290,6 +304,74 @@ Kaydederken (`updateMenuItem`):
 Bu değişiklik yayına çıkmadan önce açılmış bir sekme gizli alanları
 göndermez; onun kaydı eskisi gibi bütün satırı yazar. Kurallar `tests/menu-sale-guard.test.ts`,
 gerçek Postgres'e karşı `tests/db-integration-panel-menu.test.ts`.
+
+## İçerik alanları: KDV, görsel, açıklama, alerjen, etiket (30 Kas 2026)
+
+Panel menüyü kopyasında tutar ve ileride kasaya geçirir (Asil yönetim
+panelinin deposunda `docs/planlar/kasa-menu-panelden.md` §8.3, S2); bunun
+için okuma her
+kalemde beş alan daha verir. **Yalnız ekleme:** eski on alanın (ve şube
+okumasındaki üç fiyat alanının) hiçbiri değişmedi, silinmedi, yeniden
+adlandırılmadı; yeni alanlar onların ardındadır ve `version` 1 kalır.
+Okumanın iki okuyucusu da sürümü tam 1 ister ve tanımadığı alanı atar
+(panel `src/lib/site-menu/schema.ts`: `z.literal(1)`, katı olmayan
+`z.object`; LafPOS `server/sync/laffogato-link.ts`
+`unknownSiteListVersion`, yalnız bildiği alanları seçer): sürüm 2 sahadaki
+her paneli ve kasayı durdururdu. İki anahtarla da (panel, LafPOS), her
+şubede, okumada ve her yazım yanıtının `item`'ında (kalem açma dahil) aynı
+görünüm (`toPanelMenuItem`).
+
+| Alan | Anlamı | Kaynak | Yoksa |
+| --- | --- | --- | --- |
+| `taxRatePct` | Fiyatın içindeki KDV oranı, tam sayı yüzde (fiyat KDV dahil, oran tutarı değiştirmez) | `menuItemTaxRate(kalem, settings.taxRates)`: kalemin kendi oranı, yoksa Ayarlar › Vergi'nin menü oranı, o da geçersizse yasal %10. Siparişin satırına yazılan, fişin, e-Arşiv faturasının ve uygulamanın gösterdiği oranla aynı işlev | Çözülemezse `null` (bugün hep sayı; kalem açma yanıtında ayar okunamazsa kalemin kendi oranı ya da `null`) |
+| `image` | Görselin **adresi**: müşteri menüsünün bastığıyla aynı (`servedImage`) | R2'deki ya da paketteki adres olduğu gibi (`https://…`, `/menu/…`); R2'ye taşınmamış, satırda data URL duran fotoğraf `/gorsel/menu/<id>?v=<damga>` (damga fotoğrafın özeti, `imageVersion`) | `null`. Veri (`data:`) asla gitmez; adres olmayan bir değer ya da 2048 karakterden uzunu da `null` |
+| `desc` | Müşteriye görünen açıklama (tek dil, Türkçe; `menu_items.desc`) | Sütun olduğu gibi | Boşsa `null` |
+| `allergens` | TGK Ek-1 alerjen grupları, `src/lib/menu/allergens.ts` anahtarları, o listenin sırasıyla | `normalizeMenuAllergens` | `[]`. **Dikkat:** "henüz girilmedi" (`null`) ile "hiçbiri yok" (`[]`) burada ayrılmaz; müşteri menüsü ve uygulama ayırır |
+| `tags` | Uygulamanın etiketleri (`signature`, `new`, `iced`, `nuts`) | Sütun olduğu gibi (metin olmayan atılır) | `[]` |
+
+**Ayarda menü oranı değişince ping.** Kendi oranı olmayan kalemin
+`taxRatePct`'i Ayarlar › Vergi'nin menü oranıdır; o oran değişince hiçbir
+kalemin `updatedAt`'i oynamaz ve ayar yazımı `pub:site`'ı düşürür,
+`pub:menu`'yü değil, yani veri katmanının kancası ping atmaz.
+Bu yüzden `updateSettings` (`src/lib/admin/store.ts`, ayarların tek yazım
+yolu) kayıttan önce ve sonra menü oranını `menuItemTaxRate` ile okur ve
+**yalnız o oran gerçekten değiştiyse** var olan `menu.changed` pingini
+atar (`pingPanelMenu`). Aynı oranla kayıt, ürün ya da karaoke oranı ve
+başka ayar alanları ping atmaz; etiket haritası ve kasaların menü işareti
+(`readPosMenuMarker`, yalnız `pub:menu`) değişmedi. Ping en iyi çabadır:
+hata verirse kayıt durur; kaçarsa panel bir sonraki kendi çekmesinde
+(sayfa açılışı, günlük iş, elle eşitleme) yeni oranı alır. Kayıttan önceki
+oran okunamazsa kayıt sürer ve ping yine gider
+(`tests/sube/settings-menu-rate-ping.test.ts`).
+
+**Görselin verisi veritabanından da çıkmaz.** Okuma sık (panelin her pingi,
+iki kasanın okuması) ve R2'ye taşınmamış fotoğraf satırda 2 MB'a kadar data
+URL'dir (26 Kas 2026'da Neon'un aktarım kotası bunlarla doldu;
+`docs/GORSEL-DEPOSU.md`). `src/lib/admin/menu-panel-images.ts` iki küçük
+sorgu atar: adres olarak saklananları (`/…`, `h…`/`H…`: `http(s)`'in her
+yazılışı) okur; data URL taşıyanların (`data:image/…`) yalnız kimliğini ve
+`updatedAt`'ini. Üç süzgeç de büyük-küçük harfe **duyarlı** `LIKE`'tır
+(veri katmanının `.like()`'ı), `ILIKE` değil: UTF8 veritabanında `ILIKE`
+eşleştirmeden önce bütün değeri küçük harfe çevirir, yani her okuma her
+data URL'i baştan sona üç kez okurdu (yerel Postgres 16'da 25 × 164 KB
+data URL'le iki sorgu ~62 ms, `LIKE` ile ~2 ms; aynı satırlar). `data:image/`
+öneki her yazımda küçük harfle yazılır ve her okuyucu onu küçük harfle tanır
+(`isDataImage`); `HTTPS://…` gibi büyük harfli adres de `H%` ile gelir,
+`panelImageAddress` adres olmayanı atar. Damga (id, `updatedAt`)
+başına bir kez okunur ve Data Cache'te kalır (`presentationCache`; fotoğraf
+kaydı `updatedAt`'i değiştirir, anahtar da değişir; günlük `revalidate`
+güvenlik ağı). Önbellek kapalıyken (`LAF_DATA_CACHE=off`, testler) her okuma
+data URL'li kalemleri tek tek okur, müşteri menüsünün her okuması gibi.
+
+**Yanıt boyutu** (`tests/sube/panel-menu-content.test.ts`, 150 kalemlik
+gerçekçi menü: %60 R2 adresi, %20 data URL'li fotoğrafın yolu, %20
+görselsiz; açıklamalar 0-80 karakter): eski 33.449 bayt, yeni 59.214 bayt
+(+25.765, ×1,77). Görseller veri olarak gitseydi yalnız bugünkü 25 data URL
+4,1 MB ederdi.
+
+**Yazım bunları almaz.** `POST /api/panel/menu`'nün şeması katıdır: beş
+alandan biri gelirse 400 `invalid` ve hiçbir şey yazılmaz; `writes`'a yeni
+bayrak eklenmedi. Görselin panelden yazımı ayrı iştir.
 
 ## Kalem açma: panelden (29 Kas 2026)
 

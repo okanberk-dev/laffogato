@@ -7,6 +7,8 @@ import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 // LafPOS yazamaz; uygulamanın menüsü `?branch=` ile şubenin fiyatını okur.
 // Veri katmanı taklit.
 
+// İçerik alanları (S2, 30 Kas 2026): oranın ayarı ve görsel adresleri.
+const panelImages = vi.hoisted(() => ({ listMenuImagesForPanel: vi.fn() }));
 const store = vi.hoisted(() => ({
   getMenuItemForPanel: vi.fn(),
   listMenuItemsForPanel: vi.fn(),
@@ -30,6 +32,7 @@ const prices = vi.hoisted(() => ({
 const audit = vi.hoisted(() => ({ safeAudit: vi.fn() }));
 
 vi.mock("@/lib/admin/store", () => store);
+vi.mock("@/lib/admin/menu-panel-images", () => panelImages);
 vi.mock("@/lib/admin/menu-availability", () => availability);
 vi.mock("@/lib/admin/menu-branch-prices", () => prices);
 vi.mock("@/lib/admin/audit", () => audit);
@@ -131,6 +134,8 @@ beforeEach(() => {
   );
   availability.listBranchAvailability.mockResolvedValue(new Map());
   availability.getBranchAvailability.mockResolvedValue(null);
+  store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
+  panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());
   prices.listBranchPrices.mockImplementation(
     async (branch?: string, ids?: string[]) =>
       [IN_FORCE, TOMORROW].filter(
@@ -179,6 +184,12 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       onMenu: true,
       sortOrder: 1,
       updatedAt: latte.updatedAt,
+      // İçerik alanları (S2, 30 Kas 2026): eskilerin ardına eklendi.
+      taxRatePct: 10,
+      image: null,
+      desc: null,
+      allergens: [],
+      tags: [],
     });
     expect(byId.get("mnu-0059")).toMatchObject({
       priceMinor: 18000,
@@ -201,7 +212,7 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
     const item = (body.items as { id: string }[]).find(
       (i) => i.id === "mnu-0007",
     );
-    // Tuzla'nın okuması değişmedi: aynı on alan, taban fiyat.
+    // Tuzla'nın okuması değişmedi: aynı on alan, taban fiyat (S2'nin beşi ardında).
     expect(item).toEqual({
       id: "mnu-0007",
       name: "Latte",
@@ -213,6 +224,12 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       onMenu: true,
       sortOrder: 1,
       updatedAt: latte.updatedAt,
+      // İçerik alanları (S2, 30 Kas 2026): eskilerin ardına eklendi.
+      taxRatePct: 10,
+      image: null,
+      desc: null,
+      allergens: [],
+      tags: [],
     });
     expect(body).not.toHaveProperty("nextPriceAt");
     // Satırlar beyaz listeden: yazanın adı gitmez.

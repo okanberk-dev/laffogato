@@ -50,7 +50,10 @@ const db = vi.hoisted(() => ({
   seq: 100,
 }));
 
+// İçerik alanları (S2, 30 Kas 2026): oranın ayarı ve görsel adresleri.
+const panelImages = vi.hoisted(() => ({ listMenuImagesForPanel: vi.fn() }));
 const store = vi.hoisted(() => ({
+  getSettings: vi.fn(),
   createMenuItem: vi.fn(),
   listMenuItemsForPanel: vi.fn(),
   getMenuItemForPanel: vi.fn(),
@@ -86,6 +89,7 @@ const audit = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/admin/store", () => store);
+vi.mock("@/lib/admin/menu-panel-images", () => panelImages);
 vi.mock("@/lib/admin/menu-availability", () => availability);
 vi.mock("@/lib/admin/menu-branch-prices", () => branchPrices);
 vi.mock("@/lib/admin/audit", () => audit);
@@ -246,6 +250,8 @@ beforeEach(() => {
     },
   );
   branchPrices.listBranchPrices.mockResolvedValue([]);
+  store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
+  panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
@@ -320,6 +326,13 @@ describe("POST /api/panel/menu/items: kim açabilir", () => {
         onMenu: true,
         sortOrder: 10,
         updatedAt: "2026-11-29T10:00:00.000Z",
+        // İçerik alanları (S2, 30 Kas 2026): oran kalemde yok, ayarın
+        // menü oranı; görsel, açıklama, alerjen ve etiket yok.
+        taxRatePct: 10,
+        image: null,
+        desc: null,
+        allergens: [],
+        tags: [],
       },
     });
     expect(store.createMenuItem).toHaveBeenCalledTimes(1);

@@ -11,8 +11,10 @@ import {
   insertBranchPrice,
   listBranchPrices,
 } from "@/lib/admin/menu-branch-prices";
+import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
   getMenuItemForPanel,
+  getSettings,
   listMenuItemsForPanel,
   markMenuPricesChanged,
   MENU_CATEGORY_KEYS,
@@ -36,6 +38,7 @@ import {
   staleSaleFields,
   toPanelMenuItem,
   type PanelMenuChange,
+  type PanelMenuContent,
 } from "@/lib/panel/menu-link-core";
 import {
   branchPricesByItem,
@@ -62,6 +65,7 @@ import {
 } from "@/lib/panel/signed-callers";
 import { findSameName } from "@/lib/panel/menu-create-core";
 import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
+import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
 
 /**
  * The köşk's panel (ladmin.laffogato.net) reading and writing the menu's
@@ -118,6 +122,14 @@ import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
  * alone, for a branch other than home; LafPOS may not (403). The answer to
  * any write for such a branch shows the item as that branch's read does.
  *
+ * Content fields since 30 Kas 2026 (S2): every item of the read and of
+ * every write answer also carries `taxRatePct` (the rate in force,
+ * `menuItemTaxRate`: the item's own, else the settings' menu rate),
+ * `image` (the customer menu's address of the photo, never the photo:
+ * menu-panel-images.ts), `desc`, `allergens` and `tags`. Added after the
+ * older fields, `version` stays 1 (menu-link-core `PANEL_MENU_VERSION`).
+ * The write takes none of them.
+ *
  * Server to server, no cookie: signed with the shared `KARAOKE_SYNC_SECRET`
  * like the karaoke route (CLAUDE.md rule 7), or by LafPOS, the café's till,
  * with its own `LAFPOS_SYNC_SECRET` (signed-callers.ts, docs/LAFPOS.md):
@@ -141,6 +153,22 @@ function deny(status: number, error: string, extra: object = {}) {
 type BranchView = MenuItemPanelView & { onMenu: boolean };
 
 /**
+ * What a read resolves for the content fields (S2): the settings' KDV
+ * rates and the photo addresses, id → address.
+ */
+interface ReadContent {
+  rates: TaxRates;
+  images: ReadonlyMap<string, string>;
+}
+
+function contentOf(item: BranchView, content: ReadContent): PanelMenuContent {
+  return {
+    taxRatePct: menuItemTaxRate(item, content.rates),
+    image: content.images.get(item.id) ?? null,
+  };
+}
+
+/**
  * An item in the read's shape for `branch`: at a branch other than home,
  * priced as there at `now` from its rows there (`withBranchPrice`). The
  * write's rules (`changedSaleFields`, `expect`) stay on the base view: the
@@ -150,11 +178,13 @@ function shape(
   item: BranchView,
   branch: string,
   prices: readonly BranchPriceRow[],
+  content: ReadContent,
   now: Date = new Date(),
 ) {
   return toPanelMenuItem(
     branch === HOME_BRANCH ? item : withBranchPrice(item, prices, now),
     MENU_CATEGORY_LABELS[item.categoryKey] ?? item.categoryKey,
+    contentOf(item, content),
   );
 }
 
@@ -163,6 +193,8 @@ interface AtBranch {
   row: BranchAvailability | null;
   /** The item's own rows at the branch (none read at home). */
   prices: BranchPriceRow[];
+  /** The rates and its photo's address (S2). */
+  content: ReadContent;
 }
 
 /** One item and its branch's rows, as that branch sees it; null when gone. */
@@ -170,14 +202,23 @@ async function readAtBranch(
   id: string,
   branch: string,
 ): Promise<AtBranch | null> {
-  const [item, row, prices] = await Promise.all([
+  const [item, row, prices, settings, images] = await Promise.all([
     getMenuItemForPanel(id),
     getBranchAvailability(id, branch),
     branch === HOME_BRANCH
       ? Promise.resolve([] as BranchPriceRow[])
       : listBranchPrices(branch, [id]),
+    getSettings(),
+    listMenuImagesForPanel(id),
   ]);
-  return item ? { view: itemAtBranch(item, row), row, prices } : null;
+  return item
+    ? {
+        view: itemAtBranch(item, row),
+        row,
+        prices,
+        content: { rates: settings.taxRates, images },
+      }
+    : null;
 }
 
 export async function GET(request: Request) {
@@ -203,10 +244,13 @@ export async function GET(request: Request) {
   const home = branch === HOME_BRANCH;
   let items: BranchView[];
   let priceRows: BranchPriceRow[];
+  let content: ReadContent;
   try {
-    // The panel's columns only: never the photos (up to 2 MB each). The
-    // branch's own prices (none at home); the panel gets every branch's.
-    const [all, rows, branchPrices] = await Promise.all([
+    // The panel's columns only: never the photos (up to 2 MB each), only
+    // their addresses (menu-panel-images.ts). The branch's own prices (none
+    // at home); the panel gets every branch's. The settings for the rate in
+    // force (S2).
+    const [all, rows, branchPrices, settings, images] = await Promise.all([
       listMenuItemsForPanel(),
       listBranchAvailability(branch),
       caller === "panel"
@@ -214,9 +258,12 @@ export async function GET(request: Request) {
         : home
           ? Promise.resolve([] as BranchPriceRow[])
           : listBranchPrices(branch),
+      getSettings(),
+      listMenuImagesForPanel(),
     ]);
     items = all.map((item) => itemAtBranch(item, rows.get(item.id)));
     priceRows = branchPrices;
+    content = { rates: settings.taxRates, images };
   } catch (err) {
     console.error("[panel-menu] menu could not be read", err);
     return deny(503, "unavailable");
@@ -236,7 +283,7 @@ export async function GET(request: Request) {
       categories: panelMenuCategories(MENU_CATEGORY_KEYS, MENU_CATEGORY_LABELS),
       items: sortForPanelMenu(
         items.map((item) =>
-          shape(item, branch, byItem.get(item.id) ?? [], now),
+          shape(item, branch, byItem.get(item.id) ?? [], content, now),
         ),
         MENU_CATEGORY_KEYS,
       ),
@@ -317,14 +364,16 @@ export async function POST(request: Request) {
     // says (the panel's "already sold out" rests on this 200).
     if (Object.keys(fields).length === 0) {
       return NextResponse.json(
-        { item: shape(view, branch, read.prices) },
+        { item: shape(view, branch, read.prices, read.content) },
         { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
       );
     }
     // A field the writer would change moved here after it read it: its
     // older view does not go over the newer value.
     if (staleSaleFields(view, fields, change.expect).length > 0) {
-      return deny(409, "stale", { item: shape(view, branch, read.prices) });
+      return deny(409, "stale", {
+        item: shape(view, branch, read.prices, read.content),
+      });
     }
     // A new name another item already has: two items a customer cannot
     // tell apart (the open's rule, menu-create-core `findSameName`).
@@ -335,7 +384,7 @@ export async function POST(request: Request) {
       const same = findSameName(others, fields.name);
       if (same) {
         return deny(409, "duplicate_name", {
-          item: shape(view, branch, read.prices),
+          item: shape(view, branch, read.prices, read.content),
           same: { id: same.id, name: same.name },
         });
       }
@@ -352,7 +401,7 @@ export async function POST(request: Request) {
     // Before any write: a refused half leaves the other half unwritten.
     if (availability.kind === "site_closed") {
       return deny(409, "site_closed", {
-        item: shape(view, branch, read.prices),
+        item: shape(view, branch, read.prices, read.content),
       });
     }
     const actor = panelAuditActor(change.actor, caller);
@@ -421,7 +470,14 @@ export async function POST(request: Request) {
       },
     });
     return NextResponse.json(
-      { item: shape(item, branch, after?.prices ?? read.prices) },
+      {
+        item: shape(
+          item,
+          branch,
+          after?.prices ?? read.prices,
+          after?.content ?? read.content,
+        ),
+      },
       { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
     );
   } catch (err) {
@@ -501,7 +557,13 @@ async function writeBranchPrice(
       }
       if (held) {
         return sameBranchPrice(held, write)
-          ? branchPriceAnswer(read.view, branch, read.prices, signer)
+          ? branchPriceAnswer(
+              read.view,
+              branch,
+              read.prices,
+              read.content,
+              signer,
+            )
           : branchPriceStale(read, branch);
       }
       const written = await insertBranchPrice({
@@ -541,6 +603,7 @@ async function writeBranchPrice(
       after?.view ?? read.view,
       branch,
       after?.prices ?? rowsAfter,
+      after?.content ?? read.content,
       signer,
     );
   } catch (err) {
@@ -554,11 +617,12 @@ function branchPriceAnswer(
   view: BranchView,
   branch: string,
   prices: readonly BranchPriceRow[],
+  content: ReadContent,
   signer: SignedBy,
 ) {
   return NextResponse.json(
     {
-      item: shape(view, branch, prices),
+      item: shape(view, branch, prices, content),
       branchPrices: prices.map(toPanelBranchPrice),
     },
     { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
@@ -568,7 +632,7 @@ function branchPriceAnswer(
 /** A refused `branchPrice`: 409 `stale` with the item and its rows there. */
 function branchPriceStale(read: AtBranch, branch: string) {
   return deny(409, "stale", {
-    item: shape(read.view, branch, read.prices),
+    item: shape(read.view, branch, read.prices, read.content),
     branchPrices: read.prices.map(toPanelBranchPrice),
   });
 }
@@ -592,7 +656,7 @@ async function branchPriceSettled(
     ? now.prices.find((r) => r.effectiveFrom === write.effectiveFrom)
     : undefined;
   return held && write && sameBranchPrice(held, write)
-    ? branchPriceAnswer(now.view, branch, now.prices, signer)
+    ? branchPriceAnswer(now.view, branch, now.prices, now.content, signer)
     : branchPriceStale(now, branch);
 }
 
@@ -603,6 +667,8 @@ async function branchPriceSettled(
 async function staleOrGone(id: string, branch: string) {
   const now = await readAtBranch(id, branch);
   return now
-    ? deny(409, "stale", { item: shape(now.view, branch, now.prices) })
+    ? deny(409, "stale", {
+        item: shape(now.view, branch, now.prices, now.content),
+      })
     : deny(404, "not_found");
 }

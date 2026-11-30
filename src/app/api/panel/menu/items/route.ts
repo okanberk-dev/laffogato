@@ -5,8 +5,10 @@ import {
   getBranchAvailability,
   writeBranchAvailability,
 } from "@/lib/admin/menu-availability";
+import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
   createMenuItem,
+  getSettings,
   listMenuItemsForPanel,
   markMenuPricesChanged,
   MENU_CATEGORY_KEYS,
@@ -36,6 +38,7 @@ import {
   signedKeyHeader,
   type SignedBy,
 } from "@/lib/panel/signed-callers";
+import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
 
 /**
  * `POST /api/panel/menu/items`: the köşk's panel opens a menu item
@@ -67,7 +70,8 @@ import {
  * `otherBranchesClosed: false` (that branch's till closes it itself).
  * A repeat (200) writes no row.
  *
- * `item` is the read's shape for the home branch, the panel's own read.
+ * `item` is the read's shape for the home branch, the panel's own read,
+ * content fields included (S2: the rate in force, the photo's address).
  * Signed like the menu route (karaoke-sync-core.ts). No panel key: 503.
  * Bad, missing or stale signature: 401. Body over 4 KB: 413.
  */
@@ -83,10 +87,18 @@ function deny(status: number, error: string, extra: object = {}) {
 
 /** An item in the read's shape, as the home branch (the panel's read) sees it. */
 async function homeShape(item: MenuItemPanelView) {
-  const row = await getBranchAvailability(item.id, HOME_BRANCH);
+  const [row, settings, images] = await Promise.all([
+    getBranchAvailability(item.id, HOME_BRANCH),
+    getSettings(),
+    listMenuImagesForPanel(item.id),
+  ]);
   return toPanelMenuItem(
     itemAtBranch(item, row),
     MENU_CATEGORY_LABELS[item.categoryKey] ?? item.categoryKey,
+    {
+      taxRatePct: menuItemTaxRate(item, settings.taxRates),
+      image: images.get(item.id) ?? null,
+    },
   );
 }
 
@@ -196,10 +208,25 @@ export async function POST(request: Request) {
       via: "panel",
     },
   });
-  // A new item has no branch row: as the home branch reads it.
+  // The rate in force, as the read gives it (S2). The item is open: an
+  // unreadable settings row leaves the item's own rate, or null.
+  const rates = await getSettings().then(
+    (settings) => settings.taxRates,
+    () => null,
+  );
+  // A new item has no branch row: as the home branch reads it. No photo
+  // either (`image: ""` above).
   const item = toPanelMenuItem(
     itemAtBranch(created, null),
     MENU_CATEGORY_LABELS[created.categoryKey] ?? created.categoryKey,
+    {
+      taxRatePct: rates
+        ? menuItemTaxRate(created, rates)
+        : isTaxRate(created.taxRatePct)
+          ? created.taxRatePct
+          : null,
+      image: null,
+    },
   );
   return answer(
     201,

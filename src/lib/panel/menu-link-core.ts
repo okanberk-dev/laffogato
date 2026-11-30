@@ -1,6 +1,12 @@
 import { z } from "zod";
 
+import { isDataImage, menuImagePath } from "@/lib/admin/image-url";
+import {
+  normalizeMenuAllergens,
+  type MenuAllergen,
+} from "@/lib/menu/allergens";
 import { CATALOG_MONEY_MAX_MINOR } from "@/lib/utils/format";
+import { isTaxRate } from "@/lib/utils/kdv";
 
 import {
   parseBranchPriceWrite,
@@ -34,7 +40,14 @@ import type { SignedCaller } from "./signed-callers";
  * route and the tests share it.
  */
 
-/** The shape's version: the panel refuses a list it does not know. */
+/**
+ * The shape's version: the panel refuses a list it does not know. Both
+ * readers take exactly 1 (lafmaliyet src/lib/site-menu/schema.ts
+ * `z.literal(SITE_MENU_VERSION)`, lafpos server/sync/laffogato-link.ts
+ * `unknownSiteListVersion`) and drop fields they do not know, so a new
+ * field is added under 1 (the content fields, S2, 30 Kas 2026); a 2 would
+ * stop every panel and till in the field from reading the menu.
+ */
 export const PANEL_MENU_VERSION = 1;
 
 /** A write's body is a few dozen bytes; anything past this is refused. */
@@ -122,6 +135,74 @@ export interface PanelMenuItem {
   basePriceMinor?: number;
   basePriceMinorL?: number;
   priceFrom?: string | null;
+  /**
+   * The content fields (S2, 30 Kas 2026): what the panel copies and later
+   * hands to the till. Every read and every write answer carries all five,
+   * whatever the branch and the key; nothing here is written by
+   * `POST /api/panel/menu` (its schema stays strict).
+   *
+   * The KDV rate inside `priceMinor`, whole %: the item's own, else the menu
+   * rate of Ayarlar › Vergi (`menuItemTaxRate`, the rate an order line and
+   * so the receipt and the e-Arşiv invoice carry). Null only when it could
+   * not be worked out.
+   */
+  taxRatePct: number | null;
+  /**
+   * The photo's address, the one the customer menu prints (`servedImage`):
+   * a URL or site path as stored, an uploaded photo as
+   * `/gorsel/menu/<id>?v=<stamp>`. Never the photo itself (no `data:`);
+   * null without a photo.
+   */
+  image: string | null;
+  /** The description the customer reads (Turkish, one language); null when empty. */
+  desc: string | null;
+  /**
+   * The TGK Ek-1 allergen groups, keys of src/lib/menu/allergens.ts in that
+   * list's order. [] both for "none" and for "not entered yet": the two
+   * are not told apart here.
+   */
+  allergens: MenuAllergen[];
+  /** The app's tags as stored (signature, new, iced, nuts); [] for none. */
+  tags: string[];
+}
+
+/** The longest image address the read passes on; a longer value reads as none. */
+export const PANEL_MENU_IMAGE_MAX = 2048;
+
+/**
+ * The address the panel reads for a stored photo, the customer menu's
+ * (`servedImage(stored, menuImagePath(id, version))`): an uploaded data URL
+ * becomes its served path, stamped with `version` (`imageVersion`); a URL
+ * or a site path passes through; anything else (empty, another `data:`
+ * value, a stray word) is no photo.
+ */
+export function panelImageAddress(
+  id: string,
+  stored: string | null | undefined,
+  version: string,
+): string | null {
+  if (typeof stored !== "string" || stored === "") return null;
+  return safeImageAddress(
+    isDataImage(stored) ? menuImagePath(id, version) : stored,
+  );
+}
+
+/** An address the read may carry: a site path or an http(s) URL, never data. */
+function safeImageAddress(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  if (value.length === 0 || value.length > PANEL_MENU_IMAGE_MAX) return null;
+  if (/^data:/i.test(value)) return null;
+  return value.startsWith("/") || /^https?:\/\//i.test(value) ? value : null;
+}
+
+/**
+ * What a read resolves beside the item's own columns (S2): the rate in
+ * force (`menuItemTaxRate` with the settings' rates) and the photo's
+ * address (`listMenuImagesForPanel`, src/lib/admin/menu-panel-images.ts).
+ */
+export interface PanelMenuContent {
+  taxRatePct: number | null;
+  image: string | null;
 }
 
 /** The fields of a stored item the panel's shape is made from. */
@@ -140,16 +221,22 @@ export interface MenuItemForPanel {
   basePriceMinor?: number;
   basePriceMinorL?: number;
   priceFrom?: string | null;
+  /** The stored columns of the content fields (S2); the rate and the photo come resolved. */
+  desc?: string | null;
+  tags?: unknown;
+  allergens?: unknown;
 }
 
 /**
  * A stored item in the panel's shape: a whitelist, so a column added to
  * `menu_items` later (a cost, a supplier) does not leave the site unless it
- * is added here on purpose.
+ * is added here on purpose. `content`: the rate in force and the photo's
+ * address, resolved by the caller (S2).
  */
 export function toPanelMenuItem(
   item: MenuItemForPanel,
   categoryLabel: string,
+  content: PanelMenuContent,
 ): PanelMenuItem {
   return {
     id: item.id,
@@ -170,6 +257,17 @@ export function toPanelMenuItem(
           priceFrom: item.priceFrom ?? null,
         }
       : {}),
+    // S2: added after every older field, none of which moved.
+    taxRatePct: isTaxRate(content.taxRatePct) ? content.taxRatePct : null,
+    image: safeImageAddress(content.image),
+    desc:
+      typeof item.desc === "string" && item.desc.trim() !== ""
+        ? item.desc
+        : null,
+    allergens: normalizeMenuAllergens(item.allergens) ?? [],
+    tags: Array.isArray(item.tags)
+      ? item.tags.filter((t): t is string => typeof t === "string")
+      : [],
   };
 }
 

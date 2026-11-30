@@ -10,7 +10,8 @@
  *
  * Supported surface (everything the codebase uses, nothing more):
  *   .from().select()/.insert()/.update()/.upsert()/.delete()
- *   .eq() .neq() .in() .gte() .ilike() .ieq() .anyOf() .order() .limit()
+ *   .eq() .neq() .in() .gte() .like() .ilike() .ieq() .anyOf() .order()
+ *   .limit()
  *   .offset() .maybeSingle()
  *   .select("*", { count: "exact", head: true })
  *   .rpc(fn, namedArgs)
@@ -226,6 +227,16 @@ abstract class QueryBuilder<T> implements PromiseLike<DbResult<T>> {
    */
   ieq(column: string, value: string): this {
     this.filters.push({ op: "ieq", column, value });
+    return this;
+  }
+
+  /**
+   * Case-sensitive LIKE. For a prefix whose case is known (a stored
+   * `data:image/` value): it stops at the first byte that differs, where
+   * `.ilike()` lower-cases the whole value first (see ./sql).
+   */
+  like(column: string, value: string): this {
+    this.filters.push({ op: "like", column, value });
     return this;
   }
 

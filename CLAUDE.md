@@ -865,7 +865,9 @@ menü formu yalnız dokunulan satış sütununu, yüklendiği değere koşullu y
 (`menu-sale-guard.ts`). Üç deponun bağlantı haritası: `docs/PANEL-SENKRON.md`.
 
 Anahtar karaoke'ninki (`KARAOKE_SYNC_SECRET`). Ad, açıklama, kategori, görsel
-ve alerjen eşitlenmez. Kafenin kasası LafPOS menüyü ve fiyatı buradan çeker
+ve alerjen eşitlenmez; açıklama, görselin adresi (veri değil), alerjen,
+etiket ve etkin KDV 30 Kas 2026'dan beri okumada gelir, yazılmaz
+(`docs/PANEL-MENU.md` "İçerik alanları"). Kafenin kasası LafPOS menüyü ve fiyatı buradan çeker
 (aşağıda); geçiş bitene dek ModPOS'un fiyatı elle değişir.
 
 Fiyat listesi tarihini bağlantı değiştirmez (OP-PRICE-LISTS). Her fiyat
