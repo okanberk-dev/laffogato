@@ -593,7 +593,10 @@ görünürdü.
   sipariş fiyatlaması (`resolveCafeLines`), panelin okuması, kasanın sürüm
   sinyalinin özeti (listesiz satır özete girer; listesiz satır yokken özet
   aynı).
-- **Geri doldurma** (aynı göç, tek deyim, tekrar güvenli): panelin açtığı
+- **Geri doldurma** (aynı göç, tek deyim, **bir kez koşar**: kendi
+  `_migrations` satırına bağlı, 20260827124000'deki gibi; uygulama paketi
+  sonraki her göçün yayınında yeniden uygular, adım o zaman hiçbir satıra
+  dokunmaz): panelin açtığı
   kalemin (`create` olay kaydı, `via: "panel"`) `closedBranches`'taki
   satırı, **açılıştan beri dokunulmamışsa** (hâlâ kapalı, yazanı açılışın
   yazanı, damgası olay kaydından önce) `listed = false, "isActive" = true`
@@ -620,7 +623,23 @@ görünürdü.
   Satışta yazımı listesiz kalemde: Tükendi hiçbir şey yazmaz (zaten
   satılmıyor), Satışa aç kalemi o şubede **listeler** (S3'ten önce Marina'nın
   kasası panelin açtığı kalemi kendi "Satışa aç"ıyla açabiliyordu; bu
-  sürüyor). Panelin menüye geri koyması da satırı listeler.
+  sürüyor). Panelin menüye geri koyması da satırı listeler. **P5'in kabul
+  koşulu:** bugün listesiz satır yalnız ana şube dışında var (geri doldurma
+  ve kalem açma Tuzla'ya yazmaz), bu yüzden bu bir gerileme değil. P5
+  Marina'ya özel kalemin Tuzla satırını yazınca eski Tuzla kasasının
+  "Satışa aç"ı ve `branch`'sız menüye geri koyma (ana şubeye yazar) kalemi
+  Tuzla'da, webde ve şubesiz uygulamada Marina'nın taban fiyatıyla
+  listelerdi. P5 ile birlikte kasanın anahtarı `isActive: true` ile
+  listesiz satırı listeleyemez olmalı (ör. 409 `not_listed`) ve geri koyma
+  yalnız açıkça seçilen şubede listelemeli (tasarım §8.1: `listed`'ı yalnız
+  panelin anahtarı yazar).
+- **Yayın penceresi:** veri adımı yeni yayının ilk sorgusunda koşar
+  (`ensureSchemaFresh`). Derleme veritabanına sormaz (veri okuyan her sayfa
+  `force-dynamic`; önizlemeler kapalı ve kendi Neon dallarında,
+  `docs/DATABASE.md`), bu yüzden o sorgu üretim adı yeni koda geçtikten
+  sonra gelir. Yeni yayının kendi adresine daha önce bir istek giderse eski
+  kod (sütunu okumaz) çevrilen satırları ad geçene dek o şubede satışta
+  görür: en çok birkaç dakika.
 - **Kim neyi görür:** web menüsü ve şubesiz uygulama yanıtı Tuzla'nın
   listesidir: Marina'ya özel kalem (Tuzla'da listesiz) oraya girmez.
   `/api/mobile/v1/menu?branch=marina`, Marina masasının QR menüsü ve

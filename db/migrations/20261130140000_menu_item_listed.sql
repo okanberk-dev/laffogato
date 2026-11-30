@@ -27,7 +27,20 @@
 -- menu. The rows' stamps are not moved (lafmaliyet's sold-out marker keys on
 -- them).
 --
--- Re-runnable: the step only touches rows still listed and closed.
+-- Runs once: guarded on this migration's own `_migrations` row, which
+-- db:migrate and the db/schema.sql bundle both insert *after* the body (the
+-- pattern of 20260827124000). The app re-applies the whole bundle on every
+-- deploy that brings a new migration (src/lib/db/bootstrap.ts), so without
+-- the guard a row a later writer set back to listed and closed, stamps
+-- untouched, would be turned into "not listed" again on an unrelated deploy.
+--
+-- Deploy window: the step runs on the new deployment's first query
+-- (ensureSchemaFresh). The build does not query the database (every page
+-- that reads it is force-dynamic; previews are off and use their own Neon
+-- branch, docs/DATABASE.md), so that query comes after the production alias
+-- moves to the new code. Should a request reach the new deployment's own
+-- URL before that, the old code (which does not read the column) sells the
+-- converted rows at their branch until the alias moves: minutes at most.
 --
 -- Rollback (before the code is reverted): every not listed row back to a
 -- "Tükendi", so the older code, which does not read the column, does not put
@@ -69,6 +82,11 @@ update public.menu_item_availability r
    and r.listed = true
    and r."isActive" = false
    and r."updatedBy" = o.actor
-   and r."updatedAt" <= o."createdAt";
+   and r."updatedAt" <= o."createdAt"
+   and not exists (
+     select 1
+       from public._migrations
+      where name = '20261130140000_menu_item_listed.sql'
+   );
 
 -- NOTE: no insert into `_migrations` (scripts/db-migrate.mjs does it).

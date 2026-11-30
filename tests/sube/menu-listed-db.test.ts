@@ -12,8 +12,10 @@ import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 //    (S3 öncesi kodun yazdığı biçimde) listesiz olur; kasanın sonradan
 //    açtığı ya da açıp yeniden kapattığı satıra, olay kaydı olmayan açılışın
 //    satırına dokunulmaz. Önce ve sonra her müşteri yüzü (web, uygulama iki
-//    şubede, masa QR'ı) ve kasanın okumasındaki `isActive` aynı. Tekrar
-//    koşmak bir şey değiştirmez.
+//    şubede, masa QR'ı) ve kasanın okumasındaki `isActive` aynı. Panelin
+//    kendi sonradan yazdığı satır da (aynı yazan, damgası olay kaydından
+//    sonra) dokunulmaz. Adım kendi `_migrations` satırına bağlıdır: paket
+//    sonraki bir göçle yeniden uygulanınca hiçbir satıra dokunmaz.
 // 2. Marina'ya özel kalem (Tuzla'da listesiz): webde ve şubesiz uygulama
 //    menüsünde yok; `?branch=marina`'da ve Marina masasında var; panelin
 //    okumasında `branches: ["marina"]`.
@@ -39,8 +41,9 @@ const local = (() => {
 const PANEL_KEY = "panel-key-for-tests-0123456789-abcdefghij";
 const LAFPOS_KEY = "lafpos-key-for-tests-0123456789-abcdefghij";
 const BASE = "https://laffogato.net";
+const MIGRATION_NAME = "20261130140000_menu_item_listed.sql";
 const MIGRATION = new URL(
-  "../../db/migrations/20261130140000_menu_item_listed.sql",
+  `../../db/migrations/${MIGRATION_NAME}`,
   import.meta.url,
 );
 const NOW = new Date("2026-12-01T09:00:00.000Z");
@@ -83,6 +86,12 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
     d: `Deneme S3 D ${tag}`,
     /** Marina-only (P5 writes such rows; here by hand). */
     e: `Deneme S3 E ${tag}`,
+    /**
+     * Opened by the panel, then opened and closed again at Marina by the
+     * same panel actor: written by the open's actor but after its audit
+     * row, a real "Tükendi" (only the stamp tells it apart).
+     */
+    f: `Deneme S3 F ${tag}`,
   };
   const mine = () => [...ids.values()];
 
@@ -150,7 +159,15 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
       `update public.menu_item_availability
           set listed = true, "isActive" = false
         where "menuItemId" = any($1) and branch = 'marina'`,
-      [[idOf(names.a), idOf(names.b), idOf(names.c), idOf(names.d)]],
+      [
+        [
+          idOf(names.a),
+          idOf(names.b),
+          idOf(names.c),
+          idOf(names.d),
+          idOf(names.f),
+        ],
+      ],
     );
     // B: Marina's till opened it an hour later.
     await pool.query(
@@ -170,11 +187,49 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
         where "menuItemId" = $1 and branch = 'marina'`,
       [idOf(names.c)],
     );
+    // F: the panel's own later "Tükendi" at Marina (same actor as the open).
+    await pool.query(
+      `update public.menu_item_availability
+          set "isActive" = false, "updatedBy" = 'panel:Selin',
+              "updatedAt" = to_char((now() + interval '3 hours') at time zone 'utc',
+                                    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+        where "menuItemId" = $1 and branch = 'marina'`,
+      [idOf(names.f)],
+    );
     // E: Marina-only: listed at Marina (no row), not at Tuzla.
     await pool.query(
       `delete from public.menu_item_availability where "menuItemId" = $1`,
       [idOf(names.e)],
     );
+  }
+
+  /**
+   * The migration as db:migrate runs it: the body, then its `_migrations`
+   * row, in one transaction. The test database was built from
+   * db/schema.sql, which already recorded the file, so a first run takes
+   * that row out first (other files never see it gone: one transaction).
+   */
+  async function migrate(first: boolean) {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      if (first) {
+        await client.query("delete from public._migrations where name = $1", [
+          MIGRATION_NAME,
+        ]);
+      }
+      await client.query(readFileSync(MIGRATION, "utf8"));
+      await client.query(
+        "insert into public._migrations (name) values ($1) on conflict (name) do nothing",
+        [MIGRATION_NAME],
+      );
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback");
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async function rowsOf() {
@@ -236,17 +291,17 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
     };
   }
 
-  it("geri doldurma: yalnız açılıştan beri dokunulmamış satır listesiz olur; her yüz aynı görünür; tekrar zararsız", async () => {
+  it("geri doldurma: yalnız açılıştan beri dokunulmamış satır listesiz olur; her yüz aynı görünür; bir kez koşar", async () => {
     await beforeS3();
     // E's Tuzla row comes in the next test: here it is on sale everywhere.
     const before = await faces();
     const rowsBefore = await rowsOf();
-    // Today: A, C, D closed at Marina; B (and E, rowless yet) open there;
+    // Today: A, C, D, F closed at Marina; B (and E, rowless yet) open there;
     // all on the web.
     expect(before.web).toEqual(Object.values(names).sort());
     expect(before.qrMarina).toEqual([names.b, names.e].sort());
 
-    await pool.query(readFileSync(MIGRATION, "utf8"));
+    await migrate(true);
 
     const after = await faces();
     expect(after).toEqual(before);
@@ -267,6 +322,7 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
     expect(at(names.b)).toEqual(was(names.b));
     expect(at(names.c)).toEqual(was(names.c));
     expect(at(names.d)).toEqual(was(names.d));
+    expect(at(names.f)).toEqual(was(names.f));
 
     // The till's read tells A apart from a "Tükendi" (C), and the panel's
     // read gives A's branches.
@@ -287,8 +343,30 @@ describe.skipIf(!local)("kalemin şubeleri, gerçek Postgres", () => {
       branches: ["tuzla", "marina"],
     });
 
-    // Re-runnable.
-    await pool.query(readFileSync(MIGRATION, "utf8"));
+    // Once only: the bundle re-applied by a later migration's deploy
+    // leaves every row alone, even one a later writer set back to listed and
+    // closed without moving its stamps (as the open left it).
+    await migrate(false);
+    expect(await rowsOf()).toEqual(rowsAfter);
+    await pool.query(
+      `update public.menu_item_availability
+          set listed = true, "isActive" = false
+        where "menuItemId" = $1 and branch = 'marina'`,
+      [idOf(names.a)],
+    );
+    await migrate(false);
+    expect(
+      (await rowsOf()).find(
+        (r) => r.menuItemId === idOf(names.a) && r.branch === "marina",
+      ),
+    ).toMatchObject({ listed: true, isActive: false });
+    // Back as the step left it, for the tests below.
+    await pool.query(
+      `update public.menu_item_availability
+          set listed = false, "isActive" = true
+        where "menuItemId" = $1 and branch = 'marina'`,
+      [idOf(names.a)],
+    );
     expect(await rowsOf()).toEqual(rowsAfter);
   });
 
