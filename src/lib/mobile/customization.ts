@@ -277,11 +277,15 @@ export function isCustomizableCategory(
  * as before (`resolveOptionPricing`), so nothing a member already has in a
  * basket is refused because of it.
  *
- * By category, with a handful of drinks narrowed by name where the category
- * is wider than the cup (an espresso takes no milk; Turkish coffee only
- * sugar). The name rule is a refinement, not a dependency: a renamed drink
- * falls back to its category's groups. A category this table does not know
- * keeps every group, so a new one is never stripped by accident.
+ * By category, with a handful of drinks narrowed where the category is wider
+ * than the cup (an espresso takes no milk; Turkish coffee only sugar). The
+ * narrowing is a refinement, not a dependency: a drink it does not recognise
+ * falls back to its category's groups. It is looked up by the item's id when
+ * the caller has one, else by its name, which may be Turkish or English
+ * (the site's names became English on 30 Kas 2026, as the till's ModPOS
+ * names are: "Iced Americano", "Tea", "Iced Chai Tea Latte"). A category
+ * this table does not know keeps every group, so a new one is never
+ * stripped by accident.
  */
 export const OPTION_GROUPS = [
   "milk",
@@ -308,31 +312,91 @@ export const CATEGORY_OPTION_GROUPS: Readonly<
   cold: [],
 };
 
-/** Keyed by the lower-cased Turkish name (`turkishLower`). */
+/**
+ * Keyed by the lower-cased name (`nameKeys`). Names may be Turkish or
+ * English (30 Kas 2026: the owner renamed the menu items to their English,
+ * ModPOS names from Site menüsü > ModPOS adları, and a table keyed by the
+ * Turkish name alone let "Iced Americano", "Tea" and "Iced Chai Tea Latte"
+ * fall to their category's groups). The Turkish keys stay, so a name that
+ * goes back to Turkish is not broken either.
+ */
 export const ITEM_OPTION_GROUPS: Readonly<
   Record<string, readonly OptionGroup[]>
 > = {
   espresso: ["roast", "sugar", "extraShot"],
   americano: ["roast", "sugar", "syrup", "extraShot"],
   "buzlu americano": ["roast", "sugar", "syrup", "extraShot"],
+  "iced americano": ["roast", "sugar", "syrup", "extraShot"],
   "türk kahvesi": ["sugar"],
   "filtre kahve": ["milk", "sugar"],
   "cold brew": ["milk", "sugar", "syrup"],
   "buzlu chai": ["milk", "sugar"],
+  "iced chai tea latte": ["milk", "sugar"],
   çay: ["sugar"],
+  tea: ["sugar"],
 };
 
-function turkishLower(name: string): string {
-  return name.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
+/**
+ * The same narrowing by menu item id, which a rename cannot move: the id is
+ * the item's, the name is the owner's to change. Each value is a key of
+ * `ITEM_OPTION_GROUPS`, so the groups are written once. Only the items that
+ * had a name rule on 30 Kas 2026; an item added later has no id here and is
+ * recognised by its name, else by its category. An id that is not in this
+ * table (or no id) is not an error: the name rule applies.
+ */
+export const ITEM_OPTION_GROUPS_BY_ID: Readonly<Record<string, string>> = {
+  "mnu-0005": "espresso",
+  "mnu-0006": "americano",
+  "mnu-0019": "türk kahvesi",
+  "mnu-0020": "filtre kahve",
+  "mnu-0021": "buzlu chai",
+  "mnu-0022": "buzlu americano",
+  "mnu-0030": "cold brew",
+  "mnu-0042": "çay",
+};
+
+/**
+ * The keys a name is looked up by: lower-cased with Turkish rules, and
+ * again with the locale-free rules. The two differ only on I: Turkish
+ * lower-cases "Iced" to "ıced", which no English key matches, while the
+ * locale-free rules would turn a Turkish "İ" into "i" plus a combining dot.
+ * Trying both reads English and Turkish names alike.
+ */
+function nameKeys(name: string): string[] {
+  const collapse = (s: string) => s.trim().replace(/\s+/g, " ");
+  return [
+    collapse(name.toLocaleLowerCase("tr-TR")),
+    collapse(name.toLowerCase()),
+  ];
 }
 
-/** The groups a menu item offers, in `OPTION_GROUPS` order; [] = none. */
+function ownGroups(
+  name: string,
+  id: string | undefined,
+): readonly OptionGroup[] | undefined {
+  const byId = id ? ITEM_OPTION_GROUPS_BY_ID[id] : undefined;
+  if (byId !== undefined && ITEM_OPTION_GROUPS[byId]) {
+    return ITEM_OPTION_GROUPS[byId];
+  }
+  for (const key of nameKeys(name)) {
+    const found = ITEM_OPTION_GROUPS[key];
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The groups a menu item offers, in `OPTION_GROUPS` order; [] = none. The
+ * item's `id` is optional: first its id, then its name (Turkish or
+ * English), then its category.
+ */
 export function optionGroupsFor(
   categoryKey: string | undefined,
   name: string,
+  id?: string,
 ): OptionGroup[] {
   if (!isCustomizableCategory(categoryKey)) return [];
-  const own = ITEM_OPTION_GROUPS[turkishLower(name)];
+  const own = ownGroups(name, id);
   const groups =
     own ?? CATEGORY_OPTION_GROUPS[categoryKey ?? ""] ?? OPTION_GROUPS;
   return OPTION_GROUPS.filter((g) => groups.includes(g));

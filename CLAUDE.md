@@ -637,7 +637,8 @@ docs/                        → BRAND.md (marka kimliği, tasarım kaydı) ·
   kimliği eski siparişler için tanınır ama yeni satırda reddedilir). Menü
   kalemi `optionGroups` taşır (`optionGroupsFor`, sözleşme §1): soda, smoothie
   ve frozen'da hiçbir seçenek, espressoda süt yok. Yalnız çizimi daraltır,
-  siparişi reddetmez.
+  siparişi reddetmez. Kalem kimliğiyle, yoksa adıyla tanınır; adlar
+  İngilizce de olabilir (30 Kas 2026; `optionGroupsFor(kategori, ad, id?)`).
 - **Fiyat tazeliği:** taban fiyatın kaynağı `menu_items` (Tuzla'nın ve kendi
   fiyatı olmayan her şubenin); site paneli ve lafmaliyet oraya yazar (LafPOS
   fiyat yazamaz). Şubenin kendi fiyatı `menu_item_branch_prices` satırıdır

@@ -340,6 +340,12 @@ bütün grupları çiziyordu: sodada süt, kavurma ve ekstra shot çıkıyordu.
   (Espresso: kavurma, şeker, ekstra shot; Türk Kahvesi ve Çay: şeker;
   Americano: süt yok; Filtre Kahve: süt, şeker). Tanınmayan bir kategori
   bütün grupları alır.
+- Daraltma önce kalemin kimliğine (`mnu-…`, yalnız o gün adla daraltılan sekiz
+  kalem), sonra adına bakar; **adlar İngilizce de olabilir (30 Kas 2026)**:
+  sahip menü adlarını ModPOS'taki İngilizce adlara çevirdi ("Iced Americano",
+  "Tea", "Iced Chai Tea Latte"), Türkçe adlar da tanınır (büyük-küçük harf ve
+  boşluk fark etmez). Ne kimlik ne ad tanınırsa kategorinin grupları geçerli.
+  Yanıtın biçimi aynı; yalnız bu üç kalemin `optionGroups` değeri düzeldi.
 - Yalnız **çizimi** daraltır, siparişi değil: bu alanı okumayan eski bir
   sürüm bütün grupları çizer ve satırı eskisi gibi fiyatlanır. Sunucu bir
   satırdaki seçeneği gruba göre reddetmez.
