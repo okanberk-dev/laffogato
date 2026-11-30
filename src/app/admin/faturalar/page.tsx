@@ -30,9 +30,12 @@ import { requireRole } from "@/lib/admin/auth";
 import {
   EARSIV_MODE_LABELS,
   earsivConfigStatus,
+  hasPasswordLogin,
   parasutAppUrl,
+  parasutReadConfig,
 } from "@/lib/invoice/config";
 import type { InvoiceRow } from "@/lib/invoice/invoice-core";
+import { tokenSourceText } from "@/lib/invoice/parasut-panel-token";
 import {
   deadlineBadge,
   INVOICE_STATUS_TONE,
@@ -88,8 +91,15 @@ function Status({ row, now }: { row: InvoiceRow; now: Date }) {
   );
 }
 
-function ConfigCard({ lastRun }: { lastRun: RunSummary | null }) {
+function ConfigCard({
+  lastRun,
+  now,
+}: {
+  lastRun: RunSummary | null;
+  now: Date;
+}) {
   const status = earsivConfigStatus(process.env);
+  const parasut = status.config?.parasut ?? parasutReadConfig(process.env);
   return (
     <Section
       title="Bağlantı ve çalışma"
@@ -115,6 +125,20 @@ function ConfigCard({ lastRun }: { lastRun: RunSummary | null }) {
             </>
           ) : null}
         </p>
+        {parasut ? (
+          <p>
+            Paraşüt bağlantısı:{" "}
+            <strong>
+              {tokenSourceText(
+                {
+                  panel: parasut.panel,
+                  passwordLogin: hasPasswordLogin(parasut),
+                },
+                now.getTime(),
+              )}
+            </strong>
+          </p>
+        ) : null}
         {status.mode === "off" ? (
           <p className="text-[var(--admin-text-soft)]">
             {
@@ -145,6 +169,11 @@ function ConfigCard({ lastRun }: { lastRun: RunSummary | null }) {
             {lastRun.errors.length ? ` · ${lastRun.errors[0]}` : ""}
           </p>
         ) : null}
+        {lastRun?.warnings?.map((w) => (
+          <p key={w} role="status" className="text-[var(--admin-warning)]">
+            {w}
+          </p>
+        ))}
       </div>
     </Section>
   );
@@ -213,7 +242,7 @@ export default async function InvoicesPage({ searchParams }: PageProps) {
       />
 
       <div className="mb-4 flex flex-col gap-4">
-        <ConfigCard lastRun={lastRun} />
+        <ConfigCard lastRun={lastRun} now={now} />
       </div>
 
       <StatusTabs

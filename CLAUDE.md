@@ -1029,6 +1029,13 @@ varsa ... beraber çalışsın"_. Aynı imza, aynı anahtar, aynı ping
   Kesinleştirirken VKN Paraşüt'e sorulur (`e_invoice_inboxes`): GİB'de
   kayıtlıysa **e-Fatura** (TEMELFATURA, bizim e-postamız gitmez), değilse
   e-Arşiv. Bireysele hep e-Arşiv.
+- **Paraşüt anahtarı Asil yönetim panelinden** (PT1, 30 Kas 2026,
+  `docs/EARSIV.md` §0): imzalı `POST {PANEL_URL}/api/panel/parasut/anahtar`
+  (`KARAOKE_SYNC_SECRET`, pinglerle aynı imza), bellekte `expiresAt − 60
+  sn`'ye dek, Paraşüt 401'inde bir kez yeniden. Parola (`grant_type=password`)
+  yalnız 10 Aralık 2026 00:00 İstanbul'a dek ve yalnız panele ulaşılamazsa /
+  5xx-503'te yedek; 401/409 yedeğe düşmez. Belirteç, parola ve firma
+  numarası günlüğe yazılmaz. Deneme `npm run test:parasut`.
 - Elle kalır: panel siparişi (ÖKC), şahıs şirketi (TCKN'li fatura; yönetici
   "elle kesilecek" işaretler), cüzdan / ödemesiz / ödül kuponu, kesimden
   önce iade, listede VKN'si olmayan kargo firması. Kesilmiş faturaya

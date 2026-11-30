@@ -66,6 +66,11 @@ import {
   type JsonResource,
 } from "./parasut-client";
 import {
+  panelFallbackWarning,
+  passwordFallbackOpen,
+  type TokenSource,
+} from "./parasut-panel-token";
+import {
   blankInvoice,
   LAST_RUN_KEY,
   type InvoicePatch,
@@ -122,7 +127,10 @@ export type InvoiceClient = Pick<
   | "del"
   | "pdfUrl"
   | "downloadPdf"
->;
+> &
+  // Where the access token came from (PT1); optional so a test's fake
+  // client needs neither.
+  Partial<Pick<ParasutClient, "tokenSource" | "panelFallback">>;
 
 /** The invoice mail, as ./send.ts sends it. */
 export interface InvoiceMail {
@@ -165,6 +173,18 @@ export interface RunSummary {
   emailed: number;
   /** True when the budget ran out with work left. */
   more: boolean;
+  /**
+   * Where the run's Paraşüt access token came from (PT1): "panel", or
+   * "parola" when the password login stood in (until 10 December 2026).
+   * Absent when no token was taken, and in summaries stored before PT1.
+   */
+  tokenSource?: TokenSource | null;
+  /**
+   * What worked but needs a person before it stops working, in Turkish:
+   * today the password fallback and the panel's reason for it. Not counted
+   * as an error. Absent in summaries stored before PT1.
+   */
+  warnings?: string[];
 }
 
 const SWEEP_DAYS = 10;
@@ -1428,6 +1448,38 @@ async function settleError(
 
 // ─── The run ───────────────────────────────────────────────────────────────
 
+/**
+ * The token's source on the summary, and a warning when the password login
+ * stood in: the Faturalar card then says why (e.g. the panel has no
+ * Paraşüt account linked) well before 10 December, not only the log. A run
+ * that took no token (nothing due) keeps the last known source and warning,
+ * so a quiet day does not hide them; not one that failed to get a token
+ * (its error says why) and not from 10 December, when there is no fallback.
+ */
+async function noteTokenSource(
+  store: InvoiceStore,
+  summary: RunSummary,
+  client: InvoiceClient,
+  tokenFailed: boolean,
+  nowMs: number,
+): Promise<void> {
+  const source = client.tokenSource ?? null;
+  if (!source) {
+    if (tokenFailed || !passwordFallbackOpen(nowMs)) return;
+    const last = await store
+      .readState<RunSummary>(LAST_RUN_KEY)
+      .catch(() => null);
+    if (last?.tokenSource) summary.tokenSource = last.tokenSource;
+    if (last?.warnings?.length) summary.warnings = last.warnings;
+    return;
+  }
+  summary.tokenSource = source;
+  const fallback = client.panelFallback ?? null;
+  if (source === "parola" && fallback) {
+    summary.warnings = [panelFallbackWarning(fallback.reason)];
+  }
+}
+
 export async function runInvoicesWith(
   deps: InvoiceDeps,
   opts: RunOptions,
@@ -1506,6 +1558,13 @@ export async function runInvoicesWith(
       if (settled.step === "failed") summary.failed += 1;
     }
   }
+  await noteTokenSource(
+    deps.store,
+    summary,
+    client,
+    authFailed,
+    deps.now().getTime(),
+  );
   await deps.store.writeState(LAST_RUN_KEY, summary).catch((err: unknown) => {
     console.error("[earsiv] run summary not stored", err);
   });

@@ -168,11 +168,23 @@ export async function checkParasutConnectionAction(
     entity: "invoice",
     entityId: "connection",
     actor: session.email,
-    payload: { event: "parasut_connection_check", ok: r.ok },
+    payload: {
+      event: "parasut_connection_check",
+      ok: r.ok,
+      source: r.ok ? r.source : null,
+      // The panel's code only (e.g. not_connected); never a value.
+      fallback: r.ok ? (r.fallback?.code ?? null) : null,
+    },
   });
   if (!r.ok) return actionError(r.error);
+  if (r.source === "parola") {
+    return actionOk(
+      `Paraşüt bağlantısı çalışıyor, ama anahtar Asil yönetim panelinden alınamadı: ${r.fallback?.reason ?? "Asil yönetim paneli anahtar vermedi"}. Parola yedeğiyle giriş yapıldı ve firma okunabildi; bu yedek 10 Aralık'ta kapanır, o güne dek paneldeki sorunu gider.`,
+      "warning",
+    );
+  }
   return actionOk(
-    "Paraşüt bağlantısı çalışıyor: giriş yapıldı ve firma okunabildi.",
+    "Paraşüt bağlantısı çalışıyor: anahtar Asil yönetim panelinden alındı ve firma okunabildi.",
     "success",
   );
 }
