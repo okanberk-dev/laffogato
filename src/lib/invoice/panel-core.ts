@@ -309,7 +309,8 @@ export function invoiceBuyerLines(
   if (buyer.kind === "company") {
     return {
       name: buyer.title,
-      tax: `VKN ${buyer.taxNumber} · ${buyer.taxOffice} V.D.`,
+      // A sole proprietor's checkout invoice carries a TCKN (EF1).
+      tax: `${buyer.taxNumber.length === 11 ? "TCKN" : "VKN"} ${buyer.taxNumber} · ${buyer.taxOffice} V.D.`,
     };
   }
   return {

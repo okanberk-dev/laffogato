@@ -2,6 +2,13 @@ import "server-only";
 
 import { z } from "zod";
 
+import {
+  checkCorporateInvoice,
+  CORPORATE_FIELD_ORDER,
+  type CorporateInvoiceField,
+  type CorporateInvoiceRequest,
+} from "@/lib/invoice/corporate";
+
 import { CART_KEY_PATTERN } from "./cart-key";
 import {
   ADDRESS_MAX,
@@ -82,6 +89,42 @@ export function parseCheckoutFields(raw: {
     ok: false,
     field: FIELD_OF[key],
     message: issue?.message || "Teslimat bilgilerini kontrol et.",
+  };
+}
+
+/**
+ * The checkout's optional corporate invoice (EF1): `invoiceCorporate=1`
+ * and the six fields, checked with the same rules as the form
+ * (`src/lib/invoice/corporate.ts`). Without the flag the fields are ignored
+ * and the order is invoiced to the final consumer as before.
+ */
+export function parseCorporateInvoiceForm(raw: {
+  corporate: Raw;
+  title: Raw;
+  taxNumber: Raw;
+  taxOffice: Raw;
+  city: Raw;
+  district: Raw;
+  address: Raw;
+}):
+  | { ok: true; value: CorporateInvoiceRequest | null }
+  | { ok: false; field?: CorporateInvoiceField; message: string } {
+  if (text(raw.corporate) !== "1") return { ok: true, value: null };
+  const checked = checkCorporateInvoice({
+    title: text(raw.title),
+    taxNumber: text(raw.taxNumber),
+    taxOffice: text(raw.taxOffice),
+    city: text(raw.city),
+    district: text(raw.district),
+    address: text(raw.address),
+  });
+  if (checked.ok) return { ok: true, value: checked.value };
+  const field = CORPORATE_FIELD_ORDER.find((f) => checked.errors[f]);
+  return {
+    ok: false,
+    field,
+    message:
+      (field && checked.errors[field]) || "Fatura bilgilerini kontrol et.",
   };
 }
 

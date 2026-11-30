@@ -723,6 +723,19 @@ Kurallar:
   Yeni oturumdan önce POS'a önceki deneme sorulur (17 Eki 2026, yalnız ekleme): ödenmişse
   sipariş ödendi işlenir ve **201** `payment: null` ile döner; sorulamazsa **503**
   `payment_unavailable` (ayrıntı aynı yerde).
+> - `corporateInvoice` (opsiyonel, `/orders` ve `/orders/preview`; 30 Kas 2026, yalnız
+>   ekleme): siparişin faturası bir şirkete kesilsin. Yoksa ya da `null` ise davranış
+>   eskisi gibi (fatura üyeye, nihai tüketici e-Arşiv). Nesne, altı anahtar, hepsi string:
+>   `{ "title", "taxNumber", "taxOffice", "city", "district", "address" }`. `title` ticaret
+>   unvanı (3-200), `taxNumber` 10 haneli VKN ya da şahıs şirketi için 11 haneli TCKN
+>   (kontrol haneleri denetlenir; boşluk ve tire atılır), `taxOffice` vergi dairesi
+>   ("V.D." eki atılır), `city` 81 ilden biri (yazımı resmîye çevrilir), `district`,
+>   `address` fatura adresi (5-300). Eksik ya da fazla anahtar, geçersiz numara, tanınmayan
+>   il → **400** `invalid_body`, Türkçe `message` (ör. "Vergi numarası geçersiz: …").
+>   Fatura kesilirken numara Paraşüt'e sorulur: GİB'de e-Fatura kullanıcısıysa **e-Fatura**
+>   (şirketin GİB kutusuna, sitenin e-postası gitmez), değilse **e-Arşiv** (PDF üyenin
+>   e-postasına). `/orders/preview` alanı kabul eder ve yok sayar. Yanıtta yeni alan yok.
+>   Kurallar web ödemesiyle aynı: `src/lib/invoice/corporate.ts`; site `docs/EARSIV.md` §10.
 > - `scheduledFor`: geçmiş (5 dk tolerans) ve 7 günden ileri → 400. `""`/`null` = en kısa sürede.
 > - Kafe + mağaza karışık sepet → 400 (teslimat türü ikisini birden karşılayamaz).
 > - Mağaza satırındaki `note` (öğütüm) `items[].detail` alanında taşınır.

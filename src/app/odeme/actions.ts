@@ -15,7 +15,11 @@ import {
 } from "@/lib/admin/store";
 import { clientIp, reserveLoginAttempt } from "@/lib/admin/rate-limit";
 import { checkoutCartKey, type CartKeyInput } from "@/lib/checkout/cart-key";
-import { REUSE_HEADROOM_MS, reuseDecision } from "@/lib/checkout/reuse";
+import {
+  REUSE_HEADROOM_MS,
+  reuseDecision,
+  type ReuseSubmission,
+} from "@/lib/checkout/reuse";
 import type {
   CheckoutQuote,
   CheckoutStart,
@@ -23,6 +27,7 @@ import type {
 } from "@/lib/checkout/start";
 import {
   parseCheckoutFields,
+  parseCorporateInvoiceForm,
   parseReuseClaim,
 } from "@/lib/checkout/start-schema";
 import { getActiveCustomer } from "@/lib/customer/auth";
@@ -339,7 +344,27 @@ export async function startCheckoutAction(
     };
   }
   const fields = parsed.fields;
-  const submitted: CartKeyInput = {
+  // The optional corporate invoice (EF1): absent, the order is what it was.
+  const corporate = parseCorporateInvoiceForm({
+    corporate: formData.get("invoiceCorporate"),
+    title: formData.get("invoiceTitle"),
+    taxNumber: formData.get("invoiceTaxNumber"),
+    taxOffice: formData.get("invoiceTaxOffice"),
+    city: formData.get("invoiceCity"),
+    district: formData.get("invoiceDistrict"),
+    address: formData.get("invoiceAddress"),
+  });
+  if (!corporate.ok) {
+    return {
+      kind: "error",
+      error: {
+        code: "invoice",
+        field: corporate.field,
+        message: corporate.message,
+      },
+    };
+  }
+  const submitted: ReuseSubmission = {
     items: items.map((it) => ({
       productId: it.productId,
       variantId: it.variantId,
@@ -350,6 +375,7 @@ export async function startCheckoutAction(
     customerPhone: fields.customerPhone,
     shippingAddress: fields.shippingAddress,
     promoCode: fields.promoCode,
+    invoiceBuyer: corporate.value,
   };
 
   // The provider is resolved BEFORE the order exists. It used to be looked
@@ -461,6 +487,7 @@ export async function startCheckoutAction(
       shippingAddress: fields.shippingAddress,
       promoCode: fields.promoCode || undefined,
       legalConsent,
+      ...(corporate.value ? { invoiceBuyer: corporate.value } : {}),
     });
   } catch (err) {
     console.error(

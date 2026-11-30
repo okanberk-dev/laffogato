@@ -10,7 +10,8 @@ import {
   type EarsivMode,
 } from "./config";
 import {
-  buyerOf,
+  inboxLookupFallback,
+  invoiceBuyerFor,
   contactBody,
   contactCacheKey,
   contactFingerprint,
@@ -278,6 +279,15 @@ function planPatch(
     patch.billingCity = plan.billing.city;
     patch.billingDistrict = plan.billing.district;
     patch.billingAddress = plan.billing.address;
+  }
+  // The company the customer named at checkout (EF1), onto the row so the
+  // panel's card, list and wizard show who the invoice goes to. A buyer a
+  // person set in the wizard (requestedBy) is never overwritten.
+  if (plan.buyer?.kind === "company" && !row?.requestedBy) {
+    patch.buyerKind = "company";
+    patch.buyerTitle = plan.buyer.title;
+    patch.buyerTaxNumber = plan.buyer.taxNumber;
+    patch.buyerTaxOffice = plan.buyer.taxOffice;
   }
   return patch;
 }
@@ -548,7 +558,7 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
     const plan = await orderPlan(ctx, order, payments, coupons, row);
     const delivered =
       order.shippedAt || order.completedAt || order.paidAt || "";
-    const buyer = buyerOf(row);
+    const buyer = invoiceBuyerFor(row, plan);
     return {
       plan,
       lines: orderInvoiceLines(order),
@@ -592,6 +602,42 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
     ref: dayLabel(booking.date),
     buyer: { kind: "consumer" },
   };
+}
+
+/**
+ * A company's e-Fatura inbox (`e_invoice_inboxes?filter[vkn]=`, asked at
+ * every formalisation: a company may register any day), or null for an
+ * e-Arşiv. A failed lookup (EF1): Paraşüt refusing it, or a passing fault
+ * seen INBOX_LOOKUP_RETRIES times, cuts an e-Arşiv as before; a passing
+ * fault before that fails the row so it is tried again later. Sign-in and
+ * the run's clock stop the run as everywhere else. The log line names the
+ * row only: no tax number, no title (KVKK).
+ */
+async function eInvoiceInbox(
+  client: InvoiceClient,
+  taxNumber: string,
+  row: InvoiceRow,
+): Promise<string | null> {
+  try {
+    const list = await client.get<JsonList>("e_invoice_inboxes", {
+      "filter[vkn]": taxNumber,
+      "page[size]": 25,
+    });
+    return pickEInvoiceInbox(list?.data ?? []);
+  } catch (err) {
+    if (
+      !(err instanceof ParasutError) ||
+      err instanceof ParasutAuthError ||
+      err instanceof ParasutDeadlineError
+    ) {
+      throw err;
+    }
+    if (inboxLookupFallback(err.status, row.attempts) === "retry") throw err;
+    console.warn(
+      `[earsiv] e-Fatura kutusu sorgulanamadı (durum=${err.status}); e-Arşiv kesilecek fatura=${row.id}`,
+    );
+    return null;
+  }
 }
 
 /** Where a row goes back to when a run stops in the middle of it. */
@@ -960,14 +1006,7 @@ async function processRow(
     }
     const inbox =
       source.buyer.kind === "company"
-        ? pickEInvoiceInbox(
-            (
-              await client.get<JsonList>("e_invoice_inboxes", {
-                "filter[vkn]": source.buyer.taxNumber,
-                "page[size]": 25,
-              })
-            )?.data ?? [],
-          )
+        ? await eInvoiceInbox(client, source.buyer.taxNumber, row)
         : null;
     await save({
       jobPostedAt: ctx.nowIso(),

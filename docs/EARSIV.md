@@ -15,6 +15,11 @@ da hazırlanır (§8): kurumsal alıcı (unvan, VKN, vergi dairesi) ya da
 kullanıcısı olan şirkete fatura **e-Fatura** olarak kesilir, herkese
 e-Arşiv.
 
+Müşteri kurumsal faturayı **ödeme sırasında kendisi** de isteyebilir (web
+`/odeme` "Kurumsal fatura istiyorum", uygulama `corporateInvoice`; 30 Kasım
+2026, §10): unvan, VKN ya da şahıs şirketi TCKN'si, vergi dairesi, fatura
+adresi. Fatura o şirkete otomatik kesilir; panelde bir şey yapmak gerekmez.
+
 Kod: `src/lib/invoice/` (saf kurallar `invoice-core.ts`, `address-core.ts`,
 `config.ts`, `panel-core.ts`; Paraşüt istemcisi `parasut-client.ts`; veritabanı
 `store.ts`; çalıştırıcı `run.ts`; `after()` kancası `hook.ts`). Tablolar:
@@ -244,7 +249,7 @@ hazırlanır.
 | Durum | Neden |
 |---|---|
 | Panelden girilen (kasada çalınan) sipariş | Belgesi kasanın ÖKC fişidir; fatura kaydı hiç açılmaz |
-| Kurumsal fatura istenen sipariş | Artık elle değil: siparişin fatura kartından **"Fatura oluştur"** (§8), alıcı "Kurumsal". Şahıs şirketi (TCKN ile fatura) sihirbazda alınmaz; o fatura "Elle kesilecek" ile Paraşüt'te kesilir |
+| Kurumsal fatura istenen sipariş | Artık elle değil: müşteri ödemede istediyse kendiliğinden (§10, şahıs şirketinin TCKN'si dahil); sonradan istediyse siparişin fatura kartından **"Fatura oluştur"** (§8), alıcı "Kurumsal". Sihirbaz yalnız VKN alır: sonradan istenen şahıs şirketi (TCKN) faturası "Elle kesilecek" ile Paraşüt'te kesilir |
 | Cüzdanla, sıfır tutarla, panelden elle tahsil edilen ödeme | e-Arşiv'in ödeme şekli muhasebeciyle netleşmedi |
 | Ödül kuponu (damga, kilometre taşı, davet) ya da tutarın tamamını karşılayan kupon | Faturada indirim mi ödeme aracı mı olacağı muhasebeciyle netleşmedi |
 | Fatura kesilmeden iade yapılmış sipariş | Tutar ve belge muhasebeciyle |
@@ -299,6 +304,10 @@ Metni §14'te veri işleyen olarak adlıdır.
 Sihirbazda kurumsal alıcı seçilirse (§8) Paraşüt'e kişinin adı yerine
 şirketin unvanı, VKN'si ve vergi dairesi, varsa fatura e-postası gider;
 şirketin VKN'si e-Fatura kutusunu öğrenmek için Paraşüt'e sorulur.
+Müşteri ödemede kurumsal fatura isterse (§10) aynısı olur; şahıs şirketinde
+vergi numarası sahibinin TCKN'sidir ve müşteri onu fatura için kendisi verir
+(VUK m.230: faturada alıcının vergi numarası). Siparişte `orders."invoiceBuyer"`
+sütununda durur; hiçbir günlüğe yazılmaz.
 
 Sitede tutulan: `invoices` (kayıt başına durum, Paraşüt kimlikleri, il/ilçe/
 adres, tutar, KDV dökümü; ad ve e-posta **tutulmaz**, gerektiğinde siparişten
@@ -486,7 +495,7 @@ bölümdeki kod gerçeklerini `tests/earsiv-panel-records.test.ts` tutar.
 | `POST sales_invoices` | satış faturası (taslak) |
 | `GET sales_invoices/{id}?include=active_e_document`, `GET sales_invoices?filter[contact_id]=&filter[issue_date]=` | okuma; yanıtı kaybolan oluşturmayı arama |
 | `DELETE sales_invoices/{id}` | **yalnız resmileşmemiş taslak** (tutar tutmadı, "Taslağı yenile", alıcı değişti, sipariş kapsam dışı kaldı) |
-| `GET e_invoice_inboxes?filter[vkn]=` | yalnız kurumsal alıcıda, kesinleştirirken |
+| `GET e_invoice_inboxes?filter[vkn]=` | yalnız kurumsal alıcıda (sihirbaz ya da ödemede istenen kurumsal fatura, §10), kesinleştirirken |
 | `POST e_archives` ya da `POST e_invoices` | resmileştirme |
 | `GET trackable_jobs/{id}` | resmileştirme işinin sonucu |
 | `GET e_archives/{id}/pdf`, `GET e_invoices/{id}/pdf` | PDF (e-posta, "Faturayı yazdır / indir", üye indirmesi) |
@@ -658,3 +667,92 @@ yüzden mümkündür, ama bugün eklenmedi:
 Gerekirse ayrı bir PR: operatör kategoriyi Paraşüt'te elle açar (tür
 Müşteri / Ürün), numarası bir ortam değişkeniyle verilir, site onu yalnız
 yeni cari ve ürün açarken (`POST`) gönderir.
+
+## 10. Ödemede kurumsal fatura ve e-Fatura (EF1, 30 Kasım 2026)
+
+Sahip (30 Kas 16:14): _"zaten e-Arşiv kesiyor, ben e-Fatura kesmesini
+istiyorum mümkünse"_. Yasal kural değişmedi: e-Fatura yalnız alıcı GİB'de
+e-Fatura kullanıcısıysa (şirket ya da kayıtlı şahıs şirketi) kesilir;
+bireysel müşterinin belgesi e-Arşiv'dir (VUK GT 509, §8). §8'in sihirbazı
+bunu panelden yapıyordu; artık müşteri ödemede kendisi ister.
+
+**Nerede istenir:**
+
+- **Web** (`/odeme`, 1. adım Teslimat): "Kurumsal fatura istiyorum (isteğe
+  bağlı)" kutusu. İşaretlenince altı alan açılır: şirket unvanı, VKN / TCKN,
+  vergi dairesi, fatura adresi, ilçe, il. 2. adımda teslimat özetinin altında
+  "Kurumsal fatura: <unvan> · VKN <numara>" görünür. Kutu işaretli değilse
+  form bu alanları hiç göndermez.
+- **Uygulama** (`POST /api/mobile/v1/orders`): isteğe bağlı `corporateInvoice`
+  nesnesi (`docs/API-MOBILE.md` §3). Eski uygulama sürümünün gövdesi aynen
+  kabul edilir ve "kurumsal fatura yok" demektir.
+
+**Kurallar** (tek kopya `src/lib/invoice/corporate.ts`; tarayıcı yazarken,
+sunucu yeniden denetler): unvan 3-200 karakter; vergi numarası 10 haneli VKN
+(GİB kontrol hanesi) ya da 11 haneli TCKN (iki kontrol hanesi, ilk hane 0
+değil, `11111111111` değil), boşluk / nokta / tire atılır; vergi dairesi
+("V.D." eki atılır); il 81 ilden biri (yazım resmîye çevrilir: "istanbul" →
+"İstanbul"); ilçe; adres 5-300 karakter. Biri tutmazsa sipariş açılmaz, web
+o alanı gösterir, uygulama 400 `invalid_body` ve Türkçe ileti alır.
+
+**Sipariş:** `orders."invoiceBuyer"` (jsonb, varsayılan `'{}'`;
+`db/migrations/20261130213000_order_invoice_buyer.sql`, yalnız sütun ekler,
+tekrar koşulabilir, hiçbir satırı değiştirmez). Kurumsal fatura istenmeyen
+siparişin INSERT'i bu sütunu hiç yazmaz: satır eskisiyle bayt bayt aynıdır.
+Kart reddedilip yeniden denenince eski bekleyen sipariş yalnız kurumsal
+fatura bilgisi de aynıysa yeniden kullanılır (`src/lib/checkout/reuse.ts`);
+değiştiyse yeni sipariş açılır.
+
+**Fatura:** plan (`planOrderInvoice`) siparişteki şirketi `buyer` olarak,
+fatura adresini `billing` olarak taşır (kolide de: koli teslimat adresine
+gider, fatura şirketin adresine kesilir). Tarama bunu kayda yazar
+(`buyerKind: "company"`, unvan, numara, vergi dairesi, il/ilçe/adres):
+panelin fatura kartı, listesi ve sihirbazı şirketi gösterir; TCKN'li alıcı
+"TCKN …" diye yazılır. Sihirbazda bir kişinin seçtiği alıcı
+(`requestedBy`) her zaman önce gelir; tarama onu ezmez. Sonrası §8'deki
+gibi: müşteri kaydı `vkn:<numara>` anahtarıyla, şirket olarak; satış
+faturası şirketin vergi numarası ve dairesiyle; kesinleştirirken
+`GET e_invoice_inboxes?filter[vkn]=<numara>`:
+
+| Kutu sorgusu | Sonuç |
+|---|---|
+| Kutu var (GİB'de e-Fatura kullanıcısı) | **e-Fatura** (`POST e_invoices`, TEMELFATURA, kutuya). Sitenin e-postası gitmez |
+| Kutu yok | **e-Arşiv**, alıcı şirket (vergi numarası, dairesi, adresi); PDF siparişteki e-postaya |
+| Paraşüt sorguyu reddetti (4xx, 429 hariç; ör. hesapta e-Fatura modülü yok) | **e-Arşiv**, hemen |
+| Geçici hata (yanıt yok, 5xx, 429) | Kayıt "yeniden denenecek" olur (5 dk, 15 dk sonra); **2** başarısız denemeden sonra (`INBOX_LOOKUP_RETRIES`) **e-Arşiv**. Fatura yasal süreye sorgu yüzünden takılmaz |
+| Oturum (anahtar) ya da çalıştırmanın süresi | Her yerdeki gibi: çalıştırma durur, kayıt sonra sürer |
+
+Sorgu düşünce günlüğe tek satır yazılır: `[earsiv] e-Fatura kutusu
+sorgulanamadı (durum=<HTTP>); e-Arşiv kesilecek fatura=<kayıt no>`. Vergi
+numarası, unvan, ad ve adres hiçbir günlüğe yazılmaz.
+
+**Kurumsal fatura istenmeyen sipariş:** hiçbir şey değişmedi. Kutu sorgusu
+yapılmaz; alıcı nihai tüketici (`11111111111`), e-Arşiv, PDF siparişteki
+e-postaya. Saklanan değer kuraldan geçmiyorsa (ör. kontrol hanesi yanlış)
+sipariş de böyle faturalanır: yarım dolu kurumsal fatura kesilmez.
+
+**Paraşüt'te gereken:** e-Fatura kesmek için Paraşüt hesabında **e-Fatura
+kullanıcılığı (GİB'e e-Fatura mükellefi kaydı ve Paraşüt'te e-Fatura
+modülü)** açık olmalı. Kapalıysa kutu sorgusu ya da `e_invoices` reddedilir:
+sorgu reddi yukarıdaki gibi e-Arşiv'e döner; kutu bulunup `e_invoices`
+reddedilirse kayıt hata verir ve 5 denemede "elle kesilecek" olur (kart
+Paraşüt'ün nedenini yazar). §8 (22 Eki) ile panel zaten e-Fatura kesebiliyor
+olmalıydı; canlıda bir e-Fatura kesildiği bu değişiklikte doğrulanmadı
+(canlı Paraşüt'e deneme faturası kesilmez).
+
+**Sınanması:** `npm run test:efatura` (`tests/efatura/`, CI'da değil):
+sahte Paraşüt ve bellekte veritabanıyla e-Fatura / e-Arşiv dallanması
+(kayıtlı şirket, TCKN'li şahıs şirketi, taslak modu, kayıtlı olmayan şirket,
+sorgu reddi, geçici hata ve iki denemeden sonra e-Arşiv, yanıtsız sorgudan
+sonra e-Fatura, kurumsal alan yok, bozuk saklı değer, `{}`, sihirbazın
+önceliği), VKN / TCKN ve alan kuralları, web formu, kart yeniden denemesi,
+plan, mobil sözleşme (eski gövde aynen kabul, yeni alanın iletileri).
+Göç: `npm run test:goc` (gerçek Postgres'e karşı da).
+
+**10 Aralık:** bu değişiklik Paraşüt bağlantısına dokunmaz (§0). Asil
+yönetim panelinden anahtar alınıyor; panel bağlantısı tanımlıyken zorunlu
+Paraşüt değişkeni yalnız `PARASUT_COMPANY_ID`. 10 Aralık 00:00'dan sonra
+parola yolu kodda hiç kullanılmaz, bu yüzden `PARASUT_USERNAME` /
+`PARASUT_PASSWORD` silinince e-Arşiv ve e-Fatura **durmaz**. Durdurabilecek
+olan panelin Paraşüt bağlantısının düşmesidir (Faturalar → "Paraşüt
+bağlantısını sına").

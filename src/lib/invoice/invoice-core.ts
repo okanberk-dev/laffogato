@@ -20,6 +20,7 @@ import {
 } from "@/lib/utils/kdv";
 
 import { parseDistrictCity, stripPhones } from "./address-core";
+import { isValidTaxNumber, orderCorporateInvoice } from "./corporate";
 import { isValidVkn } from "./vkn";
 
 // ─── Vocabulary ────────────────────────────────────────────────────────────
@@ -165,10 +166,11 @@ export interface InvoiceRow {
 }
 
 /**
- * Who an invoice is cut to: a final consumer (the automation's only buyer,
- * TCKN placeholder) or a company a person named in the order's invoice
- * wizard (legal title, 10-digit VKN, tax office). A company registered as
- * an e-Fatura user gets an e-Fatura; anyone else an e-Arşiv.
+ * Who an invoice is cut to: a final consumer (TCKN placeholder) or a
+ * company: one a person named in the order's invoice wizard (legal title,
+ * 10-digit VKN, tax office) or one the customer named at checkout (EF1:
+ * a 10-digit VKN, or a sole proprietor's 11-digit TCKN). A company
+ * registered as an e-Fatura user gets an e-Fatura; anyone else an e-Arşiv.
  */
 export type InvoiceBuyer =
   | { kind: "consumer" }
@@ -188,7 +190,7 @@ export function buyerOf(
     row &&
     row.buyerKind === "company" &&
     row.buyerTitle.trim() &&
-    isValidVkn(row.buyerTaxNumber) &&
+    isValidTaxNumber(row.buyerTaxNumber) &&
     row.buyerTaxOffice.trim()
   ) {
     return {
@@ -199,6 +201,51 @@ export function buyerOf(
     };
   }
   return { kind: "consumer" };
+}
+
+/**
+ * Who an order's invoice goes to: the buyer a person set in the order's
+ * invoice wizard (`requestedBy`) wins; else the company the customer named
+ * at checkout (EF1, the plan's `buyer`); else what the row carries.
+ */
+export function invoiceBuyerFor(
+  row:
+    | Pick<
+        InvoiceRow,
+        | "buyerKind"
+        | "buyerTitle"
+        | "buyerTaxNumber"
+        | "buyerTaxOffice"
+        | "requestedBy"
+      >
+    | null
+    | undefined,
+  plan: Pick<InvoicePlan, "buyer"> | null | undefined,
+): InvoiceBuyer {
+  if (!row?.requestedBy && plan?.buyer?.kind === "company") return plan.buyer;
+  return buyerOf(row);
+}
+
+/**
+ * The buyer's e-Fatura inbox lookup failed this many times before (EF1): a
+ * passing fault (no answer, 5xx, 429) retries the row like any other
+ * failure until then, after which the invoice is an e-Arşiv as before, so
+ * the lookup never holds an invoice up to its legal deadline.
+ */
+export const INBOX_LOOKUP_RETRIES = 2;
+
+/**
+ * What a failed `e_invoice_inboxes` lookup means: `retry` (try the row
+ * again later) or `archive` (cut an e-Arşiv now). Paraşüt refusing the
+ * lookup (a 4xx other than 429: no e-Fatura module on the account, a
+ * number it rejects) will not get better by waiting.
+ */
+export function inboxLookupFallback(
+  status: number,
+  attempts: number,
+): "retry" | "archive" {
+  const passing = status === 0 || status === 429 || status >= 500;
+  return passing && attempts < INBOX_LOOKUP_RETRIES ? "retry" : "archive";
 }
 
 // ─── Fixed rules ───────────────────────────────────────────────────────────
@@ -414,6 +461,11 @@ export interface InvoiceOrder {
   shippedAt?: string;
   completedAt?: string;
   carrier?: string;
+  /**
+   * The corporate invoice asked for at checkout (EF1, `./corporate.ts`);
+   * absent or `{}` on every other order.
+   */
+  invoiceBuyer?: unknown;
 }
 
 /** A payment row as the plan reads it. */
@@ -433,6 +485,12 @@ export interface InvoicePlan {
   reason: string;
   manualCode: ManualCode | "";
   billing: BillingAddress | null;
+  /**
+   * The company the customer named at checkout (EF1); absent when the
+   * order asked for no corporate invoice. A buyer a person set in the
+   * order's invoice wizard wins over it (run.ts `planPatch`).
+   */
+  buyer?: InvoiceBuyer;
 }
 
 /** Whether a payment provider is one the site invoices by itself. */
@@ -511,10 +569,21 @@ export function planOrderInvoice(input: OrderPlanInput): InvoicePlan | null {
   }
   const route = routeOf(order);
   const label = `#${order.orderNo}`;
+  const corporate = orderCorporateInvoice(order);
   const base = {
     route,
     sourceLabel: label,
     amountMinor: Math.max(0, Math.round(order.totalMinor)),
+    ...(corporate
+      ? {
+          buyer: {
+            kind: "company" as const,
+            title: corporate.title,
+            taxNumber: corporate.taxNumber,
+            taxOffice: corporate.taxOffice,
+          },
+        }
+      : {}),
   };
   const manual = (
     code: ManualCode,
@@ -617,7 +686,17 @@ export function planOrderInvoice(input: OrderPlanInput): InvoicePlan | null {
     );
   }
 
-  let billing: BillingAddress | null = input.billingOverride ?? null;
+  // A person's address first, then the billing address the customer gave
+  // with a corporate invoice at checkout, then the order's own text.
+  let billing: BillingAddress | null =
+    input.billingOverride ??
+    (corporate
+      ? {
+          city: corporate.city,
+          district: corporate.district,
+          address: stripPhones(corporate.address).slice(0, 500),
+        }
+      : null);
   if (route === "parcel") {
     if (!deliveredAt) {
       return {
