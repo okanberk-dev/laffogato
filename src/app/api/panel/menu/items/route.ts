@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { listAuditLogs, safeAudit } from "@/lib/admin/audit";
 import {
   getBranchAvailability,
-  writeBranchAvailability,
+  listNotListedRows,
+  writeBranchNotListed,
 } from "@/lib/admin/menu-availability";
 import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
@@ -17,8 +18,12 @@ import {
   type MenuCategoryKey,
   type MenuItemPanelView,
 } from "@/lib/admin/store";
-import { HOME_BRANCH } from "@/lib/panel/branches";
-import { itemAtBranch } from "@/lib/panel/menu-availability-core";
+import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
+import {
+  itemAtBranch,
+  listedBranches,
+  notListedByItem,
+} from "@/lib/panel/menu-availability-core";
 import {
   branchesClosedAtOpen,
   findSameName,
@@ -61,17 +66,21 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * marker moves.
  *
  * The item is the home branch's (29 Kas 2026): right after it opens, every
- * other branch the site knows gets its own "Tükendi" row
- * (`writeBranchAvailability`, the signed write's own; drafts too, so the
- * site putting a draft on the menu later does not put it on sale there).
- * Each statement commits on its own (src/lib/db/index.ts), so these follow
- * the insert rather than share its transaction. A row that is not written
- * leaves the item open: it is logged and the answer says
- * `otherBranchesClosed: false` (that branch's till closes it itself).
- * A repeat (200) writes no row.
+ * other branch the site knows gets a row saying the item is not on its
+ * menu (S3, 30 Kas 2026: `listed` false, `writeBranchNotListed`; until then
+ * a "Tükendi" row, which filled that branch's sold-out list). Drafts too,
+ * so the site putting a draft on the menu later does not put it on sale
+ * there. That branch's till still opens it with its own "Satışa aç", which
+ * lists it there (route.ts). Each statement commits on its own
+ * (src/lib/db/index.ts), so these follow the insert rather than share its
+ * transaction. A row that is not written leaves the item listed there: it
+ * is logged and the answer says `otherBranchesClosed: false` (that branch's
+ * till closes it itself). The audit row names the branches written
+ * (`closedBranches`, as before). A repeat (200) writes no row.
  *
  * `item` is the read's shape for the home branch, the panel's own read,
- * content fields included (S2: the rate in force, the photo's address).
+ * content fields included (S2: the rate in force, the photo's address) and
+ * the item's branches (S3: `listed`, `branches`).
  * Signed like the menu route (karaoke-sync-core.ts). No panel key: 503.
  * Bad, missing or stale signature: 401. Body over 4 KB: 413.
  */
@@ -87,10 +96,11 @@ function deny(status: number, error: string, extra: object = {}) {
 
 /** An item in the read's shape, as the home branch (the panel's read) sees it. */
 async function homeShape(item: MenuItemPanelView) {
-  const [row, settings, images] = await Promise.all([
+  const [row, settings, images, notListed] = await Promise.all([
     getBranchAvailability(item.id, HOME_BRANCH),
     getSettings(),
     listMenuImagesForPanel(item.id),
+    listNotListedRows([item.id]),
   ]);
   return toPanelMenuItem(
     itemAtBranch(item, row),
@@ -98,6 +108,10 @@ async function homeShape(item: MenuItemPanelView) {
     {
       taxRatePct: menuItemTaxRate(item, settings.taxRates),
       image: images.get(item.id) ?? null,
+      branches: listedBranches(
+        siteBranches(process.env),
+        notListedByItem(notListed).get(item.id),
+      ),
     },
   );
 }
@@ -214,8 +228,9 @@ export async function POST(request: Request) {
     (settings) => settings.taxRates,
     () => null,
   );
-  // A new item has no branch row: as the home branch reads it. No photo
-  // either (`image: ""` above).
+  // A new item has no row at home: as the home branch reads it. No photo
+  // either (`image: ""` above). Its branches: every one but those just
+  // written not listed.
   const item = toPanelMenuItem(
     itemAtBranch(created, null),
     MENU_CATEGORY_LABELS[created.categoryKey] ?? created.categoryKey,
@@ -226,6 +241,7 @@ export async function POST(request: Request) {
           ? created.taxRatePct
           : null,
       image: null,
+      branches: listedBranches(siteBranches(process.env), closed.branches),
     },
   );
   return answer(
@@ -236,11 +252,11 @@ export async function POST(request: Request) {
 }
 
 /**
- * The new item's "Tükendi" at every branch but home (`branchesClosedAtOpen`):
- * one insert per branch, none read first (a new item has no row). Never
- * throws: a branch whose row is not written is logged and the item stays
- * on sale there. `all`: every branch's row is written; `branches`: those
- * that were.
+ * The new item off every branch's menu but home's (`branchesClosedAtOpen`;
+ * S3: not listed, no longer a "Tükendi"): one insert per branch, none read
+ * first (a new item has no row). Never throws: a branch whose row is not
+ * written is logged and the item stays on sale there. `all`: every
+ * branch's row is written; `branches`: those that were.
  */
 async function closeAtOtherBranches(
   id: string,
@@ -250,13 +266,7 @@ async function closeAtOtherBranches(
   const results = await Promise.all(
     wanted.map(async (branch) => {
       try {
-        const written = await writeBranchAvailability(
-          id,
-          branch,
-          false,
-          actor,
-          null,
-        );
+        const written = await writeBranchNotListed(id, branch, actor);
         if (written.ok) return branch;
         console.error(
           `[panel-menu] ${id} not closed at ${branch} (${written.reason})`,

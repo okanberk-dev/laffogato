@@ -88,11 +88,17 @@ export interface MenuListRow {
    * list's "Satışta / Tükendi" is the menu's own flag, every branch at once.
    */
   soldOutAt?: string[];
+  /**
+   * The branches whose menu does not have the item at all (S3, 30 Kas
+   * 2026: an item the köşk's panel opened for Tuzla, at Marina), by name.
+   */
+  notListedAt?: string[];
 }
 
 export function toMenuListRow(
   item: AdminMenuItem,
   soldOutAt: readonly string[] = [],
+  notListedAt: readonly string[] = [],
 ): MenuListRow {
   return {
     id: item.id,
@@ -105,6 +111,7 @@ export function toMenuListRow(
     isActive: item.isActive,
     sortOrder: item.sortOrder,
     ...(soldOutAt.length > 0 ? { soldOutAt: [...soldOutAt] } : {}),
+    ...(notListedAt.length > 0 ? { notListedAt: [...notListedAt] } : {}),
   };
 }
 

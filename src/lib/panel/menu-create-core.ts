@@ -29,11 +29,12 @@ import { PANEL_MENU_ACTOR_MAX, PANEL_MENU_NAME_MAX } from "./menu-link-core";
  * the item, `created: false`.
  *
  * The item is the home branch's (Tuzla's, the app's and the web's): every
- * other branch the site knows gets it closed ("Tükendi", its own
- * `menu_item_availability` row) as it opens (`branchesClosedAtOpen`). The
- * owner, 29 Kas 2026: each branch adds its own products, and only the
- * Tuzla köşk follows the site and the app. Another branch's till opens it
- * with its own "Satışa aç" if it sells it.
+ * other branch the site knows gets it off its menu (its own
+ * `menu_item_availability` row, not listed since 30 Kas 2026, S3; a
+ * "Tükendi" before) as it opens (`branchesClosedAtOpen`). The owner,
+ * 29 Kas 2026: each branch adds its own products, and only the Tuzla köşk
+ * follows the site and the app. Another branch's till opens it with its own
+ * "Satışa aç" if it sells it, which lists it there.
  *
  * Pure: the route and the tests share it.
  */
@@ -138,8 +139,9 @@ export function findSameName<T extends { name: string }>(
 }
 
 /**
- * The branches an item the panel opens is closed at: every branch the site
- * knows (`SITE_BRANCHES`) but the home branch, in that order.
+ * The branches an item the panel opens is not listed at (S3; closed with a
+ * "Tükendi" until 30 Kas 2026): every branch the site knows
+ * (`SITE_BRANCHES`) but the home branch, in that order.
  */
 export function branchesClosedAtOpen(
   env: Record<string, string | undefined>,

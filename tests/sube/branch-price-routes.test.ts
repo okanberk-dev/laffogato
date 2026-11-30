@@ -22,6 +22,7 @@ const store = vi.hoisted(() => ({
 const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
   writeBranchAvailability: vi.fn(),
 }));
 const prices = vi.hoisted(() => ({
@@ -133,6 +134,7 @@ beforeEach(() => {
     id === latte.id ? latte : id === cake.id ? cake : null,
   );
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   availability.getBranchAvailability.mockResolvedValue(null);
   store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
   panelImages.listMenuImagesForPanel.mockResolvedValue(new Map());
@@ -190,6 +192,9 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       desc: null,
       allergens: [],
       tags: [],
+      // Kalemin şubeleri (S3, 30 Kas 2026): içerik alanlarının ardında.
+      listed: true,
+      branches: ["tuzla", "marina"],
     });
     expect(byId.get("mnu-0059")).toMatchObject({
       priceMinor: 18000,
@@ -230,6 +235,9 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       desc: null,
       allergens: [],
       tags: [],
+      // Kalemin şubeleri (S3, 30 Kas 2026): içerik alanlarının ardında.
+      listed: true,
+      branches: ["tuzla", "marina"],
     });
     expect(body).not.toHaveProperty("nextPriceAt");
     // Satırlar beyaz listeden: yazanın adı gitmez.

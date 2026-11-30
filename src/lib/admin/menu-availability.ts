@@ -12,6 +12,11 @@ import type { BranchAvailability } from "@/lib/panel/menu-availability-core";
  * Every write here expires `pub:menu` (src/lib/cache/tags.ts): the site's
  * menu, the app's /menu and the table's QR menu re-read, the köşk's panel is
  * pinged (`menu.changed`) and LafPOS's menu marker moves.
+ *
+ * `listed` (30 Kas 2026, S3; db/migrations/20261130140000_menu_item_listed.sql):
+ * whether the branch's menu has the item at all. The signed write leaves
+ * every row it writes listed (opening an item there lists it there); only
+ * the panel's open writes a not listed row (`writeBranchNotListed`).
  */
 
 function checkErr(error: DbError | null, ctx: string): void {
@@ -25,6 +30,7 @@ function toRow(raw: Record<string, unknown>): BranchAvailability {
     isActive: raw.isActive !== false,
     updatedAt: String(raw.updatedAt ?? ""),
     updatedBy: String(raw.updatedBy ?? ""),
+    listed: raw.listed !== false,
   };
 }
 
@@ -46,6 +52,25 @@ export async function listBranchAvailability(
   const { data, error } = await query;
   checkErr(error, "menuAvailability.list");
   return new Map(rowsOf(data).map((r) => [r.menuItemId, r]));
+}
+
+/**
+ * The not listed rows (S3), of `ids` when given: few (an item the panel
+ * opened, at every branch but home), read beside a branch's own rows for
+ * the panel's `branches`.
+ */
+export async function listNotListedRows(
+  ids?: readonly string[],
+): Promise<BranchAvailability[]> {
+  if (ids && ids.length === 0) return [];
+  let query = getDb()
+    .from(TABLES.menuItemAvailability)
+    .select("*")
+    .eq("listed", false);
+  if (ids) query = query.in("menuItemId", [...ids]);
+  const { data, error } = await query;
+  checkErr(error, "menuAvailability.notListed");
+  return rowsOf(data);
 }
 
 /** Every branch's rows (the site panel's menu list). */
@@ -79,7 +104,8 @@ export async function getBranchAvailability(
  * (`seen`): null inserts one (another write that inserted first wins:
  * "stale"), a row updates it only while it still holds `seen.isActive` and
  * `seen.updatedAt`. "gone": the item no longer exists (the row's foreign
- * key). The answer is the row as written.
+ * key). The answer is the row as written, listed: a write that opens an
+ * item at a branch that did not list it lists it there.
  */
 export async function writeBranchAvailability(
   menuItemId: string,
@@ -98,6 +124,7 @@ export async function writeBranchAvailability(
     isActive,
     updatedAt: now.toISOString(),
     updatedBy: updatedBy.slice(0, 120),
+    listed: true,
   };
   const db = getDb();
   if (!seen) {
@@ -113,13 +140,46 @@ export async function writeBranchAvailability(
       isActive: row.isActive,
       updatedAt: row.updatedAt,
       updatedBy: row.updatedBy,
+      listed: true,
     })
     .eq("menuItemId", menuItemId)
     .eq("branch", branch)
     .eq("isActive", seen.isActive)
     .eq("updatedAt", seen.updatedAt)
+    .eq("listed", seen.listed !== false)
     .select("menuItemId");
   checkErr(error, "menuAvailability.update");
   const moved = ((data as unknown[] | null) ?? []).length > 0;
   return moved ? { ok: true, row } : { ok: false, reason: "stale" };
+}
+
+/**
+ * The panel's open (POST /api/panel/menu/items): a new item is not on
+ * `branch`'s menu (S3). Inserts the row, none read first (a new item has
+ * none): not listed, its "Satışta" left open, so the branch listing it later
+ * puts it on sale there. "stale": a row is already there; "gone": the item
+ * no longer exists.
+ */
+export async function writeBranchNotListed(
+  menuItemId: string,
+  branch: string,
+  updatedBy: string,
+  now: Date = new Date(),
+): Promise<
+  | { ok: true; row: BranchAvailability }
+  | { ok: false; reason: "stale" | "gone" }
+> {
+  const row: BranchAvailability = {
+    menuItemId,
+    branch,
+    isActive: true,
+    updatedAt: now.toISOString(),
+    updatedBy: updatedBy.slice(0, 120),
+    listed: false,
+  };
+  const { error } = await getDb().from(TABLES.menuItemAvailability).insert(row);
+  if (error?.code === "23505") return { ok: false, reason: "stale" };
+  if (error?.code === "23503") return { ok: false, reason: "gone" };
+  checkErr(error, "menuAvailability.notListed.insert");
+  return { ok: true, row };
 }

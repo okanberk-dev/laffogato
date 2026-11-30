@@ -103,7 +103,8 @@ import {
  * A digest of the menu as `branch`'s till reads it from `GET
  * /api/panel/menu`: every item's panel columns (its `updatedAt` moves on
  * every write of the item, photo and text included), the branch's own
- * availability rows and (23 Kas 2026) its own price rows, future ones too:
+ * availability rows (and, since 30 Kas 2026, whether each lists the item)
+ * and (23 Kas 2026) its own price rows, future ones too:
  * a row the panel writes for tomorrow moves the till's marker now, and the
  * read the till then makes tells it when to sync again (`nextPriceAt`).
  * Another branch's row is not in it. A branch without price rows (the home
@@ -139,8 +140,15 @@ async function branchMenuDigest(branch: string): Promise<string> {
         i.sortOrder,
         i.updatedAt,
       ]),
+    // A not listed row (S3) says so; a listed one digests as before, so a
+    // menu with none digests as it did.
     branch: [...rows.values()]
-      .map((r) => ({ id: r.menuItemId, isActive: r.isActive, at: r.updatedAt }))
+      .map((r) => ({
+        id: r.menuItemId,
+        isActive: r.isActive,
+        at: r.updatedAt,
+        ...(r.listed === false ? { listed: false } : {}),
+      }))
       .sort(byId),
     ...(priceRows.length > 0 ? { prices: priceRows } : {}),
   });

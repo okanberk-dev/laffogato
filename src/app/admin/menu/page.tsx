@@ -38,7 +38,10 @@ import {
   type AdminMenuItem,
 } from "@/lib/admin/store";
 import { branchLabel, siteBranches } from "@/lib/panel/branches";
-import { soldOutBranches } from "@/lib/panel/menu-availability-core";
+import {
+  notListedBranches,
+  soldOutBranches,
+} from "@/lib/panel/menu-availability-core";
 import { menuItemTaxRate } from "@/lib/utils/kdv";
 
 export const metadata = { title: "Admin · Kafe Menüsü" };
@@ -88,18 +91,18 @@ export default async function AdminMenuPage({ searchParams }: PageProps) {
           limit: QUICK_LOOK_CHANGES,
         })
       : null;
-  // Each branch's own "Tükendi" beside the menu's flag
-  // (src/lib/panel/menu-availability-core.ts).
+  // Each branch's own "Tükendi" beside the menu's flag, and the branches
+  // whose menu does not have the item (S3; src/lib/panel/
+  // menu-availability-core.ts).
   const branches = siteBranches(process.env);
-  const items = all.map((it) =>
-    toMenuListRow(
+  const items = all.map((it) => {
+    const rows = availability.filter((r) => r.menuItemId === it.id);
+    return toMenuListRow(
       it,
-      soldOutBranches(
-        availability.filter((r) => r.menuItemId === it.id),
-        branches,
-      ).map(branchLabel),
-    ),
-  );
+      soldOutBranches(rows, branches).map(branchLabel),
+      notListedBranches(rows, branches).map(branchLabel),
+    );
+  });
   const filters = parseFilters(view, FIELDS);
   const tab = parseMenuTab(view);
   const list = menuList(items, {

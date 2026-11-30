@@ -4,6 +4,7 @@ import { safeAudit } from "@/lib/admin/audit";
 import {
   getBranchAvailability,
   listBranchAvailability,
+  listNotListedRows,
   writeBranchAvailability,
 } from "@/lib/admin/menu-availability";
 import {
@@ -50,9 +51,16 @@ import {
   type BranchPriceRow,
   type BranchPriceWrite,
 } from "@/lib/panel/branch-prices-core";
-import { chooseBranch, HOME_BRANCH, splitBranch } from "@/lib/panel/branches";
+import {
+  chooseBranch,
+  HOME_BRANCH,
+  siteBranches,
+  splitBranch,
+} from "@/lib/panel/branches";
 import {
   itemAtBranch,
+  listedBranches,
+  notListedByItem,
   planAvailabilityWrite,
   type BranchAvailability,
 } from "@/lib/panel/menu-availability-core";
@@ -130,6 +138,16 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  * older fields, `version` stays 1 (menu-link-core `PANEL_MENU_VERSION`).
  * The write takes none of them.
  *
+ * The item's branches since 30 Kas 2026 (S3, Ş-E3; menu-availability-core.ts):
+ * every item of the read and of every write answer also carries `listed`
+ * (whether the read's branch has it on its menu at all; false is not sold
+ * there and not a "Tükendi") and `branches` (the site's branches that list
+ * it, `SITE_BRANCHES` order). After the content fields, `version` 1. The
+ * write takes neither (`listed` in the body is a 400, the schema is
+ * strict). A write that opens an item at a branch that does not list it
+ * lists it there (the till's "Satışa aç" on an item the panel opened for
+ * Tuzla, as before S3).
+ *
  * Server to server, no cookie: signed with the shared `KARAOKE_SYNC_SECRET`
  * like the karaoke route (CLAUDE.md rule 7), or by LafPOS, the café's till,
  * with its own `LAFPOS_SYNC_SECRET` (signed-callers.ts, docs/LAFPOS.md):
@@ -154,17 +172,21 @@ type BranchView = MenuItemPanelView & { onMenu: boolean };
 
 /**
  * What a read resolves for the content fields (S2): the settings' KDV
- * rates and the photo addresses, id → address.
+ * rates and the photo addresses, id → address; and for the item's branches
+ * (S3): the site's branches and, by item, those that do not list it.
  */
 interface ReadContent {
   rates: TaxRates;
   images: ReadonlyMap<string, string>;
+  known: readonly string[];
+  notListed: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 function contentOf(item: BranchView, content: ReadContent): PanelMenuContent {
   return {
     taxRatePct: menuItemTaxRate(item, content.rates),
     image: content.images.get(item.id) ?? null,
+    branches: listedBranches(content.known, content.notListed.get(item.id)),
   };
 }
 
@@ -202,7 +224,7 @@ async function readAtBranch(
   id: string,
   branch: string,
 ): Promise<AtBranch | null> {
-  const [item, row, prices, settings, images] = await Promise.all([
+  const [item, row, prices, settings, images, notListed] = await Promise.all([
     getMenuItemForPanel(id),
     getBranchAvailability(id, branch),
     branch === HOME_BRANCH
@@ -210,13 +232,19 @@ async function readAtBranch(
       : listBranchPrices(branch, [id]),
     getSettings(),
     listMenuImagesForPanel(id),
+    listNotListedRows([id]),
   ]);
   return item
     ? {
         view: itemAtBranch(item, row),
         row,
         prices,
-        content: { rates: settings.taxRates, images },
+        content: {
+          rates: settings.taxRates,
+          images,
+          known: siteBranches(process.env),
+          notListed: notListedByItem(notListed),
+        },
       }
     : null;
 }
@@ -249,21 +277,29 @@ export async function GET(request: Request) {
     // The panel's columns only: never the photos (up to 2 MB each), only
     // their addresses (menu-panel-images.ts). The branch's own prices (none
     // at home); the panel gets every branch's. The settings for the rate in
-    // force (S2).
-    const [all, rows, branchPrices, settings, images] = await Promise.all([
-      listMenuItemsForPanel(),
-      listBranchAvailability(branch),
-      caller === "panel"
-        ? listBranchPrices()
-        : home
-          ? Promise.resolve([] as BranchPriceRow[])
-          : listBranchPrices(branch),
-      getSettings(),
-      listMenuImagesForPanel(),
-    ]);
+    // force (S2). The not listed rows of every branch, few, for each
+    // item's `branches` (S3).
+    const [all, rows, branchPrices, settings, images, notListed] =
+      await Promise.all([
+        listMenuItemsForPanel(),
+        listBranchAvailability(branch),
+        caller === "panel"
+          ? listBranchPrices()
+          : home
+            ? Promise.resolve([] as BranchPriceRow[])
+            : listBranchPrices(branch),
+        getSettings(),
+        listMenuImagesForPanel(),
+        listNotListedRows(),
+      ]);
     items = all.map((item) => itemAtBranch(item, rows.get(item.id)));
     priceRows = branchPrices;
-    content = { rates: settings.taxRates, images };
+    content = {
+      rates: settings.taxRates,
+      images,
+      known: siteBranches(process.env),
+      notListed: notListedByItem(notListed),
+    };
   } catch (err) {
     console.error("[panel-menu] menu could not be read", err);
     return deny(503, "unavailable");
@@ -428,10 +464,13 @@ export async function POST(request: Request) {
       );
       if (!next) return await staleOrGone(change.id, branch);
     }
+    // The reopen also lists the item at the branch (S3).
     const rowTo =
       availability.kind === "branch"
         ? availability.isActive
-        : availability.kind === "reopen" && row && !row.isActive
+        : availability.kind === "reopen" &&
+            row &&
+            (!row.isActive || row.listed === false)
           ? true
           : null;
     if (rowTo !== null) {
@@ -454,6 +493,7 @@ export async function POST(request: Request) {
       ...view,
       ...prices,
       ...(isActive !== undefined ? { isActive } : {}),
+      ...(rowTo !== null ? { listed: true } : {}),
     };
     await safeAudit({
       action: "update",

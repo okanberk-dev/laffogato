@@ -24,6 +24,7 @@ const store = vi.hoisted(() => ({
 const calls = vi.hoisted(() => ({ listOpenTableCalls: vi.fn() }));
 const availability = vi.hoisted(() => ({
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
 }));
 // Şube fiyatı (23 Kas 2026): Marina'nın menü özeti ve `?branch=marina` menüsü
 // şubenin satırlarını da okur; Tuzla'nın (ana şube) okuması okumaz.
@@ -187,6 +188,7 @@ beforeEach(() => {
   store.listMenuItemsForPanel.mockResolvedValue([MENU_ITEM]);
   store.getSettings.mockResolvedValue({ taxRates: { cafe: 10 } });
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   branchPrices.listBranchPrices.mockResolvedValue([]);
   store.listOrderAlertRows.mockResolvedValue([]);
   auth.getAdminSession.mockResolvedValue({

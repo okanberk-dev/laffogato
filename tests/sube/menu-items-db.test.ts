@@ -7,7 +7,8 @@ import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 // `POST /api/panel/menu/items`): sitenin kendi `createMenuItem`'ı, olay
 // kaydındaki `requestId` ile tekrar, açılan kalemin panelin okumasında,
 // uygulamanın menüsünde ve sitenin menüsünde görünmesi; kalem ana şubenin
-// (Tuzla): Marina'da kapalı doğar (okuma, `?branch=marina` menüsü, masa QR'ı).
+// (Tuzla): Marina'da listesiz doğar (S3; okuma, `?branch=marina` menüsü,
+// masa QR'ı).
 //
 //   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/laf_test npm run test:sube
 //
@@ -201,10 +202,10 @@ describe.skipIf(!local)("panelden kalem açma, gerçek Postgres", () => {
     expect(site.dessert?.items.map((i) => i.name)).not.toContain(draftName);
   });
 
-  it("kalem Marina'da kapalı doğar: şubenin satırı, imzalı okuma, ?branch=marina menüsü, masa QR'ı", async () => {
+  it("kalem Marina'da listesiz doğar (S3): şubenin satırı, imzalı okuma, ?branch=marina menüsü, masa QR'ı", async () => {
     const rows = (
       await pool.query(
-        `select a.branch, a."isActive", a."updatedBy", m.name
+        `select a.branch, a."isActive", a.listed, a."updatedBy", m.name
            from public.menu_item_availability a
            join public.menu_items m on m.id = a."menuItemId"
           where m.name = any($1)
@@ -212,13 +213,21 @@ describe.skipIf(!local)("panelden kalem açma, gerçek Postgres", () => {
         [[name, draftName]],
       )
     ).rows;
-    // Taslak da kapalı; Tuzla'nın satırı yok (satışta).
+    // Taslak da; Tuzla'nın satırı yok (satışta). S3'ten (30 Kas 2026) beri
+    // satır Tükendi değil, listesiz (Marina'nın Tükenenler'i dolmaz).
     // Adın sırasıyla: "Deneme Latte …", "Deneme Taslak …".
     expect(rows).toEqual([
-      { branch: "marina", isActive: false, updatedBy: "panel:Selin", name },
       {
         branch: "marina",
-        isActive: false,
+        isActive: true,
+        listed: false,
+        updatedBy: "panel:Selin",
+        name,
+      },
+      {
+        branch: "marina",
+        isActive: true,
+        listed: false,
         updatedBy: "panel:Selin",
         name: draftName,
       },
@@ -236,8 +245,15 @@ describe.skipIf(!local)("panelden kalem açma, gerçek Postgres", () => {
     expect(await readAt("?branch=marina")).toMatchObject({
       isActive: false,
       onMenu: true,
+      listed: false,
+      branches: ["tuzla"],
     });
-    expect(await readAt("")).toMatchObject({ isActive: true, onMenu: true });
+    expect(await readAt("")).toMatchObject({
+      isActive: true,
+      onMenu: true,
+      listed: true,
+      branches: ["tuzla"],
+    });
     // Marina'nın kasası kendi anahtarıyla da kapalı okur.
     const till = await (
       await GET(signed(LAFPOS_KEY, "GET", "/api/panel/menu"))

@@ -34,6 +34,7 @@ const store = vi.hoisted(() => ({
 const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
   writeBranchAvailability: vi.fn(),
 }));
 const prices = vi.hoisted(() => ({
@@ -86,6 +87,8 @@ const OLD_FIELDS = [
   "updatedAt",
 ];
 const CONTENT_FIELDS = ["taxRatePct", "image", "desc", "allergens", "tags"];
+/** The item's branches (S3, 30 Kas 2026), after the content fields. */
+const S3_FIELDS = ["listed", "branches"];
 
 /** A photo uploaded before the R2 move: a data URL of a realistic size. */
 const DATA_PHOTO = `data:image/webp;base64,${"QUJD".repeat(50_000)}`;
@@ -165,6 +168,7 @@ beforeEach(() => {
       : new Map([...IMAGES].filter(([itemId]) => itemId === id)),
   );
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   availability.getBranchAvailability.mockResolvedValue(null);
   prices.listBranchPrices.mockResolvedValue([]);
   audit.safeAudit.mockResolvedValue(true);
@@ -218,6 +222,9 @@ describe("GET /api/panel/menu: içerik alanları", () => {
       // The list's own order (src/lib/menu/allergens.ts), not the row's.
       allergens: ["gluten", "sut"],
       tags: ["signature", "iced"],
+      // Kalemin şubeleri (S3, 30 Kas 2026; tests/sube/menu-listed.test.ts).
+      listed: true,
+      branches: ["tuzla", "marina"],
     });
   });
 
@@ -457,18 +464,22 @@ describe("yanıt boyutu: eski ve yeni (150 kalem)", () => {
         toPanelMenuItem(item, item.categoryKey, {
           taxRatePct: menuItemTaxRate(item, { menu: 10 }),
           image,
+          branches: ["tuzla", "marina"],
         }),
       ),
       store.MENU_CATEGORY_KEYS,
     );
+    // S2's measure, without the item's branches (S3; measured in
+    // tests/sube/menu-listed.test.ts).
+    const without = (fields: readonly string[]) =>
+      items.map((item) => {
+        const copy: Record<string, unknown> = { ...item };
+        for (const field of fields) delete copy[field];
+        return copy;
+      });
     // The old answer: the same items without the five fields.
-    const old = items.map((item) => {
-      const copy: Record<string, unknown> = { ...item };
-      for (const field of CONTENT_FIELDS) delete copy[field];
-      return copy;
-    });
-    const before = responseBytes(old);
-    const after = responseBytes(items);
+    const before = responseBytes(without([...CONTENT_FIELDS, ...S3_FIELDS]));
+    const after = responseBytes(without(S3_FIELDS));
     console.log(
       `[S2 boyut] 150 kalem: eski ${before} B, yeni ${after} B, fark +${after - before} B (x${(after / before).toFixed(2)})`,
     );

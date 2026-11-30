@@ -39,13 +39,17 @@ interface AuditRow {
 const db = vi.hoisted(() => ({
   items: [] as Row[],
   audit: [] as AuditRow[],
-  /** `menu_item_availability`: one branch's "Satışta / Tükendi" per item. */
+  /**
+   * `menu_item_availability`: one branch's "Satışta / Tükendi" per item and,
+   * since S3 (30 Kas 2026), whether the branch lists it.
+   */
   rows: [] as Array<{
     menuItemId: string;
     branch: string;
     isActive: boolean;
     updatedAt: string;
     updatedBy: string;
+    listed: boolean;
   }>,
   seq: 100,
 }));
@@ -77,6 +81,8 @@ const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
   writeBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
+  writeBranchNotListed: vi.fn(),
 }));
 const branchPrices = vi.hoisted(() => ({
   listBranchPrices: vi.fn(),
@@ -244,10 +250,34 @@ beforeEach(() => {
         isActive,
         updatedAt: "2026-11-29T10:00:00.000Z",
         updatedBy,
+        listed: true,
       };
       db.rows.push(row);
       return { ok: true, row };
     },
+  );
+  // S3: the open writes "not listed" rows; the read lists them.
+  availability.writeBranchNotListed.mockImplementation(
+    async (menuItemId: string, branch: string, updatedBy: string) => {
+      if (
+        db.rows.some((r) => r.menuItemId === menuItemId && r.branch === branch)
+      ) {
+        return { ok: false, reason: "stale" };
+      }
+      const row = {
+        menuItemId,
+        branch,
+        isActive: true,
+        updatedAt: "2026-11-29T10:00:00.000Z",
+        updatedBy,
+        listed: false,
+      };
+      db.rows.push(row);
+      return { ok: true, row };
+    },
+  );
+  availability.listNotListedRows.mockImplementation(async (ids?: string[]) =>
+    db.rows.filter((r) => !r.listed && (!ids || ids.includes(r.menuItemId))),
   );
   branchPrices.listBranchPrices.mockResolvedValue([]);
   store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });
@@ -333,6 +363,10 @@ describe("POST /api/panel/menu/items: kim açabilir", () => {
         desc: null,
         allergens: [],
         tags: [],
+        // Kalemin şubeleri (S3, 30 Kas 2026): Tuzla'da listeli, yalnız
+        // Tuzla'nın menüsünde.
+        listed: true,
+        branches: ["tuzla"],
       },
     });
     expect(store.createMenuItem).toHaveBeenCalledTimes(1);
@@ -666,7 +700,7 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
 });
 
 describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
-  it("açılan kalem öteki şubede kapalı doğar, ana şubede açık", async () => {
+  it("açılan kalem öteki şubede listesiz doğar (S3; Tükendi değil), ana şubede açık", async () => {
     const { POST } = await import("@/app/api/panel/menu/items/route");
     const { GET } = await import("@/app/api/panel/menu/route");
     const res = await POST(post(PANEL_KEY, open()));
@@ -675,13 +709,13 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
     expect(body.otherBranchesClosed).toBe(true);
     // Yanıttaki kalem ana şubenin: satışta.
     expect(body.item).toMatchObject({ isActive: true, onMenu: true });
-    expect(availability.writeBranchAvailability).toHaveBeenCalledTimes(1);
-    expect(availability.writeBranchAvailability).toHaveBeenCalledWith(
+    // S3 (30 Kas 2026): "Tükendi" satırı değil, listesiz satır.
+    expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
+    expect(availability.writeBranchNotListed).toHaveBeenCalledTimes(1);
+    expect(availability.writeBranchNotListed).toHaveBeenCalledWith(
       "mnu-0101",
       "marina",
-      false,
       "panel:Selin",
-      null,
     );
     const itemIn = async (path: string) => {
       const read = await (
@@ -692,26 +726,31 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
     expect(await itemIn("/api/panel/menu?branch=marina")).toMatchObject({
       isActive: false,
       onMenu: true,
+      listed: false,
+      branches: ["tuzla"],
     });
     expect(await itemIn("/api/panel/menu")).toMatchObject({
       isActive: true,
       onMenu: true,
+      listed: true,
+      branches: ["tuzla"],
     });
   });
 
-  it("sitenin bildiği her öteki şube kapanır (SITE_BRANCHES)", async () => {
+  it("sitenin bildiği her öteki şubede listesiz (SITE_BRANCHES)", async () => {
     process.env.SITE_BRANCHES = "tuzla,marina,kadikoy";
     const { POST } = await import("@/app/api/panel/menu/items/route");
     const res = await POST(post(PANEL_KEY, open()));
     expect(res.status).toBe(201);
-    expect(db.rows.map((r) => [r.branch, r.isActive])).toEqual([
-      ["marina", false],
-      ["kadikoy", false],
+    expect((await res.json()).item.branches).toEqual(["tuzla"]);
+    expect(db.rows.map((r) => [r.branch, r.listed, r.isActive])).toEqual([
+      ["marina", false, true],
+      ["kadikoy", false, true],
     ]);
     expect(db.audit[0].payload.closedBranches).toEqual(["marina", "kadikoy"]);
   });
 
-  it("onMenu:false taslakta da öteki şubeler kapalı", async () => {
+  it("onMenu:false taslakta da öteki şubelerde listesiz", async () => {
     const { POST } = await import("@/app/api/panel/menu/items/route");
     const res = await POST(post(PANEL_KEY, open({ onMenu: false })));
     expect(res.status).toBe(201);
@@ -720,7 +759,7 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
       expect.objectContaining({
         menuItemId: "mnu-0101",
         branch: "marina",
-        isActive: false,
+        listed: false,
       }),
     ]);
   });
@@ -730,16 +769,17 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
     expect((await POST(post(PANEL_KEY, open()))).status).toBe(201);
     const again = await POST(post(PANEL_KEY, open()));
     expect(again.status).toBe(200);
-    expect(await again.json()).not.toHaveProperty("otherBranchesClosed");
-    expect(availability.writeBranchAvailability).toHaveBeenCalledTimes(1);
+    const repeat = await again.json();
+    expect(repeat).not.toHaveProperty("otherBranchesClosed");
+    // Tekrarın kalemi de şubelerini okur (S3).
+    expect(repeat.item).toMatchObject({ listed: true, branches: ["tuzla"] });
+    expect(availability.writeBranchNotListed).toHaveBeenCalledTimes(1);
     expect(db.rows).toHaveLength(1);
   });
 
   it("satır yazılamazsa kalem yine açılmış sayılır: 201, otherBranchesClosed false, günlükte", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    availability.writeBranchAvailability.mockRejectedValueOnce(
-      new Error("down"),
-    );
+    availability.writeBranchNotListed.mockRejectedValueOnce(new Error("down"));
     const { POST } = await import("@/app/api/panel/menu/items/route");
     const res = await POST(post(PANEL_KEY, open()));
     expect(res.status).toBe(201);
@@ -752,9 +792,11 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
     );
     expect(audit.safeAudit).toHaveBeenCalledTimes(1);
     expect(db.audit[0].payload.closedBranches).toEqual([]);
+    // Satır yazılmadı: kalem Marina'da da listeli (bugünkü gibi satışta).
+    expect(body.item.branches).toEqual(["tuzla", "marina"]);
 
     // Satır bu arada yazılmış (stale): yine false, kalem açık.
-    availability.writeBranchAvailability.mockResolvedValueOnce({
+    availability.writeBranchNotListed.mockResolvedValueOnce({
       ok: false,
       reason: "stale",
     });
@@ -769,7 +811,7 @@ describe("POST /api/panel/menu/items: kalem ana şubenin (29 Kas 2026)", () => {
     const { POST } = await import("@/app/api/panel/menu/items/route");
     const res = await POST(post(PANEL_KEY, open()));
     expect((await res.json()).otherBranchesClosed).toBe(true);
-    expect(availability.writeBranchAvailability).not.toHaveBeenCalled();
+    expect(availability.writeBranchNotListed).not.toHaveBeenCalled();
   });
 });
 

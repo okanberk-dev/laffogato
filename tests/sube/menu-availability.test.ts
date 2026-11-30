@@ -17,12 +17,14 @@ const row = (
   branch: string,
   isActive: boolean,
   updatedAt = "2026-11-21T10:00:00.000Z",
+  listed = true,
 ): BranchAvailability => ({
   menuItemId: "mnu-0042",
   branch,
   isActive,
   updatedAt,
   updatedBy: "lafpos:Selin",
+  listed,
 });
 
 const item = {
@@ -43,9 +45,14 @@ describe("bir şubede satılır mı", () => {
       ...item,
       isActive: false,
       onMenu: true,
+      listed: true,
       updatedAt: "2026-11-21T10:00:00.000Z",
     });
-    expect(itemAtBranch(item, undefined)).toEqual({ ...item, onMenu: true });
+    expect(itemAtBranch(item, undefined)).toEqual({
+      ...item,
+      onMenu: true,
+      listed: true,
+    });
   });
 
   it("listeden yalnız o şubede satılanlar kalır", () => {

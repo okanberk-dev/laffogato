@@ -29,6 +29,7 @@ const calls = vi.hoisted(() => ({
 const availability = vi.hoisted(() => ({
   getBranchAvailability: vi.fn(),
   listBranchAvailability: vi.fn(),
+  listNotListedRows: vi.fn(),
   writeBranchAvailability: vi.fn(),
 }));
 // Şube fiyatı (23 Kas 2026): satır yok, fiyat taban (tests/sube/branch-price-routes.test.ts).
@@ -101,6 +102,7 @@ beforeEach(() => {
   store.listPanelTillPaidOrderIds.mockResolvedValue(new Set());
   calls.listOpenTableCalls.mockResolvedValue([]);
   availability.listBranchAvailability.mockResolvedValue(new Map());
+  availability.listNotListedRows.mockResolvedValue([]);
   availability.getBranchAvailability.mockResolvedValue(null);
   branchPrices.listBranchPrices.mockResolvedValue([]);
   store.getSettings.mockResolvedValue({ taxRates: { menu: 10 } });

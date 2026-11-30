@@ -140,7 +140,7 @@ function Price({ it, row = false }: { it: MenuListRow; row?: boolean }) {
 function StatusBadge({
   it,
 }: {
-  it: Pick<MenuListRow, "isActive" | "soldOutAt">;
+  it: Pick<MenuListRow, "isActive" | "soldOutAt" | "notListedAt">;
 }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -156,6 +156,13 @@ function StatusBadge({
             </Badge>
           ))
         : null}
+      {/* A branch whose menu does not have the item at all (the köşk's
+          panel opened it for Tuzla): not sold there, not a "Tükendi". */}
+      {(it.notListedAt ?? []).map((branch) => (
+        <Badge key={`yok-${branch}`} tone="neutral">
+          {branch}: menüde yok
+        </Badge>
+      ))}
     </span>
   );
 }
