@@ -435,14 +435,14 @@ describe("parola yedeği", () => {
   });
 
   it("parola bilgileri yoksa yedek yok; panel bağlantısı yoksa ve parola varsa parola", async () => {
-    const noPassword = config({
+    const panelOnly = config({
       KARAOKE_SYNC_SECRET: SECRET,
       PANEL_URL: PANEL,
       PARASUT_COMPANY_ID: COMPANY,
     });
     const f = fake();
     f.panel.push(json(503, { error: "not_connected" }));
-    const err = await client(f, noPassword)
+    const err = await client(f, panelOnly)
       .accessToken()
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ParasutPanelTokenError);
