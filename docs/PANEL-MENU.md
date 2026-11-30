@@ -329,12 +329,35 @@ görünüm (`toPanelMenuItem`).
 | `allergens` | TGK Ek-1 alerjen grupları, `src/lib/menu/allergens.ts` anahtarları, o listenin sırasıyla | `normalizeMenuAllergens` | `[]`. **Dikkat:** "henüz girilmedi" (`null`) ile "hiçbiri yok" (`[]`) burada ayrılmaz; müşteri menüsü ve uygulama ayırır |
 | `tags` | Uygulamanın etiketleri (`signature`, `new`, `iced`, `nuts`) | Sütun olduğu gibi (metin olmayan atılır) | `[]` |
 
+**Ayarda menü oranı değişince ping.** Kendi oranı olmayan kalemin
+`taxRatePct`'i Ayarlar › Vergi'nin menü oranıdır; o oran değişince hiçbir
+kalemin `updatedAt`'i oynamaz ve ayar yazımı `pub:site`'ı düşürür,
+`pub:menu`'yü değil, yani veri katmanının kancası ping atmaz.
+Bu yüzden `updateSettings` (`src/lib/admin/store.ts`, ayarların tek yazım
+yolu) kayıttan önce ve sonra menü oranını `menuItemTaxRate` ile okur ve
+**yalnız o oran gerçekten değiştiyse** var olan `menu.changed` pingini
+atar (`pingPanelMenu`). Aynı oranla kayıt, ürün ya da karaoke oranı ve
+başka ayar alanları ping atmaz; etiket haritası ve kasaların menü işareti
+(`readPosMenuMarker`, yalnız `pub:menu`) değişmedi. Ping en iyi çabadır:
+hata verirse kayıt durur; kaçarsa panel bir sonraki kendi çekmesinde
+(sayfa açılışı, günlük iş, elle eşitleme) yeni oranı alır. Kayıttan önceki
+oran okunamazsa kayıt sürer ve ping yine gider
+(`tests/sube/settings-menu-rate-ping.test.ts`).
+
 **Görselin verisi veritabanından da çıkmaz.** Okuma sık (panelin her pingi,
 iki kasanın okuması) ve R2'ye taşınmamış fotoğraf satırda 2 MB'a kadar data
 URL'dir (26 Kas 2026'da Neon'un aktarım kotası bunlarla doldu;
 `docs/GORSEL-DEPOSU.md`). `src/lib/admin/menu-panel-images.ts` iki küçük
-sorgu atar: adres olarak saklananları (`http…`, `/…`) okur; data URL
-taşıyanların yalnız kimliğini ve `updatedAt`'ini. Damga (id, `updatedAt`)
+sorgu atar: adres olarak saklananları (`/…`, `h…`/`H…`: `http(s)`'in her
+yazılışı) okur; data URL taşıyanların (`data:image/…`) yalnız kimliğini ve
+`updatedAt`'ini. Üç süzgeç de büyük-küçük harfe **duyarlı** `LIKE`'tır
+(veri katmanının `.like()`'ı), `ILIKE` değil: UTF8 veritabanında `ILIKE`
+eşleştirmeden önce bütün değeri küçük harfe çevirir, yani her okuma her
+data URL'i baştan sona üç kez okurdu (yerel Postgres 16'da 25 × 164 KB
+data URL'le iki sorgu ~62 ms, `LIKE` ile ~2 ms; aynı satırlar). `data:image/`
+öneki her yazımda küçük harfle yazılır ve her okuyucu onu küçük harfle tanır
+(`isDataImage`); `HTTPS://…` gibi büyük harfli adres de `H%` ile gelir,
+`panelImageAddress` adres olmayanı atar. Damga (id, `updatedAt`)
 başına bir kez okunur ve Data Cache'te kalır (`presentationCache`; fotoğraf
 kaydı `updatedAt`'i değiştirir, anahtar da değişir; günlük `revalidate`
 güvenlik ağı). Önbellek kapalıyken (`LAF_DATA_CACHE=off`, testler) her okuma

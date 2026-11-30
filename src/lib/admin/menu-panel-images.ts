@@ -33,10 +33,29 @@ import { menuImagePath } from "./image-url";
  * uploaded photos, one row each, as the customer menu always does.
  */
 
+/*
+ * All three filters are case-sensitive LIKE, never ILIKE (inceleme, 30 Kas
+ * 2026): on a UTF8 database ILIKE lower()s the whole value before matching,
+ * so every panel and LafPOS read lower-cased each stored data URL in full,
+ * three times (measured on Postgres 16 with 25 photos of 164 KB: 41 ms
+ * against 0.3 ms). A case-sensitive prefix stops at the first byte.
+ *
+ * - `data:image/%`: every writer stores it in lower case and every reader
+ *   tells it by the lower-case prefix (`isDataImage`, `parseMenuImage` in
+ *   src/app/admin/menu/actions.ts, image-bytes.ts), so LIKE picks exactly
+ *   the rows the customer menu serves as `/gorsel/menu/…`.
+ * - `/%`: no letter to fold.
+ * - an http(s) URL: the admin form keeps the case it was typed in
+ *   (`/^https:\/\//i`), so `HTTPS://…` can be in a row. `h%` or `H%` is a
+ *   superset of every casing of `http` and never a data URL (`d…`);
+ *   `panelImageAddress` then keeps only a site path or an http(s) URL.
+ */
+
 /** A photo stored as an address: read as it is. */
 const STORED_AS_ADDRESS: readonly AnyOfCondition[] = [
-  { column: "image", op: "ilike", value: "http%" },
-  { column: "image", op: "ilike", value: "/%" },
+  { column: "image", op: "like", value: "/%" },
+  { column: "image", op: "like", value: "h%" },
+  { column: "image", op: "like", value: "H%" },
 ];
 
 /** A photo uploaded before the R2 move: a data URL in the row. */
@@ -75,7 +94,7 @@ export async function listMenuImagesForPanel(
   let uploaded = sb
     .from(TABLES.menuItems)
     .select<{ id: string; updatedAt: string }>("id, updatedAt")
-    .ilike("image", STORED_AS_DATA);
+    .like("image", STORED_AS_DATA);
   if (id !== undefined) {
     addresses = addresses.eq("id", id);
     uploaded = uploaded.eq("id", id);

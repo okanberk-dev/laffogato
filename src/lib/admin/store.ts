@@ -33,6 +33,7 @@ import {
   type BranchPriceRow,
 } from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
+import { pingPanelMenu } from "@/lib/panel/menu-ping";
 import {
   itemsSoldAtBranch,
   soldAtBranch,
@@ -6689,13 +6690,54 @@ export async function updateSettings(
 ): Promise<AdminSettings> {
   await ensureSeed();
   const sb = getDb();
+  const menuRateBefore =
+    input.taxRates === undefined ? undefined : await readMenuRate();
   check(
     await sb
       .from(TABLES.settings)
       .upsert({ id: "main", ...input }, { onConflict: "id" }),
     "updateSettings",
   );
-  return getSettings();
+  const after = await getSettings();
+  if (menuRateBefore !== undefined) {
+    pingIfMenuRateMoved(menuRateBefore, after.taxRates);
+  }
+  return after;
+}
+
+/**
+ * The rate a menu item without its own rate is sold at
+ * (`menuItemTaxRate`): the panel read's `taxRatePct` for each such item
+ * (docs/PANEL-MENU.md "İçerik alanları"). Null when it cannot be read: the
+ * save goes on, and the change is then pinged as if it moved.
+ */
+async function readMenuRate(): Promise<number | null> {
+  try {
+    return menuItemTaxRate({}, (await getSettings()).taxRates);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tells the köşk's panel the menu changed when the settings' menu rate did
+ * (S2 inceleme, 30 Kas 2026). That rate is in the panel read, but a
+ * settings write expires `pub:site`, not `pub:menu`, so the data layer's
+ * hook (src/lib/db/index.ts) sends no `menu.changed` for it and no item's
+ * `updatedAt` moves. Only here, only for that rate: the tag map and the
+ * tills' menu marker stay as they are. The ping never throws, and a lost
+ * one costs the panel's next pull, never the save.
+ */
+function pingIfMenuRateMoved(
+  before: number | null,
+  rates: AdminSettings["taxRates"],
+): void {
+  try {
+    if (before !== null && menuItemTaxRate({}, rates) === before) return;
+    pingPanelMenu();
+  } catch (err) {
+    console.error("[menu] the panel could not be told the rate moved", err);
+  }
 }
 
 // ─── Dashboard stats ──────────────────────────────────────────────────────

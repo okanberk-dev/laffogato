@@ -39,7 +39,16 @@ function quoteColumnList(columns: string): string {
 }
 
 export type FilterOp =
-  "eq" | "neq" | "ieq" | "in" | "gte" | "lt" | "ilike" | "foldLike" | "any";
+  | "eq"
+  | "neq"
+  | "ieq"
+  | "in"
+  | "gte"
+  | "lt"
+  | "like"
+  | "ilike"
+  | "foldLike"
+  | "any";
 
 export interface Filter {
   op: FilterOp;
@@ -57,7 +66,7 @@ export interface Filter {
  */
 export interface AnyOfCondition {
   column: string;
-  op: "eq" | "ieq" | "ilike" | "foldLike" | "gte";
+  op: "eq" | "ieq" | "like" | "ilike" | "foldLike" | "gte";
   value: unknown;
 }
 
@@ -170,6 +179,7 @@ function condition(f: Filter, bag: ParamBag): string {
         if (
           c.op !== "eq" &&
           c.op !== "ieq" &&
+          c.op !== "like" &&
           c.op !== "ilike" &&
           c.op !== "foldLike" &&
           c.op !== "gte"
@@ -204,6 +214,14 @@ function condition(f: Filter, bag: ParamBag): string {
       // can never be chosen for one, so every such lookup was a sequential
       // scan. `lower(col) = lower($1)` matches the index expression exactly.
       return `lower(${col}) = lower(${bag.add(f.value)})`;
+    case "like":
+      // Case-sensitive: compared byte by byte and given up at the first
+      // mismatch, so a prefix pattern costs the same on a 2 MB value as on
+      // a short one. ILIKE lower()s the whole value first (UTF8 database):
+      // the panel's photo lists filter rows that hold data URLs
+      // (src/lib/admin/menu-panel-images.ts), and every read lower-cased
+      // each of them in full.
+      return `${col} LIKE ${bag.add(f.value)}`;
     case "ilike":
       return `${col} ILIKE ${bag.add(f.value)}`;
     case "foldLike": {

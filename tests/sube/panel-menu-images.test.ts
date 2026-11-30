@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { imageVersion } from "@/lib/admin/image-bytes";
 import { menuImagePath, servedImage } from "@/lib/admin/image-url";
+import { compile, type Filter as SqlFilter } from "@/lib/db/sql";
 
 // Panelin okumasındaki görsel adresleri (S2, 30 Kas 2026;
 // src/lib/admin/menu-panel-images.ts): liste sorguları data URL'i
@@ -10,7 +11,7 @@ import { menuImagePath, servedImage } from "@/lib/admin/image-url";
 // bellekte taklit.
 
 interface Filter {
-  op: "eq" | "ilike" | "any";
+  op: "eq" | "like" | "ilike" | "any";
   column?: string;
   value: unknown;
 }
@@ -21,14 +22,20 @@ const fake = vi.hoisted(() => ({
   cache: new Map<string, unknown>(),
 }));
 
-function like(value: string, pattern: string): boolean {
-  const prefix = pattern.replace(/%$/, "").toLowerCase();
-  return value.toLowerCase().startsWith(prefix);
+// Postgres' LIKE is case-sensitive, ILIKE is not; the module only uses
+// prefix patterns.
+function like(value: string, pattern: string, fold: boolean): boolean {
+  const prefix = pattern.replace(/%$/, "");
+  return fold
+    ? value.toLowerCase().startsWith(prefix.toLowerCase())
+    : value.startsWith(prefix);
 }
 
 function matches(row: Record<string, string>, f: Filter): boolean {
   if (f.op === "eq") return row[f.column!] === f.value;
-  if (f.op === "ilike") return like(row[f.column!] ?? "", String(f.value));
+  if (f.op === "like" || f.op === "ilike") {
+    return like(row[f.column!] ?? "", String(f.value), f.op === "ilike");
+  }
   return (f.value as Filter[]).some((c) => matches(row, c));
 }
 
@@ -39,6 +46,10 @@ vi.mock("@/lib/db", () => {
     constructor(private readonly columns: string) {}
     eq(column: string, value: unknown) {
       this.filters.push({ op: "eq", column, value });
+      return this;
+    }
+    like(column: string, value: string) {
+      this.filters.push({ op: "like", column, value });
       return this;
     }
     ilike(column: string, value: string) {
@@ -96,6 +107,7 @@ vi.mock("@/lib/cache/presentation", () => ({
 const DATA_PHOTO = `data:image/webp;base64,${"QUJD".repeat(50_000)}`;
 const R2_PHOTO =
   "https://pub-0123456789abcdef.r2.dev/img/6f1c2a9d3b40e1a2.webp";
+const UPPER_PHOTO = "HTTPS://CDN.EXAMPLE.COM/MENU/MOCHA.WEBP";
 
 beforeEach(() => {
   fake.queries.length = 0;
@@ -118,6 +130,21 @@ beforeEach(() => {
       image: "data:text/html,<b>x</b>",
       updatedAt: "2026-11-21T08:00:00.000Z",
     },
+    // The admin form keeps an https URL's case (`/^https:\/\//i`).
+    {
+      id: "mnu-0006",
+      image: UPPER_PHOTO,
+      updatedAt: "2026-11-21T08:00:00.000Z",
+    },
+    // No writer stores it; the customer menu would not serve it as a photo
+    // path (`isDataImage` is case-sensitive), so neither does the panel.
+    {
+      id: "mnu-0007",
+      image: `DATA:IMAGE/webp;base64,${"QUJD".repeat(50_000)}`,
+      updatedAt: "2026-11-21T08:00:00.000Z",
+    },
+    // Starts with h but is no address: read (a few bytes), then dropped.
+    { id: "mnu-0008", image: "hello", updatedAt: "2026-11-21T08:00:00.000Z" },
   ];
 });
 
@@ -133,6 +160,7 @@ describe("listMenuImagesForPanel", () => {
         menuImagePath("mnu-0002", imageVersion(DATA_PHOTO)),
       ),
       "mnu-0004": "/menu/latte.webp",
+      "mnu-0006": UPPER_PHOTO,
     });
     for (const address of map.values()) {
       expect(address.startsWith("data:")).toBe(false);
@@ -152,7 +180,9 @@ describe("listMenuImagesForPanel", () => {
     for (const q of lists) expect(q.bytes).toBeLessThan(1000);
     // The uploaded photo's list query names its id and stamp time only.
     expect(
-      lists.filter((q) => q.filters.some((f) => f.op === "ilike")),
+      lists.filter((q) =>
+        q.filters.some((f) => f.op === "like" && f.value === "data:image/%"),
+      ),
     ).toEqual(
       Array(3).fill(expect.objectContaining({ columns: "id, updatedAt" })),
     );
@@ -189,5 +219,57 @@ describe("listMenuImagesForPanel", () => {
       "mnu-0001": R2_PHOTO,
     });
     expect(await listMenuImagesForPanel("mnu-0003")).toEqual(new Map());
+  });
+});
+
+// ILIKE lower()s the whole value before it matches (UTF8 database), so on a
+// row holding a 2 MB data URL even a prefix filter read all of it, three
+// times per panel read (inceleme, 30 Kas 2026). The list queries compile to
+// case-sensitive LIKE only.
+describe("liste sorgularının SQL'i", () => {
+  function sqlOf(filters: Filter[], columns: string) {
+    return compile({
+      kind: "select",
+      table: "menu_items",
+      columns,
+      filters: filters.map((f) => ({
+        op: f.op,
+        column: f.column ?? "",
+        value: f.value,
+      })) as SqlFilter[],
+      orders: [],
+      limit: null,
+      count: null,
+      head: false,
+    });
+  }
+
+  it("ILIKE yok; üç süzgeç de büyük-küçük harfe duyarlı LIKE", async () => {
+    const { listMenuImagesForPanel } =
+      await import("@/lib/admin/menu-panel-images");
+    await listMenuImagesForPanel();
+    const lists = fake.queries.filter((q) => q.columns !== "image");
+    expect(lists).toHaveLength(2);
+    const [addresses, uploaded] = lists.map((q) => sqlOf(q.filters, q.columns));
+    expect(addresses.text).toBe(
+      'SELECT "id", "image" FROM "menu_items" WHERE ' +
+        '("image" LIKE $1 OR "image" LIKE $2 OR "image" LIKE $3)',
+    );
+    expect(addresses.params).toEqual(["/%", "h%", "H%"]);
+    expect(uploaded.text).toBe(
+      'SELECT "id", "updatedAt" FROM "menu_items" WHERE "image" LIKE $1',
+    );
+    expect(uploaded.params).toEqual(["data:image/%"]);
+    for (const q of [addresses, uploaded]) {
+      expect(q.text).not.toMatch(/ILIKE/i);
+    }
+  });
+
+  it("data URL'li satır adres sorgusuna hiç düşmez (büyük harfle yazılmışı da)", async () => {
+    const { listMenuImagesForPanel } =
+      await import("@/lib/admin/menu-panel-images");
+    await listMenuImagesForPanel();
+    const addresses = fake.queries.find((q) => q.columns === "id, image")!;
+    expect(addresses.bytes).toBeLessThan(1000);
   });
 });
