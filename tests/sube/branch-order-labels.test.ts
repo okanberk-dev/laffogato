@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -23,6 +26,7 @@ import { MARINA_BRANCH } from "@/lib/seo/branches";
 // e-postası, yönetimdeki rozet ve yeni sipariş uyarısı şubeyi söyler
 // ("Tuzla · Masa 4" / "Marina · Masa 4"); Marina'nın saati tek kaynaktan.
 
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TUZLA_DAY = { open: "09:00", close: "01:00", closed: false };
 const TUZLA: WeeklyHours = {
   mon: { ...TUZLA_DAY },
@@ -196,6 +200,13 @@ describe("yeni sipariş uyarısı", () => {
 });
 
 describe("Marina'nın saati tek kaynaktan", () => {
+  it("branches.ts yorumlarındaki dosya yolları var", () => {
+    const src = readFileSync(join(ROOT, "src/lib/seo/branches.ts"), "utf8");
+    const paths = [...src.matchAll(/src\/[\w./-]+\.tsx?/g)].map((m) => m[0]);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const p of paths) expect(existsSync(join(ROOT, p)), p).toBe(true);
+  });
+
   it("kart satırı ve sipariş saati aynı sayılar", () => {
     expect(MARINA_BRANCH.hoursLabel).toBe(
       `${MARINA_BRANCH.dailyHours?.open} - ${MARINA_BRANCH.dailyHours?.close}`,

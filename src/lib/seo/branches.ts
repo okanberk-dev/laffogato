@@ -34,8 +34,8 @@ export interface SiteBranch {
   /**
    * The same hours as data, every day ("HH:MM"; a close not later than the
    * open runs past midnight, as in `settings.weeklyHours`). A table order at
-   * this branch is taken only within them (src/lib/mobile/branch-hours.ts,
-   * 1 Ara 2026): the Tuzla köşk's hours and its "Şimdi açık / kapalı" do not
+   * this branch is taken only within them (src/lib/mobile/venue.ts
+   * `branchClosedForOrder`, enforced in `placeAppOrder`; 1 Ara 2026): the Tuzla köşk's hours and its "Şimdi açık / kapalı" do not
    * reach another branch. Absent until known.
    */
   dailyHours?: { open: string; close: string };
