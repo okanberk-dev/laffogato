@@ -14,8 +14,7 @@ import {
 } from "@/lib/invoice/corporate";
 import {
   buyerOf,
-  inboxLookupFallback,
-  INBOX_LOOKUP_RETRIES,
+  inboxLookupError,
   invoiceBuyerFor,
   isValidVkn,
   planOrderInvoice,
@@ -342,19 +341,12 @@ describe("the stored value and the invoice plan", () => {
 });
 
 describe("a failed e-Fatura inbox lookup", () => {
-  it("Paraşüt refusing it (4xx other than 429) is an e-Arşiv at once", () => {
-    for (const status of [400, 401, 403, 404, 422]) {
-      expect(inboxLookupFallback(status, 0)).toBe("archive");
-    }
-  });
-
-  it("a passing fault (no answer, 429, 5xx) retries, then is an e-Arşiv", () => {
-    for (const status of [0, 429, 500, 502, 503]) {
-      expect(inboxLookupFallback(status, 0)).toBe("retry");
-      expect(inboxLookupFallback(status, INBOX_LOOKUP_RETRIES - 1)).toBe(
-        "retry",
-      );
-      expect(inboxLookupFallback(status, INBOX_LOOKUP_RETRIES)).toBe("archive");
-    }
+  it("says why the invoice waits and what the person does, with the HTTP status only (no number, no title)", () => {
+    const text = inboxLookupError(403);
+    expect(text).toContain("e-Fatura kutusu sorgulanamadı (Paraşüt durum=403)");
+    expect(text).toContain("bilinmeden fatura kesilmez");
+    expect(text).not.toMatch(/\d{10}/);
+    // Fits the row's 500-character note with the attempts prefix.
+    expect(`5 denemede kesilemedi. Son hata: ${text}`.length).toBeLessThan(500);
   });
 });

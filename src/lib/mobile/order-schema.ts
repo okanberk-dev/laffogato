@@ -337,7 +337,8 @@ const orderFields = {
     .optional(),
   /**
    * The order's invoice to a company (EF1, §3); see `corporateInvoiceSchema`.
-   * Accepted and ignored on the preview, which posts the same basket.
+   * The preview posts the same basket and checks it the same way (a bad or
+   * half-typed value is a 400 there too); it does not change the price.
    */
   corporateInvoice: corporateInvoiceSchema,
 };

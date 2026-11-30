@@ -428,8 +428,9 @@ yasal son günü yine teslimden 7 gündür, geçmişse kart kırmızı yazar. Ka
 siparişi sihirbazdan istenince teslimi ya da 3 saati beklemez.
 
 **e-Fatura mı e-Arşiv mi:** kesinleştirme anında şirketin VKN'si Paraşüt'e
-sorulur (`GET e_invoice_inboxes?filter[vkn]=`, her seferinde; kayıt
-önbelleğe alınmaz, şirket her gün kaydolabilir):
+sorulur (`GET e_invoice_inbox_checks?tax_number=&issue_date=`, her
+seferinde; kayıt önbelleğe alınmaz, şirket her gün kaydolabilir ya da hesabını
+kapatabilir; 1 Aralık 2026'ya dek eski `e_invoice_inboxes` kullanılıyordu, §10):
 
 - **GİB'de e-Fatura kullanıcısı:** `POST e_invoices`, senaryo **TEMELFATURA**
   (`basic`; alıcı ticari faturadaki gibi reddedemez), alıcı kutusu en son
@@ -495,7 +496,7 @@ bölümdeki kod gerçeklerini `tests/earsiv-panel-records.test.ts` tutar.
 | `POST sales_invoices` | satış faturası (taslak) |
 | `GET sales_invoices/{id}?include=active_e_document`, `GET sales_invoices?filter[contact_id]=&filter[issue_date]=` | okuma; yanıtı kaybolan oluşturmayı arama |
 | `DELETE sales_invoices/{id}` | **yalnız resmileşmemiş taslak** (tutar tutmadı, "Taslağı yenile", alıcı değişti, sipariş kapsam dışı kaldı) |
-| `GET e_invoice_inboxes?filter[vkn]=` | yalnız kurumsal alıcıda (sihirbaz ya da ödemede istenen kurumsal fatura, §10), kesinleştirirken |
+| `GET e_invoice_inbox_checks?tax_number=&issue_date=` | yalnız kurumsal alıcıda (sihirbaz ya da ödemede istenen kurumsal fatura, §10), kesinleştirirken |
 | `POST e_archives` ya da `POST e_invoices` | resmileştirme |
 | `GET trackable_jobs/{id}` | resmileştirme işinin sonucu |
 | `GET e_archives/{id}/pdf`, `GET e_invoices/{id}/pdf` | PDF (e-posta, "Faturayı yazdır / indir", üye indirmesi) |
@@ -710,21 +711,45 @@ gider, fatura şirketin adresine kesilir). Tarama bunu kayda yazar
 panelin fatura kartı, listesi ve sihirbazı şirketi gösterir; TCKN'li alıcı
 "TCKN …" diye yazılır. Sihirbazda bir kişinin seçtiği alıcı
 (`requestedBy`) her zaman önce gelir; tarama onu ezmez. Sonrası §8'deki
-gibi: müşteri kaydı `vkn:<numara>` anahtarıyla, şirket olarak; satış
-faturası şirketin vergi numarası ve dairesiyle; kesinleştirirken
-`GET e_invoice_inboxes?filter[vkn]=<numara>`:
+gibi: müşteri kaydı `vkn:<numara>` anahtarıyla (VKN'de `company`, 11 haneli
+TCKN'de `person`, aşağıda); satış faturası şirketin vergi numarası ve
+dairesiyle; kesinleştirirken
+`GET e_invoice_inbox_checks?tax_number=<numara>&issue_date=<bugün>`:
 
 | Kutu sorgusu | Sonuç |
 |---|---|
 | Kutu var (GİB'de e-Fatura kullanıcısı) | **e-Fatura** (`POST e_invoices`, TEMELFATURA, kutuya). Sitenin e-postası gitmez |
-| Kutu yok | **e-Arşiv**, alıcı şirket (vergi numarası, dairesi, adresi); PDF siparişteki e-postaya |
-| Paraşüt sorguyu reddetti (4xx, 429 hariç; ör. hesapta e-Fatura modülü yok) | **e-Arşiv**, hemen |
-| Geçici hata (yanıt yok, 5xx, 429) | Kayıt "yeniden denenecek" olur (5 dk, 15 dk sonra); **2** başarısız denemeden sonra (`INBOX_LOOKUP_RETRIES`) **e-Arşiv**. Fatura yasal süreye sorgu yüzünden takılmaz |
+| Boş liste (kayıtlı değil, ya da hesabı o tarihte kapanmış TCKN) | **e-Arşiv**, alıcı şirket (vergi numarası, dairesi, adresi); PDF siparişteki e-postaya |
+| Sorgu sonuçsuz: her 4xx (ör. modül yok 403, hesabı kapanmış VKN 422) ve 5xx, 429, yanıt yok, liste olmayan ya da adressiz yanıt | **Ne e-Arşiv ne e-Fatura.** Kayıt "yeniden denenecek" olur (5, 15, 60, 180 dk), sorgu her denemede yeniden sorulur; **5** denemede "elle kesilecek" (`manualCode: attempts`). Panel satırı nedeni yazar: "e-Fatura kutusu sorgulanamadı (Paraşüt durum=…)", varsa Paraşüt'ün kendi nedeni |
 | Oturum (anahtar) ya da çalıştırmanın süresi | Her yerdeki gibi: çalıştırma durur, kayıt sonra sürer |
 
-Sorgu düşünce günlüğe tek satır yazılır: `[earsiv] e-Fatura kutusu
-sorgulanamadı (durum=<HTTP>); e-Arşiv kesilecek fatura=<kayıt no>`. Vergi
-numarası, unvan, ad ve adres hiçbir günlüğe yazılmaz.
+**Neden sorgu düşünce e-Arşiv yok (1 Aralık 2026, bağımsız inceleme):**
+iki e-Fatura kullanıcısı arasında e-Fatura zorunludur; e-Arşiv düzenlenmemiş
+sayılır (VUK 509 GT, VUK 353 özel usulsüzlük) ve alıcı KDV'yi indiremez. Bu
+yüzden yalnız Paraşüt'ün **başarılı** "kayıtlı değil" yanıtı e-Arşiv yapar.
+Bu, 22 Ekim'den beri sihirbazın davranışıdır (§8) ve sihirbazda şirket
+yapılmış siparişler için de aynen sürer. Yasal süre 7 gündür; 5 deneme
+yaklaşık 4,5 saat sürer, kalan süre kişinindir (panel son günü gösterir).
+
+**Uç (1 Aralık 2026):** Paraşüt `e_invoice_inboxes`'ı kullanımdan kaldırdı
+(devhub.parasut.com, `listEInvoiceInboxes` "kullanımdan kalktı"); yerine
+`e_invoice_inbox_checks` aynı kutuları döner ve GİB'in hesap kapatma
+listesini (UserTempList) belge tarihine göre uygular: hesabı kapanmış TCKN
+için boş liste (e-Arşiv), hesabı kapanmış VKN için 422 (kişiye). Parametre
+`tax_number` belgede "Alıcının VKN'si veya TCKN'si"; `issue_date` belgenin
+tarihidir (canlıda kesinleştirme bugünün tarihiyle olur).
+
+**TCKN (şahıs şirketi):** Paraşüt'ün müşteri kaydında `tax_number`
+"Vergi numarası/TC kimlik no", `contact_type` `person` ya da `company`;
+belge türü numaranın uzunluğuna bağlayan bir kural yazmaz, ad/soyad alanı
+yoktur (yalnız `name`). Güvenli taraf: 11 haneli numara `person` gönderilir
+(bugün her nihai tüketici e-Arşiv'i canlıda böyle kesiliyor), 10 haneli VKN
+`company` (§8). Canlıda henüz TCKN'li bir kurumsal fatura kesilmedi: ilkinin
+panelde kesildiği ve PDF'te unvanın doğru göründüğü denetlenmeli; Paraşüt
+reddederse kayıt 5 denemede kişiye kalır.
+
+Günlüğe vergi numarası, unvan, ad ve adres yazılmaz; kayıttaki neden yalnız
+HTTP durumunu ve Paraşüt'ün maskelenmiş nedenini taşır.
 
 **Kurumsal fatura istenmeyen sipariş:** hiçbir şey değişmedi. Kutu sorgusu
 yapılmaz; alıcı nihai tüketici (`11111111111`), e-Arşiv, PDF siparişteki
@@ -734,19 +759,19 @@ sipariş de böyle faturalanır: yarım dolu kurumsal fatura kesilmez.
 **Paraşüt'te gereken:** e-Fatura kesmek için Paraşüt hesabında **e-Fatura
 kullanıcılığı (GİB'e e-Fatura mükellefi kaydı ve Paraşüt'te e-Fatura
 modülü)** açık olmalı. Kapalıysa kutu sorgusu ya da `e_invoices` reddedilir:
-sorgu reddi yukarıdaki gibi e-Arşiv'e döner; kutu bulunup `e_invoices`
-reddedilirse kayıt hata verir ve 5 denemede "elle kesilecek" olur (kart
-Paraşüt'ün nedenini yazar). Sahip 30 Kasım'da hesapta e-Fatura modülünün
+iki durumda da kayıt yeniden denenir ve 5 denemede "elle kesilecek" olur
+(kart Paraşüt'ün nedenini yazar); kendiliğinden e-Arşiv kesilmez. Sahip 30 Kasım'da hesapta e-Fatura modülünün
 açık olduğunu bildirdi. §8 (22 Eki) ile panel zaten e-Fatura kesebiliyor
 olmalıydı; canlıda bir e-Fatura kesildiği bu değişiklikte doğrulanmadı
 (canlı Paraşüt'e deneme faturası kesilmez): ilk kurumsal siparişin faturası
 panelde e-Fatura olarak görünmeli.
 
-**Sınanması:** `npm run test:efatura` (`tests/efatura/`, CI'da değil):
+**Sınanması:** `npm run test:efatura` (`tests/efatura/`; CI'da da koşar, `test:parasut` ile):
 sahte Paraşüt ve bellekte veritabanıyla e-Fatura / e-Arşiv dallanması
 (kayıtlı şirket, TCKN'li şahıs şirketi, taslak modu, kayıtlı olmayan şirket,
-sorgu reddi, geçici hata ve iki denemeden sonra e-Arşiv, yanıtsız sorgudan
-sonra e-Fatura, kurumsal alan yok, bozuk saklı değer, `{}`, sihirbazın
+sonuçsuz sorgu (403, 422, 429, 503, yanıtsız, bozuk yanıt) e-Arşiv'e
+düşmez, 5 denemede kişiye; kapanmış VKN'nin nedeni; yanıtsız sorgudan sonra
+e-Fatura; sihirbazda şirket yapılmış sipariş, kurumsal alan yok, bozuk saklı değer, `{}`, sihirbazın
 önceliği), VKN / TCKN ve alan kuralları, web formu, kart yeniden denemesi,
 plan, mobil sözleşme (eski gövde aynen kabul, yeni alanın iletileri).
 Göç: `npm run test:goc` (gerçek Postgres'e karşı da).

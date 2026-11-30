@@ -7,7 +7,8 @@
 // billing address. The order keeps it (`orders."invoiceBuyer"`); the
 // invoice run cuts the order's invoice to that buyer: an e-Fatura when the
 // number is registered at GİB as an e-Fatura user (Paraşüt
-// `e_invoice_inboxes`), an e-Arşiv otherwise. An order without it is
+// `e_invoice_inbox_checks`), an e-Arşiv when it answers no; a lookup that
+// fails waits for a person, never an e-Arşiv (VUK 509 GT). An order without it is
 // invoiced exactly as before (final consumer).
 //
 // The browser checks with these functions as the customer types; the

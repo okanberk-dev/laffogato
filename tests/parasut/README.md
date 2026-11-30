@@ -3,7 +3,7 @@
 30 Kasım 2026'da PT1 için eklendi (`docs/EARSIV.md` §0). Paraşüt parolayla
 belirteç almayı (`grant_type=password`) 10 Aralık 2026'da kapatıyor; site
 erişim anahtarını Asil yönetim panelinin aracısından imzalı istekle alır.
-CI'da koşmaz. Veritabanı ve ağ yok: panel, Paraşüt'ün `/oauth/token`'ı ve
+CI'da da koşar (1 Aralık 2026'dan beri, `.github/workflows/ci.yml`). Veritabanı ve ağ yok: panel, Paraşüt'ün `/oauth/token`'ı ve
 veri API'si sahte `fetch` ile taklit edilir.
 
 ```bash

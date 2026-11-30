@@ -734,7 +734,10 @@ Kurallar:
 >   il → **400** `invalid_body`, Türkçe `message` (ör. "Vergi numarası geçersiz: …").
 >   Fatura kesilirken numara Paraşüt'e sorulur: GİB'de e-Fatura kullanıcısıysa **e-Fatura**
 >   (şirketin GİB kutusuna, sitenin e-postası gitmez), değilse **e-Arşiv** (PDF üyenin
->   e-postasına). `/orders/preview` alanı kabul eder ve yok sayar. Yanıtta yeni alan yok.
+>   e-postasına); sorgu sonuçsuz kalırsa fatura kendiliğinden kesilmez, personel keser.
+>   `/orders/preview` alanı **aynı kuralla denetler**: geçersiz ya da yarım değer orada da
+>   **400** `invalid_body` döner (fiyat hesabını etkilemez). Uygulama alanı kullanıcı formu
+>   bitirmeden önizlemeye göndermemeli. Yanıtta yeni alan yok.
 >   Kurallar web ödemesiyle aynı: `src/lib/invoice/corporate.ts`; site `docs/EARSIV.md` §10.
 > - `scheduledFor`: geçmiş (5 dk tolerans) ve 7 günden ileri → 400. `""`/`null` = en kısa sürede.
 > - Kafe + mağaza karışık sepet → 400 (teslimat türü ikisini birden karşılayamaz).

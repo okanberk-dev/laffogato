@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminOrder } from "@/lib/admin/store";
 import {
+  MAX_ATTEMPTS,
+  retryDelayMs,
   vatOfNet,
   type CarrierEntry,
   type InvoicePayment,
   type InvoiceRow,
 } from "@/lib/invoice/invoice-core";
+import { invoiceNoteText } from "@/lib/invoice/panel-core";
 import { ParasutError } from "@/lib/invoice/parasut-client";
 import {
   runInvoiceRowWith,
@@ -26,10 +29,12 @@ import type { KaraokeReservation } from "@/lib/mobile/karaoke-core";
  * tests removed on 16 Nov 2026 (`git show 5d777bb:tests/invoice-run.test.ts`).
  *
  * The branch: a company registered at GİB gets an e-Fatura (no mail of
- * ours); one that is not, an e-Arşiv with its tax number; a failed inbox
- * lookup an e-Arşiv too (at once when Paraşüt refuses it, after
- * INBOX_LOOKUP_RETRIES tries when it is a passing fault); an order without
- * a corporate invoice exactly what it was (no lookup, final consumer). No
+ * ours); one the lookup says is not, an e-Arşiv with its tax number. A
+ * lookup that fails (a refusal, a 5xx, no answer, an answer that is not a
+ * list) never becomes an e-Arşiv (VUK 509 GT): the row is tried again and,
+ * after MAX_ATTEMPTS, a person cuts it, the reason on the panel; the
+ * wizard's company buyer the same, as before EF1. An order without a
+ * corporate invoice is exactly what it was (no lookup, final consumer). No
  * tax number or title reaches a log line.
  */
 
@@ -268,9 +273,14 @@ class FakeParasut {
   inboxes = new Map<string, string>();
   /** Tax numbers the inbox lookup was asked about, in order. */
   inboxQueries: string[] = [];
+  inboxDates: string[] = [];
+  /** Paraşüt's own reason on a refused lookup (errors[0].detail). */
+  inboxFailDetail = "";
   /** The next N inbox lookups fail with this status (0: no answer). */
   inboxFailures = 0;
   inboxFailStatus = 503;
+  /** An answer that is not the usual list, for the next lookup. */
+  inboxRaw: unknown = undefined;
   /** Statuses each new job reports, poll after poll. */
   jobScript = ["running", "done"];
   jobErrors: string[] = [];
@@ -310,17 +320,25 @@ class FakeParasut {
   ): Promise<T | null> {
     events.push(`api:GET ${path.split("/")[0]}`);
     if (path === "products") return { data: [] } as T;
-    if (path === "e_invoice_inboxes") {
-      const vkn = String(query["filter[vkn]"] ?? "");
+    if (path === "e_invoice_inboxes") throw new Error("deprecated endpoint");
+    if (path === "e_invoice_inbox_checks") {
+      const vkn = String(query.tax_number ?? "");
       this.inboxQueries.push(vkn);
+      this.inboxDates.push(String(query.issue_date ?? ""));
       if (this.inboxFailures > 0) {
         this.inboxFailures -= 1;
         throw new ParasutError(
           this.inboxFailStatus === 0
-            ? "Paraşüt'e bağlanılamadı (GET e_invoice_inboxes)."
+            ? "Paraşüt'e bağlanılamadı (GET e_invoice_inbox_checks)."
             : `Paraşüt isteği reddetti (HTTP ${this.inboxFailStatus}).`,
           this.inboxFailStatus,
+          this.inboxFailDetail ? { details: [this.inboxFailDetail] } : {},
         );
+      }
+      if (this.inboxRaw !== undefined) {
+        const raw = this.inboxRaw;
+        this.inboxRaw = undefined;
+        return raw as T;
       }
       const address = this.inboxes.get(vkn);
       return {
@@ -598,6 +616,8 @@ describe("EF1: a company registered at GİB gets an e-Fatura", () => {
     expect(r).toMatchObject({ created: 1, processed: 1, issued: 1 });
 
     expect(parasut.inboxQueries).toEqual([VKN]);
+    // The check is asked for the document's date: today (Istanbul).
+    expect(parasut.inboxDates).toEqual(["2026-11-30"]);
     expect(paths()).toContain("e_invoices");
     expect(paths()).not.toContain("e_archives");
     expect(bodyOf("e_invoices").data.attributes).toMatchObject({
@@ -648,9 +668,12 @@ describe("EF1: a company registered at GİB gets an e-Fatura", () => {
     await run();
     expect(parasut.inboxQueries).toEqual([TCKN]);
     expect(paths()).toContain("e_invoices");
+    // A TCKN's party is a person, like every final consumer's today.
     expect(bodyOf("contacts").data.attributes).toMatchObject({
       tax_number: TCKN,
       name: "Ayşe Yılmaz Kırtasiye",
+      contact_type: "person",
+      tax_office: "Tuzla",
     });
     expect(store.row()).toMatchObject({
       eDocumentType: "e_invoices",
@@ -701,48 +724,106 @@ describe("EF1: otherwise an e-Arşiv, as today", () => {
       customerName: TITLE,
     });
   });
+});
 
-  it("Paraşüt refuses the inbox lookup (403, e.g. no e-Fatura module): e-Arşiv at once, and the log names neither the number nor the title", async () => {
-    withCorporate();
-    parasut.inboxFailures = 1;
-    parasut.inboxFailStatus = 403;
+/**
+ * Runs the cron again at each retry's time until the row settles (the
+ * schedule is 5, 15, 60, 180 minutes: the same day, so the draft stays).
+ */
+async function runUntilSettled(max = MAX_ATTEMPTS + 2): Promise<void> {
+  for (let i = 0; i < max; i += 1) {
+    const row = store.row();
+    if (row && row.status !== "failed" && row.status !== "due") return;
+    clock += retryDelayMs(row?.attempts ?? 1) + 60_000;
     await run();
-    expect(paths()).toContain("e_archives");
-    expect(paths()).not.toContain("e_invoices");
-    expect(store.row()).toMatchObject({
-      status: "issued",
-      eDocumentType: "e_archives",
-      attempts: 0,
-    });
-    expect(logLines()).toContain("e-Fatura kutusu sorgulanamadı (durum=403)");
-    expect(logLines()).not.toContain(VKN);
-    expect(logLines()).not.toContain(TITLE);
-  });
+  }
+}
 
-  it("a passing fault (503) retries the row; after INBOX_LOOKUP_RETRIES failures it is an e-Arşiv, never held to its deadline", async () => {
+describe("EF1: a lookup that fails never becomes an e-Arşiv (VUK 509 GT)", () => {
+  it.each([
+    [403, "Paraşüt refuses it (e.g. no e-Fatura module)"],
+    [422, "Paraşüt rejects the number"],
+    [503, "a passing fault that does not pass"],
+    [429, "too many requests"],
+    [0, "no answer"],
+  ])(
+    "%i (%s): the row fails with the reason, is tried again, and after MAX_ATTEMPTS a person cuts it; no e-Arşiv, no e-Fatura",
+    async (status) => {
+      withCorporate();
+      parasut.inboxFailures = 99;
+      parasut.inboxFailStatus = status;
+      await run();
+      expect(store.row()).toMatchObject({ status: "failed", attempts: 1 });
+      expect(store.row().lastError).toContain(
+        `e-Fatura kutusu sorgulanamadı (Paraşüt durum=${status})`,
+      );
+      expect(invoiceNoteText(store.row())).toContain(
+        "e-Fatura kutusu sorgulanamadı",
+      );
+      await runUntilSettled();
+      expect(store.row()).toMatchObject({
+        status: "manual",
+        manualCode: "attempts",
+        attempts: MAX_ATTEMPTS,
+        eDocumentId: "",
+      });
+      expect(store.row().manualReason).toContain(
+        "e-Fatura kutusu sorgulanamadı",
+      );
+      expect(invoiceNoteText(store.row())).toContain(
+        "e-Fatura kutusu sorgulanamadı",
+      );
+      expect(paths()).not.toContain("e_archives");
+      expect(paths()).not.toContain("e_invoices");
+      expect(parasut.inboxQueries).toHaveLength(MAX_ATTEMPTS);
+      // One sales invoice throughout: the retries resumed the same one.
+      expect(paths().filter((p) => p === "sales_invoices")).toHaveLength(1);
+      expect(mails).toEqual([]);
+      expect(logLines()).not.toContain(VKN);
+      expect(logLines()).not.toContain(TITLE);
+    },
+  );
+
+  it("a closed VKN (422): Paraşüt's reason reaches the person with the row, masked", async () => {
     withCorporate();
     parasut.inboxFailures = 99;
+    parasut.inboxFailStatus = 422;
+    parasut.inboxFailDetail = "Alıcının e-Belge hesabı kapanmış.";
+    await runUntilSettled();
+    expect(store.row()).toMatchObject({ status: "manual" });
+    expect(invoiceNoteText(store.row())).toContain(
+      "Paraşüt: Alıcının e-Belge hesabı kapanmış.",
+    );
+    expect(paths()).not.toContain("e_archives");
+  });
+
+  it.each([
+    ["not a list", { data: null }],
+    ["entries without an address", { data: [{ id: "1", attributes: {} }] }],
+  ])(
+    "an answer that says neither (%s) fails the row too",
+    async (_label, raw) => {
+      withCorporate();
+      parasut.inboxRaw = raw;
+      await run();
+      expect(store.row()).toMatchObject({ status: "failed", attempts: 1 });
+      expect(store.row().lastError).toContain("e-Fatura kutusu sorgulanamadı");
+      expect(paths()).not.toContain("e_archives");
+    },
+  );
+
+  it("a company cut for after earlier faults elsewhere still waits for a real answer: the lookup has no budget of its own", async () => {
+    parasut.inboxes.set(VKN, INBOX);
+    withCorporate();
+    parasut.inboxFailures = 3;
     parasut.inboxFailStatus = 503;
-    await run();
-    expect(store.row()).toMatchObject({ status: "failed", attempts: 1 });
-    expect(paths()).not.toContain("e_archives");
-    expect(paths()).not.toContain("e_invoices");
-
-    clock += 4 * 60 * 60_000;
-    await run();
-    expect(store.row()).toMatchObject({ status: "failed", attempts: 2 });
-    expect(paths()).not.toContain("e_archives");
-
-    clock += 4 * 60 * 60_000;
-    await run();
+    await runUntilSettled();
     expect(store.row()).toMatchObject({
       status: "issued",
-      eDocumentType: "e_archives",
+      eDocumentType: "e_invoices",
+      attempts: 3,
     });
-    expect(parasut.inboxQueries).toEqual([VKN, VKN, VKN]);
-    // One sales invoice throughout: the retries resumed the same one.
-    expect(paths().filter((p) => p === "sales_invoices")).toHaveLength(1);
-    expect(logLines()).not.toContain(VKN);
+    expect(paths()).not.toContain("e_archives");
   });
 
   it("no answer at all (status 0) is a passing fault too: a registered company still gets its e-Fatura on the retry", async () => {
@@ -807,6 +888,51 @@ describe("EF1: an order without a corporate invoice is what it was", () => {
 });
 
 describe("EF1: the panel's wizard wins over the checkout", () => {
+  it("an order without a corporate invoice that the wizard made a company: a failed lookup is tried again and handed to a person, as before EF1", async () => {
+    // No corporate invoice at checkout: the row is the consumer's draft.
+    const DRAFT = { ...LIVE_ENV, EARSIV_MODE: "draft" };
+    await runInvoicesWith(deps(DRAFT), {
+      budgetMs: 120_000,
+      reason: "cron",
+      limit: 0,
+    });
+    const row = store.row();
+    expect(row.buyerKind).toBe("consumer");
+    // What requestOrderInvoice writes for a company (§8, 22 Oct).
+    store.rows.set(row.id, {
+      ...row,
+      buyerKind: "company",
+      buyerTitle: TITLE,
+      buyerTaxNumber: VKN,
+      buyerTaxOffice: "Tuzla",
+      requestedBy: "owner@laffogato.net",
+      status: "due",
+      dueAt: new Date(clock).toISOString(),
+    });
+    parasut.inboxFailures = 99;
+    parasut.inboxFailStatus = 403;
+    const cut = await runInvoiceRowWith(deps(LIVE_ENV), {
+      id: row.id,
+      action: "request",
+      budgetMs: 50_000,
+    });
+    expect(cut).toMatchObject({ taken: true, step: "failed" });
+    expect(parasut.inboxQueries).toEqual([VKN]);
+    expect(store.row().lastError).toContain("e-Fatura kutusu sorgulanamadı");
+    await runUntilSettled();
+    expect(store.row()).toMatchObject({
+      status: "manual",
+      manualCode: "attempts",
+      buyerKind: "company",
+      requestedBy: "owner@laffogato.net",
+    });
+    expect(invoiceNoteText(store.row())).toContain(
+      "e-Fatura kutusu sorgulanamadı",
+    );
+    expect(paths()).not.toContain("e_archives");
+    expect(paths()).not.toContain("e_invoices");
+  });
+
   it("a person who set the buyer back to the consumer is obeyed, and the sweep does not put the company back", async () => {
     parasut.inboxes.set(VKN, INBOX);
     withCorporate();

@@ -10,7 +10,7 @@ import {
   type EarsivMode,
 } from "./config";
 import {
-  inboxLookupFallback,
+  inboxLookupError,
   invoiceBuyerFor,
   contactBody,
   contactCacheKey,
@@ -605,25 +605,35 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
 }
 
 /**
- * A company's e-Fatura inbox (`e_invoice_inboxes?filter[vkn]=`, asked at
- * every formalisation: a company may register any day), or null for an
- * e-Arşiv. A failed lookup (EF1): Paraşüt refusing it, or a passing fault
- * seen INBOX_LOOKUP_RETRIES times, cuts an e-Arşiv as before; a passing
- * fault before that fails the row so it is tried again later. Sign-in and
- * the run's clock stop the run as everywhere else. The log line names the
- * row only: no tax number, no title (KVKK).
+ * A company's e-Fatura inbox, asked at every formalisation (a company may
+ * register, or close its account, any day), or null when Paraşüt answers
+ * that the number has none on the document's date (an e-Arşiv then).
+ *
+ * `GET e_invoice_inbox_checks?tax_number=&issue_date=` (devhub.parasut.com,
+ * checked 1 Dec 2026): a VKN or a TCKN, GİB's account-closure list
+ * (UserTempList) applied for the date; `e_invoice_inboxes` is deprecated
+ * and ignores that list. A closed VKN is a 422 whose `errors[0].detail` is
+ * the reason: it goes to the person with the row.
+ *
+ * A lookup that fails never becomes an e-Arşiv (EF1, VUK 509 GT): it fails
+ * the row with `inboxLookupError` (so does an answer that is not a list,
+ * or entries without an address), so the row is tried again and, after
+ * MAX_ATTEMPTS, waits for a person ("elle kesilecek"), as before EF1.
+ * Sign-in and the run's clock stop the run as everywhere else. The message
+ * carries the HTTP status and Paraşüt's masked reason: no tax number, no
+ * title (KVKK).
  */
 async function eInvoiceInbox(
   client: InvoiceClient,
   taxNumber: string,
-  row: InvoiceRow,
+  issueDay: string,
 ): Promise<string | null> {
+  let list: JsonList | null;
   try {
-    const list = await client.get<JsonList>("e_invoice_inboxes", {
-      "filter[vkn]": taxNumber,
-      "page[size]": 25,
+    list = await client.get<JsonList>("e_invoice_inbox_checks", {
+      tax_number: taxNumber,
+      issue_date: issueDay,
     });
-    return pickEInvoiceInbox(list?.data ?? []);
   } catch (err) {
     if (
       !(err instanceof ParasutError) ||
@@ -632,12 +642,20 @@ async function eInvoiceInbox(
     ) {
       throw err;
     }
-    if (inboxLookupFallback(err.status, row.attempts) === "retry") throw err;
-    console.warn(
-      `[earsiv] e-Fatura kutusu sorgulanamadı (durum=${err.status}); e-Arşiv kesilecek fatura=${row.id}`,
+    throw new ParasutError(
+      inboxLookupError(err.status, err.options.details?.[0]),
+      err.status,
+      { requestId: err.options.requestId },
     );
-    return null;
   }
+  // Only an answer that is a list says anything: an empty one is "not
+  // registered"; entries without an address say neither.
+  const data = list?.data;
+  if (!Array.isArray(data)) throw new ParasutError(inboxLookupError(200), 200);
+  if (data.length === 0) return null;
+  const address = pickEInvoiceInbox(data);
+  if (!address) throw new ParasutError(inboxLookupError(200), 200);
+  return address;
 }
 
 /** Where a row goes back to when a run stops in the middle of it. */
@@ -1006,7 +1024,7 @@ async function processRow(
     }
     const inbox =
       source.buyer.kind === "company"
-        ? await eInvoiceInbox(client, source.buyer.taxNumber, row)
+        ? await eInvoiceInbox(client, source.buyer.taxNumber, today)
         : null;
     await save({
       jobPostedAt: ctx.nowIso(),

@@ -71,6 +71,17 @@ describe("POST /orders: an older app's body", () => {
     ).toBe(true);
   });
 
+  it("the preview checks the key as the order does (docs/API-MOBILE.md §3): a half-typed number is a Turkish 400 there too", () => {
+    const { legalConsent: _drop, ...basket } = oldBody;
+    void _drop;
+    const r = previewOrderBodySchema.safeParse({
+      ...basket,
+      corporateInvoice: { ...corporate, taxNumber: "123" },
+    });
+    expect(r.success).toBe(false);
+    expect(firstIssueMessage(r.error!)).toContain("Vergi numarası geçersiz");
+  });
+
   it("an unknown key is still refused, in Turkish", () => {
     const r = placeOrderBodySchema.safeParse({ ...oldBody, invoice: {} });
     expect(r.success).toBe(false);

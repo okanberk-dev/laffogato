@@ -227,25 +227,16 @@ export function invoiceBuyerFor(
 }
 
 /**
- * The buyer's e-Fatura inbox lookup failed this many times before (EF1): a
- * passing fault (no answer, 5xx, 429) retries the row like any other
- * failure until then, after which the invoice is an e-Arşiv as before, so
- * the lookup never holds an invoice up to its legal deadline.
+ * Why a company's invoice waits when its e-Fatura inbox lookup fails (EF1).
+ * Only a lookup that answers "not registered" makes an e-Arşiv: between two
+ * e-Fatura users an e-Arşiv does not count as an invoice (VUK 509 GT), so a
+ * lookup that fails (any 4xx or 5xx, 429, no answer, an unreadable answer)
+ * fails the row like any other Paraşüt fault: it is tried again and, after
+ * MAX_ATTEMPTS, handed to a person with this reason. The panel shows it.
  */
-export const INBOX_LOOKUP_RETRIES = 2;
-
-/**
- * What a failed `e_invoice_inboxes` lookup means: `retry` (try the row
- * again later) or `archive` (cut an e-Arşiv now). Paraşüt refusing the
- * lookup (a 4xx other than 429: no e-Fatura module on the account, a
- * number it rejects) will not get better by waiting.
- */
-export function inboxLookupFallback(
-  status: number,
-  attempts: number,
-): "retry" | "archive" {
-  const passing = status === 0 || status === 429 || status >= 500;
-  return passing && attempts < INBOX_LOOKUP_RETRIES ? "retry" : "archive";
+export function inboxLookupError(status: number, detail?: string): string {
+  const why = detail ? ` Paraşüt: ${maskText(detail).slice(0, 120)}.` : "";
+  return `e-Fatura kutusu sorgulanamadı (Paraşüt durum=${status}).${why} Alıcının GİB'de e-Fatura kullanıcısı olup olmadığı bilinmeden fatura kesilmez; kullanıcıysa e-Fatura, değilse e-Arşiv olarak Paraşüt'te kes.`;
 }
 
 // ─── Fixed rules ───────────────────────────────────────────────────────────
@@ -1208,7 +1199,13 @@ export function contactAttributes(c: ContactInput): Record<string, unknown> {
       : c.name.trim().slice(0, 200) || "Nihai tüketici",
     // Only a real address: the placeholder domains and an empty one stay out.
     ...(invoiceRecipient(c.email) ? { email: c.email.trim() } : {}),
-    contact_type: company ? "company" : "person",
+    // An 11-digit TCKN (a sole proprietor) is a person, like every final
+    // consumer's e-Arşiv today: Paraşüt's contacts take "Vergi numarası/TC
+    // kimlik no" in `tax_number` and name no rule tying the type to it
+    // (devhub.parasut.com, 1 Dec 2026), and GİB's UBL names a TCKN's party
+    // as a person. A VKN is a company (§8, 22 Oct).
+    contact_type:
+      company && company.taxNumber.length === 10 ? "company" : "person",
     account_type: "customer",
     tax_number: company ? company.taxNumber : CONSUMER_TAX_NUMBER,
     ...(company ? { tax_office: company.taxOffice.slice(0, 100) } : {}),
@@ -1380,7 +1377,7 @@ export function eArchiveBody(e: EArchiveInput) {
 }
 
 /**
- * An e-Fatura for a buyer registered at GİB (`e_invoice_inboxes`): the
+ * An e-Fatura for a buyer registered at GİB (`e_invoice_inbox_checks`): the
  * basic scenario (TEMELFATURA; the buyer cannot reject it as with a
  * commercial one) to the buyer's inbox. No internet-sale or shipment block:
  * the e-Fatura has none (Paraşüt spec, EInvoiceFormAttributes).
@@ -1398,7 +1395,7 @@ export function eInvoiceBody(e: { salesInvoiceId: string; to: string }) {
 }
 
 /**
- * The buyer's e-Fatura inbox from `GET e_invoice_inboxes?filter[vkn]=`: the
+ * The buyer's e-Fatura inbox from `GET e_invoice_inbox_checks`: the
  * address registered last, or null when the buyer is not an e-Fatura user
  * (then the invoice is an e-Arşiv).
  */
