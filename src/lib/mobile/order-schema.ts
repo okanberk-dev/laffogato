@@ -5,6 +5,12 @@
 
 import { z } from "zod";
 
+import {
+  checkCorporateInvoice,
+  CORPORATE_FIELD_ORDER,
+  type CorporateInvoiceRequest,
+} from "@/lib/invoice/corporate";
+
 import { lineOptionsSchema, orderItemSizeSchema } from "./customization";
 import { phoneField } from "./me-schema";
 import { fulfillmentAllowed } from "./order-pricing";
@@ -188,6 +194,64 @@ const addressSchema = z
     return parsed.data;
   });
 
+/**
+ * `corporateInvoice` (EF1, 30 Nov 2026, §3): the buyer of the order's
+ * invoice when the member wants it cut to a company. Optional; absent or
+ * null is the behaviour before it existed (the invoice goes to the member
+ * as a final consumer). Every key is a string; the rules are the web
+ * checkout's (`src/lib/invoice/corporate.ts`): `taxNumber` a 10-digit VKN
+ * or an 11-digit TCKN with right check digits, `city` one of the 81
+ * provinces. Unknown keys are refused like everywhere on this wire.
+ */
+const corporateInvoiceKeys = z
+  .object({
+    title: z.string({ error: "Şirket unvanı geçersiz." }),
+    taxNumber: z.string({ error: "Vergi numarası geçersiz." }),
+    taxOffice: z.string({ error: "Vergi dairesi geçersiz." }),
+    city: z.string({ error: "Fatura ili geçersiz." }),
+    district: z.string({ error: "Fatura ilçesi geçersiz." }),
+    address: z.string({ error: "Fatura adresi geçersiz." }),
+  })
+  .strict();
+
+export const corporateInvoiceSchema = z
+  .unknown()
+  .optional()
+  .transform((raw, ctx): CorporateInvoiceRequest | null => {
+    if (raw === undefined || raw === null) return null;
+    if (!isRecord(raw)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Kurumsal fatura bilgisi geçersiz.",
+      });
+      return z.NEVER;
+    }
+    const shape = corporateInvoiceKeys.safeParse(raw);
+    if (!shape.success) {
+      for (const issue of shape.error.issues) {
+        ctx.addIssue({
+          code: "custom",
+          message: issueMessage(issue),
+          path: issue.path,
+        });
+      }
+      return z.NEVER;
+    }
+    const checked = checkCorporateInvoice(shape.data);
+    if (!checked.ok) {
+      const field = CORPORATE_FIELD_ORDER.find((f) => checked.errors[f]);
+      ctx.addIssue({
+        code: "custom",
+        message:
+          (field && checked.errors[field]) ||
+          "Kurumsal fatura bilgisi geçersiz.",
+        path: field ? [field] : [],
+      });
+      return z.NEVER;
+    }
+    return checked.value;
+  });
+
 const orderFields = {
   kind: z.enum(["cafe", "shop"], { error: "Sipariş türü geçersiz." }),
   fulfillment: z.enum(["pickup", "delivery", "shipping", "table"], {
@@ -271,6 +335,12 @@ const orderFields = {
     .min(0, { error: "Beklenen tutar negatif olamaz." })
     .max(100_000_000, { error: "Beklenen tutar geçersiz." })
     .optional(),
+  /**
+   * The order's invoice to a company (EF1, §3); see `corporateInvoiceSchema`.
+   * The preview posts the same basket and checks it the same way (a bad or
+   * half-typed value is a 400 there too); it does not change the price.
+   */
+  corporateInvoice: corporateInvoiceSchema,
 };
 
 type OrderFieldsParsed = {

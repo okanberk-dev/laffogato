@@ -1036,9 +1036,11 @@ varsa ... beraber çalışsın"_. Aynı imza, aynı anahtar, aynı ping
   (Alıcı → Adres → Satırlar → Özet → Paraşüt taslağı). Kurumsal alıcı:
   unvan, 10 haneli VKN (kontrol hanesi), vergi dairesi; TCKN alınmaz.
   `EARSIV_START_AT`'ten önce ödenen sipariş de kesilir (`requestedBy`).
-  Kesinleştirirken VKN Paraşüt'e sorulur (`e_invoice_inboxes`): GİB'de
-  kayıtlıysa **e-Fatura** (TEMELFATURA, bizim e-postamız gitmez), değilse
-  e-Arşiv. Bireysele hep e-Arşiv.
+  Kesinleştirirken VKN Paraşüt'e sorulur (`e_invoice_inbox_checks`, 1 Ara
+  2026'dan beri): GİB'de kayıtlıysa **e-Fatura** (TEMELFATURA, bizim
+  e-postamız gitmez), "kayıtlı değil" derse e-Arşiv; sorgu sonuçsuzsa
+  e-Arşiv kesilmez, 5 denemede elle (VUK 509 GT; `docs/EARSIV.md` §10).
+  Bireysele hep e-Arşiv.
 - **Paraşüt anahtarı Asil yönetim panelinden** (PT1, 30 Kas 2026,
   `docs/EARSIV.md` §0): imzalı `POST {PANEL_URL}/api/panel/parasut/anahtar`
   (`KARAOKE_SYNC_SECRET`, pinglerle aynı imza), bellekte `expiresAt − 60

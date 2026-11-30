@@ -1,3 +1,5 @@
+import type { CorporateInvoiceField } from "@/lib/invoice/corporate";
+
 import type { DeliveryField } from "./delivery";
 
 /**
@@ -44,6 +46,8 @@ export interface CheckoutQuote {
 export type CheckoutStartError =
   | { code: "consent"; message: string }
   | { code: "delivery"; field?: DeliveryField; message: string }
+  /** The corporate invoice's fields (EF1); the form points at `field`. */
+  | { code: "invoice"; field?: CorporateInvoiceField; message: string }
   | { code: "cart"; message: string }
   | { code: "limit"; minutes: number; message: string }
   | { code: "unavailable"; message: string };

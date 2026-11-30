@@ -1,5 +1,10 @@
 import type { AdminOrder } from "@/lib/admin/store";
 import { orderChannel } from "@/lib/admin/order-channel";
+import {
+  orderCorporateInvoice,
+  sameCorporateInvoice,
+  type CorporateInvoiceRequest,
+} from "@/lib/invoice/corporate";
 import { paynkolayAmountToMinor } from "@/lib/payment/paynkolay";
 
 import { checkoutCartKey, type CartKeyInput } from "./cart-key";
@@ -70,7 +75,17 @@ export type ReuseOrder = Pick<
   | "totalMinor"
   | "promoCode"
   | "channel"
+  | "invoiceBuyer"
 >;
+
+/**
+ * What the customer submitted: the basket key's fields, and the corporate
+ * invoice (EF1), which is not part of the key but must match too: a retry
+ * that changed the buyer is a new order, not the old one charged again.
+ */
+export type ReuseSubmission = CartKeyInput & {
+  invoiceBuyer?: CorporateInvoiceRequest | null;
+};
 
 function tidy(text: string | undefined): string {
   return (text ?? "").replace(/\s+/g, " ").trim();
@@ -88,7 +103,7 @@ function lineKey(productId: string, variantId: string | undefined): string {
  */
 export function orderMatchesSubmission(
   order: ReuseOrder,
-  submitted: CartKeyInput,
+  submitted: ReuseSubmission,
 ): boolean {
   const want = new Map<string, number>();
   for (const it of submitted.items) {
@@ -111,7 +126,11 @@ export function orderMatchesSubmission(
     tidy(order.customerName) === tidy(submitted.customerName) &&
     tidy(order.customerPhone) === tidy(submitted.customerPhone) &&
     tidy(order.promoCode).toUpperCase() ===
-      tidy(submitted.promoCode).toUpperCase()
+      tidy(submitted.promoCode).toUpperCase() &&
+    sameCorporateInvoice(
+      orderCorporateInvoice(order),
+      submitted.invoiceBuyer ?? null,
+    )
   );
 }
 
@@ -123,7 +142,7 @@ export function reuseDecision(input: {
   fresh: boolean;
   order: ReuseOrder | null;
   customerEmail: string;
-  submitted: CartKeyInput;
+  submitted: ReuseSubmission;
 }): ReuseDecision {
   const { claim, payload, order } = input;
   if (!claim) return { reuse: false, reason: "no_claim" };

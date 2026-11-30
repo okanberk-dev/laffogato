@@ -20,6 +20,7 @@ import {
 } from "@/lib/utils/kdv";
 
 import { parseDistrictCity, stripPhones } from "./address-core";
+import { isValidTaxNumber, orderCorporateInvoice } from "./corporate";
 import { isValidVkn } from "./vkn";
 
 // ─── Vocabulary ────────────────────────────────────────────────────────────
@@ -165,10 +166,11 @@ export interface InvoiceRow {
 }
 
 /**
- * Who an invoice is cut to: a final consumer (the automation's only buyer,
- * TCKN placeholder) or a company a person named in the order's invoice
- * wizard (legal title, 10-digit VKN, tax office). A company registered as
- * an e-Fatura user gets an e-Fatura; anyone else an e-Arşiv.
+ * Who an invoice is cut to: a final consumer (TCKN placeholder) or a
+ * company: one a person named in the order's invoice wizard (legal title,
+ * 10-digit VKN, tax office) or one the customer named at checkout (EF1:
+ * a 10-digit VKN, or a sole proprietor's 11-digit TCKN). A company
+ * registered as an e-Fatura user gets an e-Fatura; anyone else an e-Arşiv.
  */
 export type InvoiceBuyer =
   | { kind: "consumer" }
@@ -188,7 +190,7 @@ export function buyerOf(
     row &&
     row.buyerKind === "company" &&
     row.buyerTitle.trim() &&
-    isValidVkn(row.buyerTaxNumber) &&
+    isValidTaxNumber(row.buyerTaxNumber) &&
     row.buyerTaxOffice.trim()
   ) {
     return {
@@ -199,6 +201,42 @@ export function buyerOf(
     };
   }
   return { kind: "consumer" };
+}
+
+/**
+ * Who an order's invoice goes to: the buyer a person set in the order's
+ * invoice wizard (`requestedBy`) wins; else the company the customer named
+ * at checkout (EF1, the plan's `buyer`); else what the row carries.
+ */
+export function invoiceBuyerFor(
+  row:
+    | Pick<
+        InvoiceRow,
+        | "buyerKind"
+        | "buyerTitle"
+        | "buyerTaxNumber"
+        | "buyerTaxOffice"
+        | "requestedBy"
+      >
+    | null
+    | undefined,
+  plan: Pick<InvoicePlan, "buyer"> | null | undefined,
+): InvoiceBuyer {
+  if (!row?.requestedBy && plan?.buyer?.kind === "company") return plan.buyer;
+  return buyerOf(row);
+}
+
+/**
+ * Why a company's invoice waits when its e-Fatura inbox lookup fails (EF1).
+ * Only a lookup that answers "not registered" makes an e-Arşiv: between two
+ * e-Fatura users an e-Arşiv does not count as an invoice (VUK 509 GT), so a
+ * lookup that fails (any 4xx or 5xx, 429, no answer, an unreadable answer)
+ * fails the row like any other Paraşüt fault: it is tried again and, after
+ * MAX_ATTEMPTS, handed to a person with this reason. The panel shows it.
+ */
+export function inboxLookupError(status: number, detail?: string): string {
+  const why = detail ? ` Paraşüt: ${maskText(detail).slice(0, 120)}.` : "";
+  return `e-Fatura kutusu sorgulanamadı (Paraşüt durum=${status}).${why} Alıcının GİB'de e-Fatura kullanıcısı olup olmadığı bilinmeden fatura kesilmez; kullanıcıysa e-Fatura, değilse e-Arşiv olarak Paraşüt'te kes.`;
 }
 
 // ─── Fixed rules ───────────────────────────────────────────────────────────
@@ -414,6 +452,11 @@ export interface InvoiceOrder {
   shippedAt?: string;
   completedAt?: string;
   carrier?: string;
+  /**
+   * The corporate invoice asked for at checkout (EF1, `./corporate.ts`);
+   * absent or `{}` on every other order.
+   */
+  invoiceBuyer?: unknown;
 }
 
 /** A payment row as the plan reads it. */
@@ -433,6 +476,12 @@ export interface InvoicePlan {
   reason: string;
   manualCode: ManualCode | "";
   billing: BillingAddress | null;
+  /**
+   * The company the customer named at checkout (EF1); absent when the
+   * order asked for no corporate invoice. A buyer a person set in the
+   * order's invoice wizard wins over it (run.ts `planPatch`).
+   */
+  buyer?: InvoiceBuyer;
 }
 
 /** Whether a payment provider is one the site invoices by itself. */
@@ -511,10 +560,21 @@ export function planOrderInvoice(input: OrderPlanInput): InvoicePlan | null {
   }
   const route = routeOf(order);
   const label = `#${order.orderNo}`;
+  const corporate = orderCorporateInvoice(order);
   const base = {
     route,
     sourceLabel: label,
     amountMinor: Math.max(0, Math.round(order.totalMinor)),
+    ...(corporate
+      ? {
+          buyer: {
+            kind: "company" as const,
+            title: corporate.title,
+            taxNumber: corporate.taxNumber,
+            taxOffice: corporate.taxOffice,
+          },
+        }
+      : {}),
   };
   const manual = (
     code: ManualCode,
@@ -617,7 +677,17 @@ export function planOrderInvoice(input: OrderPlanInput): InvoicePlan | null {
     );
   }
 
-  let billing: BillingAddress | null = input.billingOverride ?? null;
+  // A person's address first, then the billing address the customer gave
+  // with a corporate invoice at checkout, then the order's own text.
+  let billing: BillingAddress | null =
+    input.billingOverride ??
+    (corporate
+      ? {
+          city: corporate.city,
+          district: corporate.district,
+          address: stripPhones(corporate.address).slice(0, 500),
+        }
+      : null);
   if (route === "parcel") {
     if (!deliveredAt) {
       return {
@@ -1129,7 +1199,13 @@ export function contactAttributes(c: ContactInput): Record<string, unknown> {
       : c.name.trim().slice(0, 200) || "Nihai tüketici",
     // Only a real address: the placeholder domains and an empty one stay out.
     ...(invoiceRecipient(c.email) ? { email: c.email.trim() } : {}),
-    contact_type: company ? "company" : "person",
+    // An 11-digit TCKN (a sole proprietor) is a person, like every final
+    // consumer's e-Arşiv today: Paraşüt's contacts take "Vergi numarası/TC
+    // kimlik no" in `tax_number` and name no rule tying the type to it
+    // (devhub.parasut.com, 1 Dec 2026), and GİB's UBL names a TCKN's party
+    // as a person. A VKN is a company (§8, 22 Oct).
+    contact_type:
+      company && company.taxNumber.length === 10 ? "company" : "person",
     account_type: "customer",
     tax_number: company ? company.taxNumber : CONSUMER_TAX_NUMBER,
     ...(company ? { tax_office: company.taxOffice.slice(0, 100) } : {}),
@@ -1301,7 +1377,7 @@ export function eArchiveBody(e: EArchiveInput) {
 }
 
 /**
- * An e-Fatura for a buyer registered at GİB (`e_invoice_inboxes`): the
+ * An e-Fatura for a buyer registered at GİB (`e_invoice_inbox_checks`): the
  * basic scenario (TEMELFATURA; the buyer cannot reject it as with a
  * commercial one) to the buyer's inbox. No internet-sale or shipment block:
  * the e-Fatura has none (Paraşüt spec, EInvoiceFormAttributes).
@@ -1319,7 +1395,7 @@ export function eInvoiceBody(e: { salesInvoiceId: string; to: string }) {
 }
 
 /**
- * The buyer's e-Fatura inbox from `GET e_invoice_inboxes?filter[vkn]=`: the
+ * The buyer's e-Fatura inbox from `GET e_invoice_inbox_checks`: the
  * address registered last, or null when the buyer is not an e-Fatura user
  * (then the invoice is an e-Arşiv).
  */

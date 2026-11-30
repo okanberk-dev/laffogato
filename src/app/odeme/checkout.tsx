@@ -44,6 +44,11 @@ import type {
   CheckoutStart,
 } from "@/lib/checkout/start";
 import type { CustomerAddress } from "@/lib/customer/store";
+import {
+  checkCorporateInvoice,
+  CORPORATE_FIELD_ORDER,
+  type CorporateInvoiceField,
+} from "@/lib/invoice/corporate";
 import { documentLoadedAtCheckout } from "@/lib/security/checkout-document";
 import { computeOrderTotals, type CheckoutConfig } from "@/lib/utils/commerce";
 import { priceLabel } from "@/lib/utils/format";
@@ -214,6 +219,18 @@ interface PendingCheckout {
   quote: CheckoutQuote;
 }
 
+/** The corporate invoice as typed (EF1); every field kept as the customer wrote it. */
+type CorporateDraft = Record<CorporateInvoiceField, string>;
+
+const EMPTY_CORPORATE_DRAFT: CorporateDraft = {
+  title: "",
+  taxNumber: "",
+  taxOffice: "",
+  city: "",
+  district: "",
+  address: "",
+};
+
 /** The delivery choice and the code, kept for a trip to the bank and back. */
 interface DraftRecord {
   v: 1;
@@ -222,6 +239,26 @@ interface DraftRecord {
   draft: DeliveryDraft;
   savedPhone: string;
   promoCode: string;
+  /** Absent in a draft kept before EF1: no corporate invoice. */
+  corporate?: { on: boolean; fields: CorporateDraft };
+}
+
+/** The kept corporate invoice, or none when it is missing or malformed. */
+function keptCorporate(record: DraftRecord | null): {
+  on: boolean;
+  fields: CorporateDraft;
+} {
+  const c = record?.corporate as
+    { on?: unknown; fields?: Record<string, unknown> } | undefined;
+  if (!c || typeof c !== "object" || !c.fields) {
+    return { on: false, fields: EMPTY_CORPORATE_DRAFT };
+  }
+  const fields = { ...EMPTY_CORPORATE_DRAFT };
+  for (const k of CORPORATE_FIELD_ORDER) {
+    const v = c.fields[k];
+    if (typeof v === "string") fields[k] = v.slice(0, 300);
+  }
+  return { on: c.on === true, fields };
 }
 
 interface Boot {
@@ -512,6 +549,21 @@ function CheckoutForm({
   const [deliveryErrors, setDeliveryErrors] = useState<
     Partial<Record<DeliveryField | "savedPhone" | "address", string>>
   >({});
+  // The optional corporate invoice (EF1). Off: nothing about it is sent and
+  // the order is invoiced to the person, as before.
+  const [corporateOn, setCorporateOn] = useState(
+    () => keptCorporate(boot.draft).on,
+  );
+  const [corporate, setCorporate] = useState<CorporateDraft>(
+    () => keptCorporate(boot.draft).fields,
+  );
+  const [corporateErrors, setCorporateErrors] = useState<
+    Partial<Record<CorporateInvoiceField, string>>
+  >({});
+  const corporateChecked = useMemo(
+    () => (corporateOn ? checkCorporateInvoice(corporate) : null),
+    [corporateOn, corporate],
+  );
 
   const selected: CustomerAddress | null =
     addressId === "new"
@@ -853,6 +905,24 @@ function CheckoutForm({
    * first thing to fix, or `null` when the address can be sent.
    */
   const checkDelivery = (): string | null => {
+    const corporateProblem = checkCorporate();
+    const deliveryProblem = checkAddress();
+    return deliveryProblem ?? corporateProblem;
+  };
+
+  /** The corporate invoice's fields, when asked for; the first to fix. */
+  const checkCorporate = (): string | null => {
+    if (!corporateChecked || corporateChecked.ok) {
+      setCorporateErrors({});
+      return null;
+    }
+    const errors = corporateChecked.errors;
+    setCorporateErrors(errors);
+    const first = CORPORATE_FIELD_ORDER.find((f) => errors[f]);
+    return first ? `co-inv-${first}` : null;
+  };
+
+  const checkAddress = (): string | null => {
     if (selected) {
       const problems: typeof deliveryErrors = {};
       if (needsPhone && !isValidPhone(savedPhone.trim())) {
@@ -935,6 +1005,7 @@ function CheckoutForm({
       draft,
       savedPhone,
       promoCode: promoFresh?.code ?? "",
+      corporate: { on: corporateOn, fields: corporate },
     } satisfies DraftRecord);
 
   const onPay = async (event: FormEvent<HTMLFormElement>) => {
@@ -1014,6 +1085,12 @@ function CheckoutForm({
         );
       }
       setPayError(err.message);
+      if (err.code === "invoice") {
+        if (err.field) setCorporateErrors({ [err.field]: err.message });
+        showDeliveryProblem(
+          err.field ? `co-inv-${err.field}` : "co-invoice-toggle",
+        );
+      }
       if (err.code === "consent") consentRef.current?.focus();
       return;
     }
@@ -1559,6 +1636,105 @@ function CheckoutForm({
           <p className="co-quiet">
             Sipariş bilgilerin <strong>{customer.email}</strong> adresine gelir.
           </p>
+
+          <div className="co-invoice">
+            <label className="co-check" htmlFor="co-invoice-toggle">
+              <input
+                id="co-invoice-toggle"
+                type="checkbox"
+                checked={corporateOn}
+                onChange={(e) => {
+                  setCorporateOn(e.target.checked);
+                  setCorporateErrors({});
+                }}
+                aria-controls="co-invoice-fields"
+                aria-expanded={corporateOn}
+                disabled={placing}
+              />
+              <span>
+                Kurumsal fatura istiyorum{" "}
+                <span className="co-optional">(isteğe bağlı)</span>
+              </span>
+            </label>
+            {corporateOn ? (
+              <div className="co-address-form" id="co-invoice-fields">
+                <p className="co-quiet">
+                  Fatura bu bilgilerle kesilir. Şirket GİB&apos;de e-Fatura
+                  kullanıcısıysa e-Fatura olarak kutusuna, değilse e-Arşiv
+                  olarak <strong>{customer.email}</strong> adresine gelir.
+                </p>
+                <DeliveryInput
+                  id="co-inv-title"
+                  label="Şirket unvanı"
+                  autoComplete="organization"
+                  maxLength={200}
+                  value={corporate.title}
+                  error={corporateErrors.title}
+                  onChange={(v) => setCorporate({ ...corporate, title: v })}
+                  disabled={placing}
+                />
+                <div className="co-field-row">
+                  <DeliveryInput
+                    id="co-inv-taxNumber"
+                    label="VKN / TCKN"
+                    hint="Şirket için 10 haneli VKN, şahıs şirketi için 11 haneli TCKN."
+                    inputMode="numeric"
+                    maxLength={14}
+                    value={corporate.taxNumber}
+                    error={corporateErrors.taxNumber}
+                    onChange={(v) =>
+                      setCorporate({ ...corporate, taxNumber: v })
+                    }
+                    disabled={placing}
+                  />
+                  <DeliveryInput
+                    id="co-inv-taxOffice"
+                    label="Vergi dairesi"
+                    maxLength={100}
+                    value={corporate.taxOffice}
+                    error={corporateErrors.taxOffice}
+                    onChange={(v) =>
+                      setCorporate({ ...corporate, taxOffice: v })
+                    }
+                    disabled={placing}
+                  />
+                </div>
+                <DeliveryInput
+                  id="co-inv-address"
+                  label="Fatura adresi"
+                  placeholder="Mahalle, cadde, bina no"
+                  maxLength={300}
+                  value={corporate.address}
+                  error={corporateErrors.address}
+                  onChange={(v) => setCorporate({ ...corporate, address: v })}
+                  disabled={placing}
+                />
+                <div className="co-field-row">
+                  <DeliveryInput
+                    id="co-inv-district"
+                    label="İlçe"
+                    maxLength={80}
+                    value={corporate.district}
+                    error={corporateErrors.district}
+                    onChange={(v) =>
+                      setCorporate({ ...corporate, district: v })
+                    }
+                    disabled={placing}
+                  />
+                  <DeliveryInput
+                    id="co-inv-city"
+                    label="İl"
+                    maxLength={40}
+                    value={corporate.city}
+                    error={corporateErrors.city}
+                    onChange={(v) => setCorporate({ ...corporate, city: v })}
+                    disabled={placing}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div className="co-ship-method">
             <span className="co-ship-method-name">Kargo ile teslimat</span>
             <span className="co-ship-method-meta">
@@ -1596,6 +1772,15 @@ function CheckoutForm({
                   ? priceLabel(totals.shippingMinor)
                   : "Ücretsiz"}
               </p>
+              {corporateChecked?.ok ? (
+                <p className="co-quiet">
+                  Kurumsal fatura: {corporateChecked.value.title} ·{" "}
+                  {corporateChecked.value.taxNumber.length === 10
+                    ? "VKN"
+                    : "TCKN"}{" "}
+                  {corporateChecked.value.taxNumber}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
@@ -1818,6 +2003,33 @@ function CheckoutForm({
         />
         {promoFresh ? (
           <input type="hidden" name="promoCode" value={promoFresh.code} />
+        ) : null}
+        {corporateOn ? (
+          <>
+            <input type="hidden" name="invoiceCorporate" value="1" />
+            <input type="hidden" name="invoiceTitle" value={corporate.title} />
+            <input
+              type="hidden"
+              name="invoiceTaxNumber"
+              value={corporate.taxNumber}
+            />
+            <input
+              type="hidden"
+              name="invoiceTaxOffice"
+              value={corporate.taxOffice}
+            />
+            <input type="hidden" name="invoiceCity" value={corporate.city} />
+            <input
+              type="hidden"
+              name="invoiceDistrict"
+              value={corporate.district}
+            />
+            <input
+              type="hidden"
+              name="invoiceAddress"
+              value={corporate.address}
+            />
+          </>
         ) : null}
         {reuse ? (
           <>

@@ -10,7 +10,8 @@ import {
   type EarsivMode,
 } from "./config";
 import {
-  buyerOf,
+  inboxLookupError,
+  invoiceBuyerFor,
   contactBody,
   contactCacheKey,
   contactFingerprint,
@@ -278,6 +279,15 @@ function planPatch(
     patch.billingCity = plan.billing.city;
     patch.billingDistrict = plan.billing.district;
     patch.billingAddress = plan.billing.address;
+  }
+  // The company the customer named at checkout (EF1), onto the row so the
+  // panel's card, list and wizard show who the invoice goes to. A buyer a
+  // person set in the wizard (requestedBy) is never overwritten.
+  if (plan.buyer?.kind === "company" && !row?.requestedBy) {
+    patch.buyerKind = "company";
+    patch.buyerTitle = plan.buyer.title;
+    patch.buyerTaxNumber = plan.buyer.taxNumber;
+    patch.buyerTaxOffice = plan.buyer.taxOffice;
   }
   return patch;
 }
@@ -548,7 +558,7 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
     const plan = await orderPlan(ctx, order, payments, coupons, row);
     const delivered =
       order.shippedAt || order.completedAt || order.paidAt || "";
-    const buyer = buyerOf(row);
+    const buyer = invoiceBuyerFor(row, plan);
     return {
       plan,
       lines: orderInvoiceLines(order),
@@ -592,6 +602,60 @@ async function loadSource(ctx: Ctx, row: InvoiceRow): Promise<Source | null> {
     ref: dayLabel(booking.date),
     buyer: { kind: "consumer" },
   };
+}
+
+/**
+ * A company's e-Fatura inbox, asked at every formalisation (a company may
+ * register, or close its account, any day), or null when Paraşüt answers
+ * that the number has none on the document's date (an e-Arşiv then).
+ *
+ * `GET e_invoice_inbox_checks?tax_number=&issue_date=` (devhub.parasut.com,
+ * checked 1 Dec 2026): a VKN or a TCKN, GİB's account-closure list
+ * (UserTempList) applied for the date; `e_invoice_inboxes` is deprecated
+ * and ignores that list. A closed VKN is a 422 whose `errors[0].detail` is
+ * the reason: it goes to the person with the row.
+ *
+ * A lookup that fails never becomes an e-Arşiv (EF1, VUK 509 GT): it fails
+ * the row with `inboxLookupError` (so does an answer that is not a list,
+ * or entries without an address), so the row is tried again and, after
+ * MAX_ATTEMPTS, waits for a person ("elle kesilecek"), as before EF1.
+ * Sign-in and the run's clock stop the run as everywhere else. The message
+ * carries the HTTP status and Paraşüt's masked reason: no tax number, no
+ * title (KVKK).
+ */
+async function eInvoiceInbox(
+  client: InvoiceClient,
+  taxNumber: string,
+  issueDay: string,
+): Promise<string | null> {
+  let list: JsonList | null;
+  try {
+    list = await client.get<JsonList>("e_invoice_inbox_checks", {
+      tax_number: taxNumber,
+      issue_date: issueDay,
+    });
+  } catch (err) {
+    if (
+      !(err instanceof ParasutError) ||
+      err instanceof ParasutAuthError ||
+      err instanceof ParasutDeadlineError
+    ) {
+      throw err;
+    }
+    throw new ParasutError(
+      inboxLookupError(err.status, err.options.details?.[0]),
+      err.status,
+      { requestId: err.options.requestId },
+    );
+  }
+  // Only an answer that is a list says anything: an empty one is "not
+  // registered"; entries without an address say neither.
+  const data = list?.data;
+  if (!Array.isArray(data)) throw new ParasutError(inboxLookupError(200), 200);
+  if (data.length === 0) return null;
+  const address = pickEInvoiceInbox(data);
+  if (!address) throw new ParasutError(inboxLookupError(200), 200);
+  return address;
 }
 
 /** Where a row goes back to when a run stops in the middle of it. */
@@ -960,14 +1024,7 @@ async function processRow(
     }
     const inbox =
       source.buyer.kind === "company"
-        ? pickEInvoiceInbox(
-            (
-              await client.get<JsonList>("e_invoice_inboxes", {
-                "filter[vkn]": source.buyer.taxNumber,
-                "page[size]": 25,
-              })
-            )?.data ?? [],
-          )
+        ? await eInvoiceInbox(client, source.buyer.taxNumber, today)
         : null;
     await save({
       jobPostedAt: ctx.nowIso(),

@@ -77,6 +77,7 @@ import {
 } from "@/lib/email/order-notices";
 import { normalizeNotifyRoles } from "@/lib/email/staff-order-notice-core";
 import { scheduleInvoiceWork } from "@/lib/invoice/hook";
+import type { CorporateInvoiceRequest } from "@/lib/invoice/corporate";
 import { automatedProvider } from "@/lib/invoice/invoice-core";
 import {
   DEFAULT_MOBILE_APP_CONFIG,
@@ -574,6 +575,14 @@ export interface AdminOrder {
    * row read before it: Tuzla (`branchOf`).
    */
   branch?: string;
+  /**
+   * The corporate invoice the customer asked for at checkout (EF1, 30 Nov
+   * 2026; src/lib/invoice/corporate.ts): legal title, VKN or TCKN, tax
+   * office and billing address. `{}` (the column's default) or absent on
+   * every other order, which is invoiced to the final consumer as before.
+   * Read through `orderCorporateInvoice()`, never directly.
+   */
+  invoiceBuyer?: CorporateInvoiceRequest | Record<string, never>;
 }
 
 export {
@@ -2889,6 +2898,8 @@ export interface PlaceOrderInput {
   promoCode?: string;
   /** Distance-selling consent captured on the checkout form. */
   legalConsent?: OrderLegalConsent;
+  /** The corporate invoice asked for at checkout (EF1); absent: none. */
+  invoiceBuyer?: CorporateInvoiceRequest | null;
 }
 
 export type PlaceOrderResult =
@@ -3213,6 +3224,12 @@ interface FinalizeOrderInput {
   branch?: string;
   /** "manual" for the panel's manual order (`AdminOrder.source`). */
   source?: "manual";
+  /**
+   * The corporate invoice asked for at checkout (EF1). Written only when
+   * present: an order without it leaves the column out of the insert, so
+   * it is byte-for-byte the row it was before.
+   */
+  invoiceBuyer?: CorporateInvoiceRequest | null;
   /** How shipping is charged; the shop's settings when omitted. */
   shipping?: ShippingMode;
   /**
@@ -3409,6 +3426,7 @@ async function insertOrderRow(
       : {}),
     ...(f.branch ? { branch: f.branch } : {}),
     ...(f.source ? { source: f.source } : {}),
+    ...(f.invoiceBuyer ? { invoiceBuyer: { ...f.invoiceBuyer } } : {}),
   };
   // The discount was claimed before the row existed - deliberately, so it
   // cannot be double-spent while the customer is on the POS page. If the row
@@ -4046,6 +4064,7 @@ export async function placeOrder(
         name: customerName,
         address: shippingAddress,
       }),
+      invoiceBuyer: input.invoiceBuyer ?? null,
     });
   } catch (err) {
     await releaseClaimedStock(resolved);
@@ -4312,6 +4331,11 @@ export interface AppOrderInput {
    * other order is Tuzla's.
    */
   branch?: string;
+  /**
+   * The corporate invoice the member asked for (`corporateInvoice`, EF1),
+   * checked by the route; null or absent: none.
+   */
+  invoiceBuyer?: CorporateInvoiceRequest | null;
 }
 
 export type PlaceAppOrderResult =
@@ -4622,6 +4646,7 @@ export async function placeAppOrder(
     scheduledFor: scheduled.value,
     deliveryNote: input.deliveryNote.trim().slice(0, 500),
     shipping: shippingModeFor(input.fulfillment, settings),
+    invoiceBuyer: input.invoiceBuyer ?? null,
     ...(input.fulfillment === "table"
       ? {
           tableCode,

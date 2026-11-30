@@ -676,6 +676,10 @@ button.co-steps-link {
   font-weight: 500;
   color: var(--error);
 }
+.co-invoice {
+  display: grid;
+  gap: 10px;
+}
 .co-ship-method {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

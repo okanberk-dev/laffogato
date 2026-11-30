@@ -471,6 +471,10 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     "name": "20261130213000_menu_item_archived.sql",
     "sql": "-- Menüden kaldır (M-C1, S4; 30 Nov 2026; the Asil panel's design\n-- docs/planlar/menu-yonetimi.md §4.5 and §6.1; tests/sube/menu-archive*.test.ts).\n--\n-- \"Tükendi\" is one branch's, for today; \"Menüden kaldır\" is every branch's,\n-- for good: the item is no longer sold (the app, the web, the table's QR\n-- menu, order pricing, every till), its history stays, and \"Menüye geri\n-- koy\" brings it back. Until now the menu's own flag (`\"isActive\"`) was the\n-- only way to take an item off, and it reads the same as a draft or a\n-- one-tap \"Tükendi\" on the site's list.\n--\n-- One added column: `\"archivedAt\"`, null for every item (none is archived\n-- yet). Set: the item was taken off the menu then (`POST /api/panel/menu`\n-- `{archived: true}`, or the site's list \"Menüden kaldır\"), and the menu's\n-- flag is off in the same UPDATE. Every customer face also reads it\n-- (src/lib/panel/menu-archive-core.ts), so a flag switched back on by\n-- mistake does not sell an archived item.\n--\n-- Additive and safe to run again: `add column if not exists`, no default to\n-- backfill, no row touched. The bundle may re-run it (src/lib/db/bootstrap.ts,\n-- docs/DATABASE.md \"Veri göçü bir kez koşar\"); nothing changes then.\n--\n-- Rollback: revert the code; the column may stay (older code does not read\n-- it). Before that, an archived item whose flag someone switched back on\n-- would be sold again by the older code: none is, as long as the site's\n-- list and the panel refuse to open an archived item, which this change\n-- makes them do.\n\nalter table public.menu_items\n  add column if not exists \"archivedAt\" timestamptz;\n\n-- NOTE: no insert into `_migrations` (scripts/db-migrate.mjs does it).\n"
+  },
+  {
+    "name": "20261130220000_order_invoice_buyer.sql",
+    "sql": "-- The corporate invoice a customer asks for at checkout (EF1, 30 Nov 2026;\n-- docs/EARSIV.md §10, src/lib/invoice/corporate.ts). The web checkout and\n-- the app's `POST /orders` (`corporateInvoice`, optional) may now name the\n-- buyer of the order's invoice: legal title, 10-digit VKN or 11-digit\n-- TCKN, tax office and billing address. The invoice run cuts the order's\n-- invoice to that buyer: an e-Fatura when the number is a GİB e-Fatura\n-- user (Paraşüt `e_invoice_inboxes`), an e-Arşiv otherwise.\n--\n--   \"invoiceBuyer\"  {title, taxNumber, taxOffice, city, district, address}\n--                   or '{}' (no corporate invoice; every existing row)\n--\n-- Schema only: one added column with a default. No existing row is\n-- changed (they all read '{}', invoiced to the final consumer as before).\n-- Re-runnable (`add column if not exists`); a replay of the bundle changes\n-- nothing. Rollback:\n--   alter table public.orders drop column if exists \"invoiceBuyer\";\n\nalter table public.orders\n  add column if not exists \"invoiceBuyer\" jsonb not null default '{}'::jsonb;\n"
   }
 ];
 
@@ -593,5 +597,6 @@ export const MIGRATION_NAMES = [
   "20261123180000_menu_item_branch_prices.sql",
   "20261124150000_menu_studio_photos.sql",
   "20261130140000_menu_item_listed.sql",
-  "20261130213000_menu_item_archived.sql"
+  "20261130213000_menu_item_archived.sql",
+  "20261130220000_order_invoice_buyer.sql"
 ];

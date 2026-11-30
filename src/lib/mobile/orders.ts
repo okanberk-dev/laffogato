@@ -569,6 +569,8 @@ export async function createAppOrder(
       legalConsent: consent,
       clientOrderId: body.clientOrderId,
       payWithWallet: body.payWithWallet,
+      // The corporate invoice (EF1, §3), checked by the schema; null: none.
+      invoiceBuyer: body.corporateInvoice,
       // The table, snapshotted onto the row (§3), and its branch: the
       // order is that branch's bar's (src/lib/panel/branches.ts).
       ...(table
