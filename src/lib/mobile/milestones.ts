@@ -9,6 +9,7 @@ import {
 } from "@/lib/customer/coupons";
 import { getDb, TABLES, type DbError } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
+import { notArchived } from "@/lib/panel/menu-archive-core";
 
 import {
   giftTitle,
@@ -79,7 +80,8 @@ export async function grantMilestoneGifts(
   if (todo.length === 0) return [];
 
   const db = getDb();
-  const menu = await listMenuItems();
+  // S4: an archived item is no gift, whatever its flag says.
+  const menu = notArchived(await listMenuItems());
   const granted: MilestoneGrant[] = [];
   for (const spec of todo) {
     const now = new Date().toISOString();

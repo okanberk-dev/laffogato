@@ -367,6 +367,8 @@ describe("POST /api/panel/menu/items: kim açabilir", () => {
         // Tuzla'nın menüsünde.
         listed: true,
         branches: ["tuzla"],
+        // Menüden kaldır (S4, 30 Kas 2026): kalemin şubelerinin ardında.
+        archived: false,
       },
     });
     expect(store.createMenuItem).toHaveBeenCalledTimes(1);
@@ -684,6 +686,8 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
       // S3b: kalemin şubeleri (tests/sube/menu-listed-write.test.ts).
       listed: true,
       createBranches: true,
+      // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
+      archive: true,
     });
     const ids = (body.items as { id: string }[]).map((i) => i.id);
     // Menünün sırası: Latte (4), Iced Latte (9), yeni kalem (10), sonra tatlı.

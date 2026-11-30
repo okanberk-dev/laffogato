@@ -836,7 +836,7 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
 - **okur:** imzalı `GET /api/panel/menu`;
 - **değiştirir:** imzalı `POST /api/panel/menu`, menü formunun kurallarıyla.
   Site yalnız o sütunları yazar (`setMenuItemSaleFields`), olay kaydına
-  "Yönetim paneli · <ad>" düşer, panel ancak 2xx'ten sonra kendi kopyasını
+  "Asil yönetim paneli · <ad>" düşer, panel ancak 2xx'ten sonra kendi kopyasını
   yazar;
 - **haber alır:** `pub:menu`'yu düşüren her yazım panele `menu.changed`
   pingi atar (`menu-ping.ts`);
@@ -855,6 +855,16 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
   `writes.name` ile duyurur. Sahip: ModPOS'taki adlar sitede, uygulamada ve
   kasada aynı (boysuz). Ayrıntı `docs/PANEL-MENU.md` "Kalemin adı".
+- **menüden kaldırır** (30 Kas 2026, S4): aynı `POST /api/panel/menu`'de
+  tek başına `archived` (true: `menu_items."archivedAt"` ve bayrak kapalı,
+  tek UPDATE; false: geri koyar), yalnız panelin anahtarıyla (kasanınki 403
+  `field: "archived"`). GET her kalemde `archived` ve `writes.archive`.
+  Kaldırılmış kalemi hiçbir müşteri yüzü ve fiyatlama satmaz, bayrağı açık
+  olsa da (`menu-archive-core.ts`); şube satırları ve fiyatları durur.
+  Seçenek kalemi kaldırılmaz (`mayArchive`); geri koymada menüde aynı adlı
+  başka kalem varsa 409 `duplicate_name`.
+  Sitenin listesinde "Menüden kaldır" ve "Kaldırılanlar"; "Sil" yalnız
+  orada. Ayrıntı `docs/PANEL-MENU.md` "Menüden kaldır".
 - **kasaya işaret verir** (29 Kas 2026): imzalı `POST /api/panel/menu/mark
   {branch}`, yalnız panelin anahtarıyla (kasanınki 403); o şubenin Data
   Cache işaretini (`pos:panel-menu:<şube>`) oynatır, veritabanına dokunmaz.

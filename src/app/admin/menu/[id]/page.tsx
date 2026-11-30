@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/admin/back-link";
 import { formatDateTime, formatTRY } from "@/components/admin/forms";
 import {
+  ArchiveMenuItem,
   DeleteMenuItem,
   MenuTags,
+  RestoreMenuItem,
   SoldOutToggle,
 } from "@/components/admin/menu-list";
 import {
@@ -32,6 +34,7 @@ import {
   getSettings,
   MENU_CATEGORY_LABELS,
 } from "@/lib/admin/store";
+import { isArchived, mayArchive } from "@/lib/panel/menu-archive-core";
 import { kdvRateLabel, menuItemTaxRate } from "@/lib/utils/kdv";
 
 export const metadata = { title: "Admin · Menü kalemi" };
@@ -45,13 +48,16 @@ interface PageProps {
  * One menu item, read-only (Filament's view page, admin audit P2b / D37):
  * its prices, tags, Sıra and photo, with "Düzenle" and the one-click
  * "Tükendi". The list had no page per item. Server-rendered; the toggle
- * gets the id, the name and the state, nothing else.
+ * gets the id, the name and the state, nothing else. An archived item (S4)
+ * reads "Kaldırıldı", with "Menüye geri koy" and, in its ⋯, "Sil"; any
+ * other has "Menüden kaldır" there instead.
  */
 export default async function MenuItemPage({ params }: PageProps) {
   await requireRole("menu");
   const { id } = await params;
   const [item, settings] = await Promise.all([getMenuItem(id), getSettings()]);
   if (!item) notFound();
+  const archived = isArchived(item);
 
   const rate = menuItemTaxRate(item, settings.taxRates);
   const ownRate = item.taxRatePct !== null && item.taxRatePct !== undefined;
@@ -72,23 +78,43 @@ export default async function MenuItemPage({ params }: PageProps) {
           {item.name}
         </h1>
         <span>
-          <Badge tone={item.isActive ? "success" : "neutral"} dot>
-            {item.isActive ? "Satışta" : "Tükendi"}
-          </Badge>
+          {archived ? (
+            <Badge tone="neutral">Menüden kaldırıldı</Badge>
+          ) : (
+            <Badge tone={item.isActive ? "success" : "neutral"} dot>
+              {item.isActive ? "Satışta" : "Tükendi"}
+            </Badge>
+          )}
         </span>
         <div className="flex flex-wrap items-start gap-2">
           <Link href={menuItemEditHref(item.id)} className={BUTTON.primary}>
             Düzenle
           </Link>
-          <SoldOutToggle
-            item={{ id: item.id, name: item.name, isActive: item.isActive }}
-          />
+          {archived ? (
+            <RestoreMenuItem item={{ id: item.id, name: item.name }} />
+          ) : (
+            <SoldOutToggle
+              item={{ id: item.id, name: item.name, isActive: item.isActive }}
+            />
+          )}
           <ActionMenu label={`${item.name} işlemleri`} framed>
             <ActionMenuLink href={menuItemCopyHref(item.id)}>
               Kopyala
             </ActionMenuLink>
-            <ActionMenuSeparator />
-            <DeleteMenuItem item={{ id: item.id, name: item.name }} thenList />
+            {archived ? (
+              <>
+                <ActionMenuSeparator />
+                <DeleteMenuItem
+                  item={{ id: item.id, name: item.name }}
+                  thenList
+                />
+              </>
+            ) : mayArchive(item.id) ? (
+              <>
+                <ActionMenuSeparator />
+                <ArchiveMenuItem item={{ id: item.id, name: item.name }} />
+              </>
+            ) : null}
           </ActionMenu>
         </div>
       </header>

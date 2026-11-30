@@ -123,7 +123,7 @@ POST https://laffogato.net/api/panel/karaoke
 
 - İmza GET'inkiyle aynı, gövdenin tam baytları üzerinden (yöntem `POST`).
   Gövde en çok 4096 bayt (413 `too_large`).
-- `actor` zorunlu: olay kaydına "Yönetim paneli · <ad>" ya da
+- `actor` zorunlu: olay kaydına "Asil yönetim paneli · <ad>" ya da
   `lafpos:<ad>` düşer.
 - Hatalar: 400 `invalid` (`field`, Türkçe `message`), 409 `slot_taken`
   (saatlerin bir kısmı dolu), 409 `too_many` (yazılan e-postanın iki açık

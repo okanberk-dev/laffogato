@@ -20,6 +20,7 @@ import {
   type MenuItemPanelView,
 } from "@/lib/admin/store";
 import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
+import { isArchived, notArchived } from "@/lib/panel/menu-archive-core";
 import {
   itemAtBranch,
   listedBranches,
@@ -56,7 +57,8 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * taxRatePct?, onMenu?, desc?, branches?}`. In this order: the panel's key (LafPOS's
  * key: 403 once its signature is checked, the body never parsed, nothing
  * read), the body, the menu's items, the same name. An item with the same
- * name: 409 `{error: "duplicate_name", item}`, or, when that item's
+ * name (one taken off the menu, S4, does not count): 409 `{error:
+ * "duplicate_name", item}`, or, when that item's
  * `create` audit row carries this `requestId`, 200 `{item, created: false}`
  * (the same open sent again, nothing written). Otherwise the site's own
  * `createMenuItem`, at the end of its category, then the price list's mark
@@ -177,7 +179,11 @@ export async function POST(request: Request) {
   let items: MenuItemPanelView[];
   try {
     items = await listMenuItemsForPanel();
-    const same = findSameName(items, create.name);
+    // The same-name rule is the menu's: an item taken off it (S4,
+    // "Menüden kaldır") no longer holds its name. Such an item is still
+    // looked at for the repeat of the very open that made it.
+    const live = findSameName(notArchived(items), create.name);
+    const same = live ?? findSameName(items.filter(isArchived), create.name);
     if (same) {
       // The open's own row says whether this request made the item: read
       // by the (entity, entityId) index, only when the name is taken.
@@ -188,25 +194,28 @@ export async function POST(request: Request) {
         limit: 20,
       });
       if (!openedByRequest(rows, create.requestId)) {
-        return deny(409, "duplicate_name", { item: await homeShape(same) });
-      }
-      // The repeat of an open sent with `branches` (S3b): the not listed
-      // rows the first one did not write are written now, so that putting
-      // the item back on the menu later does not list it there.
-      const opened = branchesOpenedWith(rows, create.requestId);
-      if (opened) {
-        await fillNotListed(
-          same,
-          panelAuditActor(create.actor, "panel"),
-          branchesNotListedAtOpen(process.env, opened),
-          create.requestId,
+        if (live) {
+          return deny(409, "duplicate_name", { item: await homeShape(same) });
+        }
+      } else {
+        // The repeat of an open sent with `branches` (S3b): the not listed
+        // rows the first one did not write are written now, so that putting
+        // the item back on the menu later does not list it there.
+        const opened = branchesOpenedWith(rows, create.requestId);
+        if (opened) {
+          await fillNotListed(
+            same,
+            panelAuditActor(create.actor, "panel"),
+            branchesNotListedAtOpen(process.env, opened),
+            create.requestId,
+          );
+        }
+        return answer(
+          200,
+          { item: await homeShape(same), created: false },
+          signer,
         );
       }
-      return answer(
-        200,
-        { item: await homeShape(same), created: false },
-        signer,
-      );
     }
   } catch (err) {
     console.error("[panel-menu] menu could not be read for an open", err);

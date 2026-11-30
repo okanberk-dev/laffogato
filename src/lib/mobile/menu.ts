@@ -15,6 +15,7 @@ import {
   type BranchPriceRow,
 } from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
+import { notArchived } from "@/lib/panel/menu-archive-core";
 import {
   itemsSoldAtBranch,
   laterStamp,
@@ -82,9 +83,13 @@ export async function readMobileMenu(
   ]);
   const byItem = branchPricesByItem(prices);
   const since = new Map<string, string>();
+  // S4: an archived item is not on the menu, whatever its flag says. The
+  // options are still priced by every item below, archived or not, as
+  // before (they are not archived: the panel's write refuses them).
+  const onMenu = notArchived(items);
   const priced = home
-    ? items
-    : items.map((it) => {
+    ? onMenu
+    : onMenu.map((it) => {
         const price = priceAtBranch(it, byItem.get(it.id), now);
         if (price.from) since.set(it.id, price.from);
         return {

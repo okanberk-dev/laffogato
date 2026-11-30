@@ -145,7 +145,7 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
        { "key": "espresso", "label": "Espresso" }
      ],
      "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true,
-                 "name": true, "listed": true, "createBranches": true }
+                 "name": true, "listed": true, "createBranches": true, "archive": true }
    }
    ```
 
@@ -176,6 +176,13 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    anahtarla da, her şubede; ekleme, `version` 1 kalır): `taxRatePct`,
    `image`, `desc`, `allergens`, `tags`. Anlamları ve boş kuralları aşağıda
    "İçerik alanları".
+
+   30 Kasım 2026'dan beri (S4) her kalemde en sonda `archived` (iki
+   anahtarla da, her şubede; ekleme, `version` 1 kalır): yalnız menüden
+   kaldırılmış kalemde `true`; böyle kalem `onMenu: false`, `isActive: false`
+   okunur, bayrağı ne derse desin (eski okuyucu onu sitenin menüden
+   kaldırdığı kalem sayar). `writes.archive`: yazım `archived`'ı kabul eder.
+   Aşağıda "Menüden kaldır".
 
    Bütün kalemler, satışta olmayanlar da (panel bağlıyı gizlemek için onu da
    görmeli). `writes` yazma ucunun ilk sürümden sonra kabul ettiği isteğe
@@ -208,7 +215,8 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    0'dan büyük (0 ₺ bedava kahve demek), L `0` ise kalem tek boydur; üst
    sınır katalogunki (`CATALOG_MONEY_MAX_MINOR`). `actor` panel
    kullanıcısının adıdır (en çok 80 karakter), olay kaydına `panel:Selin`
-   diye yazılır ve "Yönetim paneli · Selin" diye görünür (LafPOS'unki
+   diye yazılır ve "Asil yönetim paneli · Selin" diye görünür (30 Kas
+   2026'ya dek "Yönetim paneli · Selin"; kayıt değeri aynı; LafPOS'unki
    `lafpos:Selin`, "LafPOS · Selin"). İsteğe bağlı `expect` için aşağıdaki
    "Çakışma" bölümüne bak. Yanıt kalemin yeni hâli (`{"item": {...}}`,
    okumadaki biçim). Hatalar:
@@ -218,13 +226,15 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    | 400   | `{"error":"invalid","field"}`    | Alan kurala uymuyor ya da hiçbiri yok (`expect` bozuksa `field: "expect"`) |
    | 401   | `{"error":"unauthorized"}`       | İmza yok, yanlış ya da 5 dakikadan eski                                    |
    | 400   | `{"error":"invalid","field":"branch"}` | `branch` bozuk ya da sitenin bilmediği bir şube                      |
-   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL`, `branchPrice`, `name` ya da `listed`); `field: "branch"`: anahtarın şubesi değil |
+   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL`, `branchPrice`, `name`, `listed` ya da `archived`); `field: "branch"`: anahtarın şubesi değil |
    | 404   | `{"error":"not_found"}`          | Kalem sitede yok (silinmiş)                                                |
    | 409   | `{"error":"single_size"}`        | Kalem tek boy, istek L fiyatı veriyor                                      |
    | 409   | `{"error":"stale","item":{...}}` | `expect` tutmuyor: alan sitede bu arada değişti; `item` güncel             |
    | 409   | `{"error":"site_closed","item":{...}}` | LafPOS menüden kalkmış (`onMenu: false`) kalemi açmak istedi; hiçbir şey yazılmadı |
    | 409   | `{"error":"not_listed","item":{...}}` | `isActive: true` kalemi listelemeyen bir şubede: LafPOS'un anahtarı ya da şube söylemeyen panel (S3b, aşağıda "Kalemin şubeleri"); hiçbir şey yazılmadı |
+   | 409   | `{"error":"archived","item":{...}}` | Panel menüden kaldırılmış kalemi `isActive: true` ile açmak istedi: önce `archived: false` (aşağıda "Menüden kaldır"); hiçbir şey yazılmadı |
    | 400 / 409 | `listed` hataları | Aşağıda "Kalemin şubeleri" › Yazım |
+   | 400 / 409 | `archived` hataları | Aşağıda "Menüden kaldır" (geri koymada aynı ad: 409 `duplicate_name`) |
    | 400 / 409 | `branchPrice` hataları | Aşağıda "Şube fiyatı" |
    | 413   | `{"error":"too_large"}`          | Gövde 4 KB'tan büyük                                                       |
    | 503   | `{"error":"not_configured"}`     | Anahtar yok                                                                |
@@ -459,7 +469,8 @@ POST https://laffogato.net/api/panel/menu/items
   da) açar.
 - **Yanıt** 201 `{"item": {...}, "created": true, "otherBranchesClosed": true}`;
   `item` okumadaki biçim (Tuzla'nın, panelin okuması).
-- **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (Türkçe büyük / küçük
+- **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (menüden kaldırılmış
+  kalem sayılmaz, 30 Kas 2026, "Menüden kaldır"; Türkçe büyük / küçük
   harf, i ailesi ve boşluk farkı gözetmeden, `menuNameKey`; menüde olmayan
   kalem de sayılır) kalem açılmaz:
   - o kalemin `create` olay kaydı **aynı `requestId`**'yi taşıyorsa istek
@@ -509,7 +520,8 @@ POST https://laffogato.net/api/panel/menu
 - **`expect.name`** fiyatlardaki gibi: sitede ad panelin gördüğünden başkaysa
   409 `stale` (güncel kalemle); yazım eski ada koşulludur, arada yazılan ad
   geri alınmaz.
-- **Aynı ad.** Başka bir kalem (menüde olmayan dahil) aynı adı taşıyorsa
+- **Aynı ad.** Başka bir kalem (menüde olmayan dahil; 30 Kas 2026'dan beri
+  menüden kaldırılmış olan hariç, "Menüden kaldır") aynı adı taşıyorsa
   (kalem açmadaki `menuNameKey`: Türkçe harf, i ailesi ve boşluk farkı
   gözetmeden) 409 `{"error":"duplicate_name","item":{...},"same":{"id","name"}}`,
   hiçbir şey yazılmaz. Kalemin kendi adının yazımı düzeltilebilir.
@@ -523,6 +535,110 @@ POST https://laffogato.net/api/panel/menu
 
 Testler `tests/sube/menu-rename-route.test.ts` (uç ve çekirdek, veri katmanı
 taklit).
+
+## Menüden kaldır (30 Kas 2026)
+
+Asil yönetim panelinin tasarımı (lafmaliyet `docs/planlar/menu-yonetimi.md`
+§4.5, §6.1; M-C1, S4). Bir kalemi menüden çıkarmanın üç ayrı yolu var,
+ekranlar onları karıştırmaz:
+
+| | Ne zaman | Nerede geçerli | Geri alma |
+| --- | --- | --- | --- |
+| **Tükendi** | Bugün bitti, yarın gelir | Bir şube (satırı) ya da sitenin listesinde menünün bayrağı | Satışa aç |
+| **Menüden kaldır** | Artık satmıyoruz | Her şube, uygulama, web, bütün kasalar | Menüye geri koy |
+| **Sil** (önerilmez) | Yanlışlıkla açılmış, hiç satılmamış | Her yer, kalıcı | Yok |
+
+**Sütun.** `menu_items."archivedAt" timestamptz null`
+(`db/migrations/20261130213000_menu_item_archived.sql`; yalnız ekleme,
+`add column if not exists`, veri değiştirmez, yeniden koşması zararsız).
+Doluysa kalem o an menüden kaldırıldı; menünün bayrağı (`"isActive"`) aynı
+UPDATE'te kapanır. Kural tek yerde: `src/lib/panel/menu-archive-core.ts`.
+
+**Okuma.** Her kalemde en sonda `archived` (yukarıda "Okuma"), en üstte
+`writes.archive: true`. Kaldırılmış kalem listede durur (panel onu
+Kaldırılanlar'da gösterir), `onMenu` ve `isActive` `false`.
+
+**Yazım.**
+
+```
+POST https://laffogato.net/api/panel/menu
+{"id":"mnu-0101","archived":true,"actor":"Selin"}
+```
+
+- **Tek başına gelir.** Fiyat, `isActive`, ad, `branchPrice` ya da `listed`
+  ile 400 `{"error":"invalid","field":"archived"}`. Yanındaki `expect`
+  okunmaz. `branch` yanıtın hangi şubenin görünümüyle döneceğini seçer;
+  kaldırma her şubenindir.
+- **Yalnız panelin anahtarı.** Kasanın anahtarı 403
+  `{"error":"forbidden","field":"archived"}`; kalem okunmaz. Seçenek kalemi
+  (S8; uygulamanın ve kasanın seçeneklerini fiyatlar) kaldırılmaz: 400
+  `field: "id"`.
+- **`true`:** `"archivedAt" = now()` ve bayrak kapalı, tek koşullu UPDATE
+  (`archiveMenuItem`, yalnız kaldırılmamışsa). **`false`:** `"archivedAt"`
+  boş ve bayrak açık (`restoreMenuItem`, yalnız kaldırılmışsa). Zaten öyleyse
+  200 ve kalem olduğu gibi, hiçbir şey yazılmaz (kaldırılmamış taslağı ya da
+  sitenin Tükendi'sini "geri koymak" onu açmaz). Arada başka bir yazım
+  aynısını yaptıysa da 200 ve güncel kalem; kalem bu arada silindiyse 404.
+- **Geri koymada aynı ad.** Kalem kaldırılmışken aynı adla başka bir kalem
+  açıldıysa ya da biri o ada çevrildiyse (aynı ad kuralı kaldırılmış kalemi
+  saymaz), geri koyma iki aynı adlı kalem doğurmaz: 409
+  `{"error":"duplicate_name","item":{...},"same":{"id","name"}}` (açma ve ad
+  yazımındaki kod), hiçbir şey yazılmaz. Önce birinin adı değişir ya da öteki
+  kaldırılır. Sitenin listesindeki "Menüye geri koy" da aynı durumda yazmaz,
+  nedenini söyler.
+- **Şubelere dokunulmaz.** Şubenin Satışta / Tükendi ve listeli satırları
+  ile şube fiyatı satırları silinmez: geri konan kalem her şubede eskisi gibi
+  döner (Marina'da tükenmişse tükenmiş, kendi fiyatıyla).
+- Yanıt `{"item": {...}}` (okumadaki biçim). Fiyat listesi işareti
+  (`menuPricesChangedAt`) düşer: basılı listeden bir satır kalkar ya da
+  döner. Olay kaydı `archive` / `restore`, `panel:<ad>`, verisinde
+  `archived` (geri koymada eski `archivedAt`). `pub:menu` düşer: ping,
+  kasaların sinyali ve önbellekler.
+- **Kaldırılmışta `isActive: true`:** panelin anahtarı 409
+  `{"error":"archived","item":{...}}` (önce geri konur), kasanınki bugünkü
+  gibi 409 `site_closed`. `isActive: false` zaten öyledir: 200, yazım yok.
+  Fiyat ve ad yazımı kaldırılmış kalemde de geçer (geri konunca geçerli).
+  Panelin "Satışa aç"ı menünün bayrağını yalnız kaldırılmamış kalemde açar
+  (`setMenuItemSaleFields`'in `isActive: true` UPDATE'i `"archivedAt" IS
+  NULL` koşullu): okuma ile yazım arasına bir "Menüden kaldır" girerse
+  bayrak açılmaz, olay kaydı yazılmaz, yanıt yine 409 `archived`.
+- **Aynı ad kuralı** (kalem açma ve ad yazımı) yalnız kaldırılmamış
+  kalemlere bakar: kaldırılmış kalemin adıyla yeni kalem açılabilir. Aynı
+  `requestId`'nin tekrarı, açtığı kalem bu arada kaldırılmış olsa da 200
+  `created: false` alır.
+
+**Müşteri yüzleri.** Kaldırılmış kalem bayrağı kapalı olduğu için zaten
+görünmez; ayrıca uygulamanın menüsü (`/api/mobile/v1/menu`), web menüsü ve
+`/masa` QR menüsü (`listMenuForCustomerLive`), sipariş fiyatlaması
+(`resolveCafeLines`: sepet önizlemesi ve sipariş) ve kilometre taşı hediyesi
+`archivedAt`'e bakar: bayrak yanlışlıkla açılsa da satılmaz. Uygulamanın
+sözleşmesi alan alan aynı; kaldırılmamış kalemlerde yanıt bayt bayt aynı,
+yalnız kaldırılmış kalem listede yok.
+
+**Sitenin paneli** (`/admin/menu`). Satırın ⋯ menüsünde "Menüden kaldır"
+(onaylı; onay: "<ad> menüden kalkar: uygulamada, webde ve bütün kasalarda
+satılmaz. Geçmiş satışlar ve raporlar değişmez; Menüye geri koy ile
+dönersiniz."), sekmelerde "Kaldırılanlar". Seçenek kalemlerinde
+(şurup, ekstra shot, bitkisel süt) "Menüden kaldır" yoktur (`mayArchive`; uç
+gibi). Tümü, Satışta ve Tükendi
+kaldırılmış kalemi göstermez; Kaldırılanlar'da satırın düğmesi "Menüye geri
+koy", ⋯'de "Sil" (onayı: "Kalıcı olarak silinir; şube fiyatı geçmişi de
+gider ve panelle kasadaki bağ kopar. Artık satmıyorsanız silmeyin,
+kaldırılmış bırakın."). Toplu "Sil" yalnız Kaldırılanlar'da; site de
+kaldırılmamış kalemi silmez (tek ve toplu). Kaldırılmış kalem "Satışa aç"la
+(tek, toplu ya da formdaki "Menüde göster") açılmaz. Tek dokunuşluk
+"Tükendi"nin ipucu "Her şubede menüden gizler (geçici)"; davranışı aynı.
+
+**Geri alma.** Kodu geri almak yeter, sütun kalabilir. Kaldırılmış kalemin
+bayrağı kapalıdır, eski kod da onu satmaz.
+
+Testler `tests/sube/menu-archive.test.ts` (çekirdek, uç, uygulamanın menüsü,
+sitenin listesi; veri katmanı taklit), `tests/sube/menu-archive-store.test.ts`
+(store'un gerçek kodu bellekte bir tabloyla: web ve `/masa` menüsü, sipariş
+fiyatlaması, "Satışa aç"ın `"archivedAt" IS NULL` koşulu; veritabanı
+istemez) ve `tests/sube/menu-archive-db.test.ts`
+(`TEST_DATABASE_URL`: müşteri yüzleri, sipariş fiyatı, bayrak elle açılınca,
+şube fiyatı satırı, Sil, göçün yeniden koşusu).
 
 ## Menü işareti: panelden kasaya (29 Kas 2026)
 
