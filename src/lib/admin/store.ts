@@ -34,6 +34,7 @@ import {
 } from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
 import { pingPanelMenu } from "@/lib/panel/menu-ping";
+import { isArchived, notArchived } from "@/lib/panel/menu-archive-core";
 import {
   itemsSoldAtBranch,
   soldAtBranch,
@@ -4383,7 +4384,7 @@ async function resolveCafeLines(
     sb
       .from(TABLES.menuItems)
       .select(
-        "id, name, categoryKey, priceMinor, priceMinorL, isActive, taxRatePct",
+        "id, name, categoryKey, priceMinor, priceMinorL, isActive, taxRatePct, archivedAt",
       )
       .in("id", [...new Set([...ids, ...OPTION_MENU_ITEM_IDS])])
       .then((res) => rows<AdminMenuItem>(res, "placeAppOrder.menuItems")),
@@ -4426,7 +4427,9 @@ async function resolveCafeLines(
         ...item,
         priceMinor: price.priceMinor,
         priceMinorL: price.priceMinorL,
-        isActive: soldAtBranch(item, availability.get(item.id)),
+        // S4: an archived item is not sold, whatever its flag says.
+        isActive:
+          !isArchived(item) && soldAtBranch(item, availability.get(item.id)),
       },
       line.size,
       line.options,
@@ -7200,6 +7203,14 @@ export interface AdminMenuItem extends BackdropColumns {
   isActive: boolean;
   sortOrder: number;
   updatedAt: string;
+  /**
+   * When the item was taken off the menu at every branch ("Menüden kaldır",
+   * S4, 30 Kas 2026; `timestamptz`, so `pg` hands a Date), or null. Read it
+   * through `isArchived()` (src/lib/panel/menu-archive-core.ts). Optional:
+   * a row read before the column existed has no key. Written only by
+   * `archiveMenuItem` / `restoreMenuItem`, never by the item's form.
+   */
+  archivedAt?: string | Date | null;
 }
 
 export async function listMenuItems(): Promise<AdminMenuItem[]> {
@@ -7239,6 +7250,8 @@ const MENU_PANEL_FIELDS = [
   "tags",
   "allergens",
   "taxRatePct",
+  // S4: whether the item was taken off the menu (`archived` in the read).
+  "archivedAt",
 ] as const;
 
 const MENU_PANEL_COLUMNS = MENU_PANEL_FIELDS.join(", ");
@@ -7295,12 +7308,21 @@ export async function moveMenuItem(
     "moveMenuItem.read",
   );
   if (!target) return "not_found";
-  const siblings = rows<{ id: string; name: string; sortOrder: number }>(
-    await sb
-      .from(TABLES.menuItems)
-      .select("id, name, sortOrder")
-      .eq("categoryKey", target.categoryKey),
-    "moveMenuItem.list",
+  // The list's Tümü leaves archived items out (S4, Kaldırılanlar): a move
+  // swaps with the neighbour the operator sees, not a hidden one.
+  const siblings = notArchived(
+    rows<{
+      id: string;
+      name: string;
+      sortOrder: number;
+      archivedAt: string | Date | null;
+    }>(
+      await sb
+        .from(TABLES.menuItems)
+        .select("id, name, sortOrder, archivedAt")
+        .eq("categoryKey", target.categoryKey),
+      "moveMenuItem.list",
+    ),
   ).sort(compareMenuRows);
   return moveRowInList(
     TABLES.menuItems,
@@ -7398,15 +7420,19 @@ export async function updateMenuItem(
     ...input,
     updatedAt: new Date().toISOString(),
   };
+  // The form never moves "Menüden kaldır" (S4): an archive or a restore the
+  // panel wrote while the form was open is not put back by this save.
+  const { archivedAt: _archivedAt, ...row } = next;
+  void _archivedAt;
   if (!loaded) {
     check(
-      await sb.from(TABLES.menuItems).update(next).eq("id", id),
+      await sb.from(TABLES.menuItems).update(row).eq("id", id),
       "updateMenuItem",
     );
     return next;
   }
   const touched = touchedSaleFields(loaded, input);
-  const write: Partial<AdminMenuItem> = { ...next };
+  const write: Partial<AdminMenuItem> = { ...row };
   for (const key of MENU_SALE_KEYS) {
     if (!touched.includes(key)) delete write[key];
   }
@@ -7435,7 +7461,8 @@ export type MenuItemSaleFields = Partial<
  * would put back what the other wrote. `where`: the write is conditional
  * on those columns' values (the panel's `expect`). Answers the item in the
  * panel's columns, the photo left in the database; null when the item is
- * gone or, with `where`, no longer holds those values.
+ * gone or, with `where`, no longer holds those values, or when `isActive:
+ * true` meets an archived item (S4).
  */
 export async function setMenuItemSaleFields(
   id: string,
@@ -7462,9 +7489,64 @@ export async function setMenuItemSaleFields(
   if (where?.name !== undefined) {
     update = update.eq("name", where.name);
   }
+  // S4: the menu's flag opens only on an item not archived ("Menüye geri
+  // koy", `restoreMenuItem`, is the way back). A "Menüden kaldır" landing
+  // between the route's read and this UPDATE leaves the row untouched: null.
+  if (fields.isActive === true) {
+    update = update.eq("archivedAt", null);
+  }
   const updated = rows<MenuItemPanelView>(
     await update.select(MENU_PANEL_COLUMNS),
     "setMenuItemSaleFields",
+  );
+  return updated[0] ?? null;
+}
+
+/**
+ * "Menüden kaldır" (S4, M-C1): `"archivedAt"` set and the menu's flag off,
+ * in one UPDATE, only while the item is not archived. Answers the item in
+ * the panel's columns; null when it is gone or already archived (a write
+ * in between: the caller reads again). The branch rows and prices stay.
+ */
+export async function archiveMenuItem(
+  id: string,
+  at: Date = new Date(),
+): Promise<MenuItemPanelView | null> {
+  await ensureSeed();
+  const sb = getDb();
+  const stamp = at.toISOString();
+  const updated = rows<MenuItemPanelView>(
+    await sb
+      .from(TABLES.menuItems)
+      .update({ archivedAt: stamp, isActive: false, updatedAt: stamp })
+      .eq("id", id)
+      .eq("archivedAt", null)
+      .select(MENU_PANEL_COLUMNS),
+    "archiveMenuItem",
+  );
+  return updated[0] ?? null;
+}
+
+/**
+ * "Menüye geri koy" (S4, M-C1): `"archivedAt"` cleared and the menu's flag
+ * on, in one UPDATE, only while the item is archived. Each branch's own
+ * rows ("Tükendi", not listed) and prices hold again as they were. Null
+ * when the item is gone or not archived (a write in between).
+ */
+export async function restoreMenuItem(
+  id: string,
+  at: Date = new Date(),
+): Promise<MenuItemPanelView | null> {
+  await ensureSeed();
+  const sb = getDb();
+  const updated = rows<MenuItemPanelView>(
+    await sb
+      .from(TABLES.menuItems)
+      .update({ archivedAt: null, isActive: true, updatedAt: at.toISOString() })
+      .eq("id", id)
+      .neq("archivedAt", null)
+      .select(MENU_PANEL_COLUMNS),
+    "restoreMenuItem",
   );
   return updated[0] ?? null;
 }
@@ -7483,11 +7565,21 @@ export async function markMenuPricesChanged(at: Date): Promise<void> {
   }
 }
 
+/**
+ * Deletes an item for good, only one taken off the menu first ("Sil" is
+ * Kaldırılanlar's alone, S4): an item still on the menu (or only sold out)
+ * is left as it is and the answer is false.
+ */
 export async function deleteMenuItem(id: string): Promise<boolean> {
   await ensureSeed();
   const sb = getDb();
   const deleted = rows<{ id: string }>(
-    await sb.from(TABLES.menuItems).delete().eq("id", id).select("id"),
+    await sb
+      .from(TABLES.menuItems)
+      .delete()
+      .eq("id", id)
+      .neq("archivedAt", null)
+      .select("id"),
     "deleteMenuItem",
   );
   return deleted.length > 0;
@@ -7508,14 +7600,21 @@ export async function bulkUpdateMenuItems(
   const sb = getDb();
   const now = new Date().toISOString();
 
+  // S4: only archived items are deleted ("Sil" is Kaldırılanlar's alone).
   if (op.kind === "delete") {
     const res = rows<{ id: string }>(
-      await sb.from(TABLES.menuItems).delete().in("id", ids).select("id"),
+      await sb
+        .from(TABLES.menuItems)
+        .delete()
+        .in("id", ids)
+        .neq("archivedAt", null)
+        .select("id"),
       "bulkUpdateMenuItems.delete",
     );
     return { updated: res.length };
   }
 
+  // S4: an archived item goes back with "Menüye geri koy", not "Satışa aç".
   if (op.kind === "activate") {
     const res = rows<{ id: string }>(
       await sb
@@ -7523,6 +7622,7 @@ export async function bulkUpdateMenuItems(
         .update({ isActive: true, updatedAt: now })
         .in("id", ids)
         .eq("isActive", false)
+        .eq("archivedAt", null)
         .select("id"),
       "bulkUpdateMenuItems.activate",
     );
@@ -7608,10 +7708,12 @@ export async function listMenuForCustomerLive(
   ]);
   const when = at && Number.isFinite(Date.parse(at)) ? new Date(at) : new Date();
   const byItem = branchPricesByItem(prices);
+  // S4: an archived item is not sold, whatever its flag says.
+  const onMenu = notArchived(items);
   const all = itemsSoldAtBranch(
     home
-      ? items
-      : items.map((it) => {
+      ? onMenu
+      : onMenu.map((it) => {
           const price = priceAtBranch(it, byItem.get(it.id), when);
           return {
             ...it,

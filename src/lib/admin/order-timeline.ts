@@ -93,7 +93,7 @@ function auditItem(
   order: Pick<AdminOrder, "fulfillment">,
 ): OrderTimelineItem | null {
   const p = row.payload ?? {};
-  // A move from the köşk panel's bar screen reads "Yönetim paneli · Selin"
+  // A move from the köşk panel's bar screen reads "Asil yönetim paneli · Selin"
   // and one from LafPOS "LafPOS · Selin", as on the audit log, not the raw
   // "panel:Selin" / "lafpos:Selin" row actor.
   const actor =

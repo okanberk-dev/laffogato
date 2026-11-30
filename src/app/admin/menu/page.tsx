@@ -38,6 +38,7 @@ import {
   type AdminMenuItem,
 } from "@/lib/admin/store";
 import { branchLabel, siteBranches } from "@/lib/panel/branches";
+import { notArchived } from "@/lib/panel/menu-archive-core";
 import {
   notListedBranches,
   soldOutBranches,
@@ -57,8 +58,10 @@ const FIELDS = menuFilterFields(
 
 /**
  * The printed menu, category by category in its Sıra: tabs with counts
- * (Tümü, Satışta, Tükendi), a search box and a category, a one-click
- * "Tükendi" and a ⋯ menu per row, and the bulk bar. One page, no paging:
+ * (Tümü, Satışta, Tükendi, and Kaldırılanlar: the items taken off the menu
+ * at every branch, S4), a search box and a category, a one-click
+ * "Tükendi" and a ⋯ menu per row ("Menüden kaldır"; "Sil" only in
+ * Kaldırılanlar, beside "Menüye geri koy"), and the bulk bar. One page, no paging:
  * the counter reads it as the menu. The rows carry no photo (the list never
  * drew it, admin audit CAT-08).
  *
@@ -129,7 +132,8 @@ export default async function AdminMenuPage({ searchParams }: PageProps) {
       />
 
       <MenuFoodInfoStatus
-        items={all}
+        // An archived item is on no menu: its allergens are no gap (S4).
+        items={notArchived(all)}
         priceDate={settings.menuPricesEffectiveDate}
         pricesChangedAt={settings.menuPricesChangedAt}
       />
@@ -165,6 +169,7 @@ export default async function AdminMenuPage({ searchParams }: PageProps) {
         searchParams={sp}
         // A category filter still shows that category whole.
         reorderable={tab === "tumu" && !filters.q}
+        archivedView={tab === "kaldirilanlar"}
         categoryKeys={[...MENU_CATEGORY_KEYS]}
         categoryLabels={MENU_CATEGORY_LABELS}
         emptyTitle={

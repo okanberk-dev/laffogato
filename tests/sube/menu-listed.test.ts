@@ -379,7 +379,8 @@ describe("GET /api/panel/menu: kalemin şubeleri", () => {
       expect(body.writes).toMatchObject({ listed: true, createBranches: true });
       for (const item of body.items as Record<string, unknown>[]) {
         const keys = Object.keys(item);
-        expect(keys.slice(-7)).toEqual([
+        // S4's `archived` comes after them (tests/sube/menu-archive.test.ts).
+        expect(keys.slice(-8)).toEqual([
           "taxRatePct",
           "image",
           "desc",
@@ -387,6 +388,7 @@ describe("GET /api/panel/menu: kalemin şubeleri", () => {
           "tags",
           "listed",
           "branches",
+          "archived",
         ]);
       }
     }

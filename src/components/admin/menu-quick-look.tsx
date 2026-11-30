@@ -17,9 +17,10 @@ import {
   NUTS_ALLERGEN,
   normalizeMenuAllergens,
 } from "@/lib/menu/allergens";
+import { isArchived } from "@/lib/panel/menu-archive-core";
 
 import { formatDateTime, formatTRY } from "./forms";
-import { SoldOutToggleRow } from "./menu-list";
+import { RestoreMenuItemRow, SoldOutToggleRow } from "./menu-list";
 import { Badge, BUTTON, NUMERIC_STYLE } from "./ui";
 import { ListSearchButton } from "./ui/list-search-button";
 import { QuickLook } from "./ui/quick-look";
@@ -69,6 +70,8 @@ export function MenuQuickLook({
 }) {
   const allergens = normalizeMenuAllergens(item.allergens);
   const twoSizes = item.priceMinorL > 0;
+  // Taken off the menu at every branch (S4): "Menüye geri koy" brings it back.
+  const archived = isArchived(item);
 
   return (
     <QuickLook
@@ -116,14 +119,18 @@ export function MenuQuickLook({
         items={[
           {
             label: "Satış durumu",
-            value: (
+            value: archived ? (
+              <Badge tone="neutral">Kaldırıldı</Badge>
+            ) : (
               <Badge tone={item.isActive ? "success" : "neutral"} dot>
                 {item.isActive ? "Satışta" : "Tükendi"}
               </Badge>
             ),
-            hint: item.isActive
-              ? "Menüde, sitede ve uygulamada."
-              : "Menüden gizli; silinmedi.",
+            hint: archived
+              ? "Hiçbir şubede, uygulamada ve webde satılmaz; geçmişi duruyor."
+              : item.isActive
+                ? "Menüde, sitede ve uygulamada."
+                : "Menüden gizli; silinmedi.",
           },
           {
             label: twoSizes ? "Fiyat (M / L)" : "Fiyat",
@@ -167,9 +174,13 @@ export function MenuQuickLook({
 
       <QuickLookSection title="İşlemler">
         <QuickLookActions>
-          <SoldOutToggleRow
-            item={{ id: item.id, name: item.name, isActive: item.isActive }}
-          />
+          {archived ? (
+            <RestoreMenuItemRow item={{ id: item.id, name: item.name }} />
+          ) : (
+            <SoldOutToggleRow
+              item={{ id: item.id, name: item.name, isActive: item.isActive }}
+            />
+          )}
           <QuickLookActionLink
             href={menuItemEditHref(item.id)}
             icon="price"

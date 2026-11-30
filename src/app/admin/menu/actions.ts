@@ -35,20 +35,30 @@ import {
   touchedSaleFields,
 } from "@/lib/admin/menu-sale-guard";
 import {
+  archiveMenuItem,
   bulkUpdateMenuItems,
   createMenuItem,
   deleteMenuItem,
   getMenuItem,
   markMenuPricesChanged,
   listMenuItemLabels,
+  listMenuItems,
   MENU_CATEGORY_KEYS,
   moveMenuItem,
+  restoreMenuItem,
   updateMenuItem,
   type AdminMenuItem,
   type BulkMenuOp,
   type MenuCategoryKey,
 } from "@/lib/admin/store";
 import { sameMenuAllergens, type MenuAllergen } from "@/lib/menu/allergens";
+import {
+  isArchived,
+  mayArchive,
+  notArchived,
+  OPTION_ITEM_ARCHIVE_REFUSAL,
+} from "@/lib/panel/menu-archive-core";
+import { findSameName } from "@/lib/panel/menu-create-core";
 import { sceneColumns } from "@/lib/backdrop/scene";
 import {
   BACKDROP_FIELD,
@@ -318,6 +328,11 @@ export async function updateMenuItemAction(
   const { input } = form;
   const previous = await getMenuItem(id);
   if (!previous) return actionError("Bu kalem silinmiş; listeye dön.");
+  // An archived item goes back on the menu by "Menüye geri koy" only (S4):
+  // a ticked "Menüde göster" would leave it off every menu anyway.
+  if (isArchived(previous) && input.isActive) {
+    return actionError(ARCHIVED_REOPEN, { isActive: ARCHIVED_REOPEN });
+  }
   if (refusesNewDataImages([input.image], [previous.image])) {
     return actionError(NEW_DATA_IMAGE_REFUSAL, {
       image: NEW_DATA_IMAGE_REFUSAL,
@@ -367,7 +382,15 @@ export async function updateMenuItemAction(
   redirect("/admin/menu");
 }
 
-/** A row's "Sil", behind ConfirmButton; the answer comes back as a toast. */
+/** Why an archived item does not open with "Satışa aç" or the form (S4). */
+const ARCHIVED_REOPEN =
+  "Bu kalem menüden kaldırıldı; önce Kaldırılanlar'dan Menüye geri koy.";
+
+/**
+ * A Kaldırılanlar row's "Sil", behind ConfirmButton; the answer comes back
+ * as a toast. Only an item taken off the menu first is deleted (S4: "Sil"
+ * is Kaldırılanlar's alone; the store refuses any other).
+ */
 export async function deleteMenuItemAction(
   _prev: ActionResult | null,
   formData: FormData,
@@ -376,6 +399,11 @@ export async function deleteMenuItemAction(
   const id = String(formData.get("id") ?? "");
   if (!id) return actionError("Kalem seçilmedi.");
   const item = await getMenuItem(id);
+  if (item && !isArchived(item)) {
+    return actionError(
+      "Önce menüden kaldır: Sil yalnız Kaldırılanlar'daki kalemler için.",
+    );
+  }
   const removed = await deleteMenuItem(id);
   revalidateMenu();
   if (!removed) return actionError("Kalem zaten silinmiş.");
@@ -411,6 +439,7 @@ export async function setMenuItemActiveAction(
   const isActive = raw === "true";
   const item = await getMenuItem(id);
   if (!item) return actionError("Kalem bulunamadı; sayfayı yenile.");
+  if (isActive && isArchived(item)) return actionError(ARCHIVED_REOPEN);
   const { updated } = await bulkUpdateMenuItems([id], {
     kind: isActive ? "activate" : "deactivate",
   });
@@ -427,6 +456,78 @@ export async function setMenuItemActiveAction(
     isActive
       ? `"${item.name}" yeniden menüde.`
       : `"${item.name}" menüden gizlendi (tükendi).`,
+  );
+}
+
+/**
+ * "Menüden kaldır" (S4, M-C1) and "Menüye geri koy": the item off the menu
+ * at every branch, the app and the web, or back on it; the same write as
+ * the köşk panel's (`POST /api/panel/menu` `archived`). Behind a confirm
+ * (the list's ⋯, the item's page); the answer is a toast. Already so: said
+ * so, nothing written. The branch rows and prices stay.
+ */
+export async function archiveMenuItemAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return setArchived(formData, true);
+}
+
+export async function restoreMenuItemAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return setArchived(formData, false);
+}
+
+async function setArchived(
+  formData: FormData,
+  archived: boolean,
+): Promise<ActionResult> {
+  await requireRole("menu");
+  const id = String(formData.get("id") ?? "");
+  if (!id) return actionError("Kalem seçilmedi.");
+  if (archived && !mayArchive(id)) {
+    return actionError(OPTION_ITEM_ARCHIVE_REFUSAL);
+  }
+  const item = await getMenuItem(id);
+  if (!item) return actionError("Kalem bulunamadı; sayfayı yenile.");
+  const already = archived
+    ? `"${item.name}" zaten menüden kaldırılmış.`
+    : `"${item.name}" menüden kaldırılmış değil.`;
+  if (isArchived(item) === archived) return actionOk(already);
+  // Back beside another item of the same name (opened or renamed while
+  // this one was archived): the panel's write answers 409 duplicate_name.
+  if (!archived) {
+    const same = findSameName(
+      notArchived(await listMenuItems()).filter((other) => other.id !== id),
+      item.name,
+    );
+    if (same) {
+      return actionError(
+        `Menüde "${same.name}" adıyla başka bir kalem var; geri koymadan önce birinin adını değiştir.`,
+      );
+    }
+  }
+  const now = new Date();
+  const written = archived
+    ? await archiveMenuItem(id, now)
+    : await restoreMenuItem(id, now);
+  revalidateMenu();
+  // Another write landed in between (the köşk's panel, another tab).
+  if (!written) return actionOk(already);
+  // The printed price list loses or regains a line.
+  await markMenuPricesChanged(now);
+  await logAudit({
+    action: archived ? "archive" : "restore",
+    entity: "menu_item",
+    entityId: id,
+    payload: { name: item.name, archived },
+  });
+  return actionOk(
+    archived
+      ? `"${item.name}" menüden kaldırıldı; Kaldırılanlar'da duruyor.`
+      : `"${item.name}" menüye geri kondu.`,
   );
 }
 

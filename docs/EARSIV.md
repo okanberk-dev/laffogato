@@ -696,7 +696,7 @@ değil, `11111111111` değil), boşluk / nokta / tire atılır; vergi dairesi
 o alanı gösterir, uygulama 400 `invalid_body` ve Türkçe ileti alır.
 
 **Sipariş:** `orders."invoiceBuyer"` (jsonb, varsayılan `'{}'`;
-`db/migrations/20261130213000_order_invoice_buyer.sql`, yalnız sütun ekler,
+`db/migrations/20261130220000_order_invoice_buyer.sql`, yalnız sütun ekler,
 tekrar koşulabilir, hiçbir satırı değiştirmez). Kurumsal fatura istenmeyen
 siparişin INSERT'i bu sütunu hiç yazmaz: satır eskisiyle bayt bayt aynıdır.
 Kart reddedilip yeniden denenince eski bekleyen sipariş yalnız kurumsal
