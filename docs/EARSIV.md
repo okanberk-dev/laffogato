@@ -783,3 +783,23 @@ parola yolu kodda hiç kullanılmaz, bu yüzden `PARASUT_USERNAME` /
 `PARASUT_PASSWORD` silinince e-Arşiv ve e-Fatura **durmaz**. Durdurabilecek
 olan panelin Paraşüt bağlantısının düşmesidir (Faturalar → "Paraşüt
 bağlantısını sına").
+
+### 10.1 Kalanlar (1 Aralık 2026; EF1 sonrası)
+
+Sahip 1 Aralık'ta e-Fatura işinin laffogato.net e-ticareti için yeterli olduğunu, üzerinde daha fazla durulmamasını
+söyledi. Açık kalanlar, öncelik sırasıyla:
+
+1. **İlk gerçek kurumsal sipariş:** panelde faturanın e-Fatura (kutu kayıtlıysa) ya da e-Arşiv (kayıtlı değilse)
+   kesildiğine, PDF'te unvan ve vergi numarasının doğru göründüğüne bakılır. Canlıda ne yeni kutu sorgusu ucu
+   (`e_invoice_inbox_checks`) ne de TCKN'li (şahıs şirketi) kurumsal fatura denendi. Ters giderse kayıt 5 denemede
+   "elle kesilecek" olur: yanlış e-Arşiv kesilmez.
+2. **Uygulama deposu:** `docs/API-MOBILE.md` değişti (`POST /orders` isteğe bağlı `corporateInvoice`); belge
+   uygulama deposuna (lafmobil) kopyalanır ve oradaki `RECONCILED` özeti güncellenir. Uygulama alanı kullanmaya
+   başlayana dek hiçbir şey değişmez.
+3. **Hukuk metinleri:** Mesafeli Satış Sözleşmesi hâlâ "kurumsal bilgiyi e-postayla bildirin" ve "e-Arşiv olarak
+   düzenlenir" diyor; KVKK metni şahıs şirketi TCKN'sinin ödemede alınmasını anmıyor. Avukat okumasıyla güncellenir
+   (kod değişmez).
+4. **Panel sihirbazı yalnız VKN alıyor** (22 Eki KVKK kararı): sonradan istenen şahıs şirketi (TCKN) faturası
+   Paraşüt'te elle kesilir.
+5. **10 Aralık'tan sonra:** Vercel `laffogato` projesinden `PARASUT_USERNAME` ve `PARASUT_PASSWORD` silinir (yukarıda:
+   silinince fatura kesimi durmaz).
