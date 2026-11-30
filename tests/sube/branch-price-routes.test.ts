@@ -168,6 +168,9 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       create: true,
       // Kalemin adı (29 Kas 2026, tests/sube/menu-rename-route.test.ts).
       name: true,
+      // Kalemin şubeleri yazımı (S3b, tests/sube/menu-listed-write.test.ts).
+      listed: true,
+      createBranches: true,
     });
     const byId = new Map(
       (body.items as { id: string }[]).map((i) => [i.id, i]),

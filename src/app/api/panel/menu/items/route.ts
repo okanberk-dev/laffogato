@@ -12,6 +12,7 @@ import {
   getSettings,
   listMenuItemsForPanel,
   markMenuPricesChanged,
+  setMenuItemSaleFields,
   MENU_CATEGORY_KEYS,
   MENU_CATEGORY_LABELS,
   NO_BACKDROP,
@@ -25,7 +26,8 @@ import {
   notListedByItem,
 } from "@/lib/panel/menu-availability-core";
 import {
-  branchesClosedAtOpen,
+  branchesNotListedAtOpen,
+  branchesOpenedWith,
   findSameName,
   openedByRequest,
   PANEL_MENU_CREATE_HUE,
@@ -51,7 +53,7 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * announces it (`writes.create` in `GET /api/panel/menu`).
  *
  * `{requestId, actor, name, categoryKey, priceMinor, priceMinorL?,
- * taxRatePct?, onMenu?, desc?}`. In this order: the panel's key (LafPOS's
+ * taxRatePct?, onMenu?, desc?, branches?}`. In this order: the panel's key (LafPOS's
  * key: 403 once its signature is checked, the body never parsed, nothing
  * read), the body, the menu's items, the same name. An item with the same
  * name: 409 `{error: "duplicate_name", item}`, or, when that item's
@@ -70,13 +72,31 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * menu (S3, 30 Kas 2026: `listed` false, `writeBranchNotListed`; until then
  * a "Tükendi" row, which filled that branch's sold-out list). Drafts too,
  * so the site putting a draft on the menu later does not put it on sale
- * there. That branch's till still opens it with its own "Satışa aç", which
- * lists it there (route.ts). Each statement commits on its own
+ * there. Since S3b that branch's till no longer lists it with its own
+ * "Satışa aç" (409 `not_listed`, route.ts); the panel lists it there
+ * (`listed`). Each statement commits on its own
  * (src/lib/db/index.ts), so these follow the insert rather than share its
  * transaction. A row that is not written leaves the item listed there: it
  * is logged and the answer says `otherBranchesClosed: false` (that branch's
  * till closes it itself). The audit row names the branches written
  * (`closedBranches`, as before). A repeat (200) writes no row.
+ *
+ * `branches` (S3b, `writes.createBranches`): the branches whose menu the
+ * item is on; every other known branch, the home branch included when it
+ * is not named, gets the not listed row (`branchesNotListedAtOpen`). An
+ * item meant to be on the menu but not on the home branch's is opened as a
+ * draft and put on the menu only once the home branch's row is written: it
+ * is never on the web or in the app without a branch, not even for the
+ * moment between the two statements. The home row not written: the item
+ * stays a draft (`onMenu: false` in the answer, logged). The price list's
+ * mark (Tuzla's printed list) only when the item is on the home branch's
+ * menu. The audit row also carries `branches`. A repeat (200) goes by the
+ * first open's `branches` (its audit row), whatever its own body carries:
+ * a branch the first open meant to take the item off and left without a
+ * row (its insert failed) gets its not listed row now (`fillNotListed`),
+ * a row already there is left as it is, and nothing else is written (a
+ * draft stays a draft). Otherwise, with every row in place, a repeat
+ * writes nothing.
  *
  * `item` is the read's shape for the home branch, the panel's own read,
  * content fields included (S2: the rate in force, the photo's address) and
@@ -146,7 +166,11 @@ export async function POST(request: Request) {
   } catch {
     return deny(400, "invalid", { field: "body" });
   }
-  const parsed = parsePanelMenuCreate(raw, MENU_CATEGORY_KEYS);
+  const parsed = parsePanelMenuCreate(
+    raw,
+    MENU_CATEGORY_KEYS,
+    siteBranches(process.env),
+  );
   if (!parsed.ok) return deny(400, "invalid", { field: parsed.field });
   const { create } = parsed;
 
@@ -163,16 +187,37 @@ export async function POST(request: Request) {
         action: "create",
         limit: 20,
       });
-      const item = await homeShape(same);
-      return openedByRequest(rows, create.requestId)
-        ? answer(200, { item, created: false }, signer)
-        : deny(409, "duplicate_name", { item });
+      if (!openedByRequest(rows, create.requestId)) {
+        return deny(409, "duplicate_name", { item: await homeShape(same) });
+      }
+      // The repeat of an open sent with `branches` (S3b): the not listed
+      // rows the first one did not write are written now, so that putting
+      // the item back on the menu later does not list it there.
+      const opened = branchesOpenedWith(rows, create.requestId);
+      if (opened) {
+        await fillNotListed(
+          same,
+          panelAuditActor(create.actor, "panel"),
+          branchesNotListedAtOpen(process.env, opened),
+          create.requestId,
+        );
+      }
+      return answer(
+        200,
+        { item: await homeShape(same), created: false },
+        signer,
+      );
     }
   } catch (err) {
     console.error("[panel-menu] menu could not be read for an open", err);
     return deny(503, "unavailable");
   }
 
+  const notListed = branchesNotListedAtOpen(process.env, create.branches);
+  const homeListed = !notListed.includes(HOME_BRANCH);
+  // On the menu but not the home branch's: opened as a draft, put on the
+  // menu once the home row says it is not Tuzla's (S3b).
+  const draftFirst = create.onMenu && !homeListed;
   let created: MenuItemPanelView;
   try {
     // The menu form's new item with its photo, tags and allergens left
@@ -190,7 +235,7 @@ export async function POST(request: Request) {
       tags: [],
       taxRatePct: create.taxRatePct,
       allergens: null,
-      isActive: create.onMenu,
+      isActive: create.onMenu && !draftFirst,
       sortOrder: sortOrderAtEnd(items, create.categoryKey),
     });
   } catch (err) {
@@ -202,9 +247,17 @@ export async function POST(request: Request) {
   // error, or the panel would not link the item it opened. The rows, the
   // mark and the audit row never throw.
   const actor = panelAuditActor(create.actor, "panel");
-  const closed = await closeAtOtherBranches(created.id, actor);
-  // A price on the menu that was not there before: the list changed.
-  if (created.isActive) await markMenuPricesChanged(new Date());
+  const closed = await closeAtOtherBranches(created.id, actor, notListed);
+  if (draftFirst && closed.branches.includes(HOME_BRANCH)) {
+    created = await putOnMenu(created);
+  } else if (draftFirst) {
+    console.error(
+      `[panel-menu] ${created.id} left a draft: not closed at ${HOME_BRANCH}`,
+    );
+  }
+  // A price on the home branch's menu that was not there before: Tuzla's
+  // printed list changed.
+  if (created.isActive && homeListed) await markMenuPricesChanged(new Date());
   await safeAudit({
     action: "create",
     entity: "menu_item",
@@ -219,6 +272,7 @@ export async function POST(request: Request) {
       onMenu: created.isActive,
       requestId: create.requestId,
       closedBranches: closed.branches,
+      ...(create.branches ? { branches: create.branches } : {}),
       via: "panel",
     },
   });
@@ -228,11 +282,23 @@ export async function POST(request: Request) {
     (settings) => settings.taxRates,
     () => null,
   );
-  // A new item has no row at home: as the home branch reads it. No photo
-  // either (`image: ""` above). Its branches: every one but those just
-  // written not listed.
+  // A new item has no row at home unless just written not listed there: as
+  // the home branch reads it. No photo either (`image: ""` above). Its
+  // branches: every one but those just written not listed.
   const item = toPanelMenuItem(
-    itemAtBranch(created, null),
+    itemAtBranch(
+      created,
+      closed.branches.includes(HOME_BRANCH)
+        ? {
+            menuItemId: created.id,
+            branch: HOME_BRANCH,
+            isActive: true,
+            updatedAt: "",
+            updatedBy: actor,
+            listed: false,
+          }
+        : null,
+    ),
     MENU_CATEGORY_LABELS[created.categoryKey] ?? created.categoryKey,
     {
       taxRatePct: rates
@@ -252,17 +318,18 @@ export async function POST(request: Request) {
 }
 
 /**
- * The new item off every branch's menu but home's (`branchesClosedAtOpen`;
- * S3: not listed, no longer a "Tükendi"): one insert per branch, none read
- * first (a new item has no row). Never throws: a branch whose row is not
- * written is logged and the item stays on sale there. `all`: every
- * branch's row is written; `branches`: those that were.
+ * The new item off the menu of `wanted` (`branchesNotListedAtOpen`: every
+ * branch but home's, or, with `branches`, every one not named; S3: not
+ * listed, no longer a "Tükendi"): one insert per branch, none read first
+ * (a new item has no row). Never throws: a branch whose row is not written
+ * is logged and the item stays on sale there. `all`: every branch's row is
+ * written; `branches`: those that were.
  */
 async function closeAtOtherBranches(
   id: string,
   actor: string,
+  wanted: readonly string[],
 ): Promise<{ all: boolean; branches: string[] }> {
-  const wanted = branchesClosedAtOpen(process.env);
   const results = await Promise.all(
     wanted.map(async (branch) => {
       try {
@@ -279,4 +346,69 @@ async function closeAtOtherBranches(
   );
   const branches = results.filter((b): b is string => b !== null);
   return { all: branches.length === wanted.length, branches };
+}
+
+/**
+ * A repeat's part (S3b): of `wanted` (the branches the first open, sent
+ * with `branches`, meant to take the item off), those with no row at all
+ * get the not listed row the first open did not write. A branch with a row
+ * (written by the open, or by any write since) is left as it is: nothing
+ * is overwritten. Reads one row per branch (few), writes only what is
+ * missing; the audit row `update` names the branches written. Never
+ * throws: a failure is logged and the answer is the item as it is.
+ */
+async function fillNotListed(
+  item: MenuItemPanelView,
+  actor: string,
+  wanted: readonly string[],
+  requestId: string,
+): Promise<void> {
+  let missing: string[];
+  try {
+    const rows = await Promise.all(
+      wanted.map((branch) => getBranchAvailability(item.id, branch)),
+    );
+    missing = wanted.filter((_, i) => rows[i] === null);
+  } catch (err) {
+    console.error(`[panel-menu] ${item.id} rows could not be read`, err);
+    return;
+  }
+  if (missing.length === 0) return;
+  const closed = await closeAtOtherBranches(item.id, actor, missing);
+  if (closed.branches.length === 0) return;
+  await safeAudit({
+    action: "update",
+    entity: "menu_item",
+    entityId: item.id,
+    actor,
+    payload: {
+      name: item.name,
+      closedBranches: closed.branches,
+      requestId,
+      via: "panel",
+    },
+  });
+}
+
+/**
+ * The draft opened for `branches` without the home branch (S3b), on the
+ * menu now that the home branch's row says it is not Tuzla's: conditional
+ * on it still being a draft. Never throws: a failure leaves the draft
+ * (logged), and the answer says `onMenu: false`.
+ */
+async function putOnMenu(
+  created: MenuItemPanelView,
+): Promise<MenuItemPanelView> {
+  try {
+    const next = await setMenuItemSaleFields(
+      created.id,
+      { isActive: true },
+      { isActive: false },
+    );
+    if (next) return { ...created, ...next };
+    console.error(`[panel-menu] ${created.id} left a draft: it moved`);
+  } catch (err) {
+    console.error(`[panel-menu] ${created.id} left a draft`, err);
+  }
+  return created;
 }

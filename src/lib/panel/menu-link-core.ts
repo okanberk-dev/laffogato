@@ -79,7 +79,12 @@ export const PANEL_MENU_NAME_MAX = 120;
  * `name` (29 Kas 2026): the panel may rename an item (the owner: the
  * ModPOS names back on the site, the app and the till, one name in all
  * three); lafmaliyet offers "Sitedeki adı" only after a read that carried
- * it.
+ * it. `listed` (S3b, 30 Kas 2026): the panel may put an item on or off one
+ * branch's menu (`{id, branch, listed}`, `expect.listed`). `createBranches`
+ * (S3b) is a field of the open's route, not of this write:
+ * `POST /api/panel/menu/items` takes `branches`, the branches whose menu
+ * the new item is on (menu-create-core.ts). P5 offers "Hangi şubede" only
+ * after a read that carried them.
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
@@ -87,6 +92,8 @@ export const PANEL_MENU_WRITES = {
   branchPrice: true,
   create: true,
   name: true,
+  listed: true,
+  createBranches: true,
 } as const;
 
 /**
@@ -168,8 +175,9 @@ export interface PanelMenuItem {
   /**
    * The item's branches (S3, 30 Kas 2026; menu-availability-core.ts),
    * added after the content fields. Every read and every write answer
-   * carries both, whatever the branch and the key; nothing here is written
-   * by `POST /api/panel/menu` (`writes` announces no `listed` yet).
+   * carries both, whatever the branch and the key. Since S3b the panel's
+   * key writes `listed` for one branch (`{id, branch, listed}`,
+   * `writes.listed`); `branches` is read only.
    *
    * Whether the branch the read is for has the item on its menu at all.
    * False: not sold there (`isActive` is false too), and not a "Tükendi"
@@ -331,6 +339,8 @@ const expectSchema = z
     isActive: z.boolean().optional(),
     // Any name the writer read: an older one may be longer than today's rule.
     name: z.string().max(500).optional(),
+    // S3b: whether the branch listed the item when the writer read it.
+    listed: z.boolean().optional(),
   })
   .strict();
 
@@ -350,6 +360,10 @@ const nameSchema = z.string().trim().min(1).max(PANEL_MENU_NAME_MAX);
  * Or, instead of the three (23 Kas 2026), `branchPrice`: a branch's own
  * price from an instant on, or taking back one not yet in force
  * (branch-prices-core.ts `branchPriceSchema`, checked there).
+ *
+ * Or, alone too (S3b, 30 Kas 2026), `listed`: the item on or off the
+ * branch's menu (the body's `branch`, which the route then requires);
+ * `expect.listed` guards it like the sale fields.
  */
 export const panelMenuChangeSchema = z
   .object({
@@ -361,6 +375,7 @@ export const panelMenuChangeSchema = z
     actor: z.string().trim().min(1).max(PANEL_MENU_ACTOR_MAX),
     expect: expectSchema.optional(),
     branchPrice: z.unknown().optional(),
+    listed: z.boolean().optional(),
   })
   .strict();
 
@@ -394,7 +409,9 @@ type SaleView = Pick<
  * alone: with a sale field "branchPrice" (a branch's price is not the
  * item's), with `expect` "expect" (it guards the item's own fields; the
  * panel then tries once without it); a broken one names its key
- * ("branchPrice.effectiveFrom").
+ * ("branchPrice.effectiveFrom"). A `listed` comes alone too: with a sale
+ * field or a `branchPrice`, "listed" (membership is not a sale field; the
+ * panel lists first, then writes the rest).
  */
 export function parsePanelMenuChange(
   raw: unknown,
@@ -405,6 +422,18 @@ export function parsePanelMenuChange(
     return { ok: false, field: typeof path === "string" ? path : "body" };
   }
   const { branchPrice, ...c } = parsed.data;
+  if (c.listed !== undefined) {
+    if (
+      branchPrice !== undefined ||
+      c.priceMinor !== undefined ||
+      c.priceMinorL !== undefined ||
+      c.isActive !== undefined ||
+      c.name !== undefined
+    ) {
+      return { ok: false, field: "listed" };
+    }
+    return { ok: true, change: c };
+  }
   if (branchPrice !== undefined) {
     if (
       c.priceMinor !== undefined ||

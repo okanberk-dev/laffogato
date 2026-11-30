@@ -102,8 +102,15 @@ kasasında ürünü kilitler, Marina'nın porsiyonu biten ürünü Tuzla'nın uy
 - **Kalemin şubeleri** (30 Kas 2026, S3; `docs/PANEL-MENU.md` "Kalemin şubeleri"): okumada her kalemde `listed`
   (kalem bu şubenin menüsünde mi) ve `branches` (onu listeleyen şubeler). `listed: false` kalem bu şubede satılmaz
   (`isActive: false`) ama Tükendi de değildir: kasa onu satış ekranından ve Tükenenler'den çıkarabilir. Alanı
-  okumayan kasa `isActive: false`'u bugünkü gibi Tükendi görür. Listesiz kalemde Tükendi yazımı hiçbir şey yazmaz;
-  Satışa aç kalemi o şubede listeler (panelin Tuzla için açtığı kalemi Marina'nın kasası bugünkü gibi açar).
+  okumayan kasa `isActive: false`'u bugünkü gibi Tükendi görür. Listesiz kalemde Tükendi yazımı hiçbir şey yazmaz.
+  S3b'den (30 Kas 2026) beri Satışa aç listesiz kalemi **listelemez**: 409 `{"error":"not_listed","item":{…}}`,
+  hiçbir şey yazılmaz. Çevrimiçiyken eski kasa bunu hata olarak görür, ürün Tükendi görünmeye devam eder.
+  Çevrimdışı kuyruğa alınmış Satışa aç'ta ise bugünkü kasa (`server/sync/site-outbox.ts`) 409'u park eder ama
+  ürünü yerelde yalnız `site_closed`'da kapatır: kalem o kasada bir sonraki menü değişikliğine dek satılır (site
+  hiçbir şey yazmaz, web, uygulama ve öteki kasalar etkilenmez). Kasa tarafında ayrı iş: `not_listed`'i
+  `site_closed` gibi ele alıp ürünü yerelde kapatmak. Kalemi bir şubenin
+  menüsüne yalnız panel koyar (`listed`, LafPOS'un anahtarıyla 403 `{"field":"listed"}`). Kasa kendi Tükendi'sini
+  (listeli satır) eskisi gibi açar.
 - **Şube fiyatı** (23 Kas 2026, `docs/PANEL-MENU.md` "Şube fiyatı"): köşkün paneli (lafmaliyet) bir kalemin şubedeki
   satış fiyatını bir andan itibaren yazar (`branchPrice`; Tuzla'nın fiyatı kalemin kendisidir). Marina adına okumada
   `priceMinor` / `priceMinorL` o an Marina'da geçerli fiyattır, yani bugünkü LafPOS (fiyatı imzalı okumadan alan)
@@ -182,7 +189,7 @@ sipariş yazılmaz ya da kapanmaz; menüde Satışta bilgisine dokunulmaz). Kara
 | Uç                             | Panelin anahtarı | LafPOS'un anahtarı | LafPOS ne için kullanır                                                                                                                                                                         |
 | ------------------------------ | ---------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/panel/menu`          | açar             | açar               | Tükendi kalemleri de görmek (`isActive`, kendi şubesinin; `onMenu` sitenin bayrağı); kendi şubesinin şu anki fiyatı ve `nextPriceAt` (23 Kas 2026)                                             |
-| `POST /api/panel/menu`         | açar             | açar               | Kasada Tükendi / Satışa aç: önce site, 2xx gelince kasa; yalnız kendi şubesinin satırı. LafPOS'un anahtarıyla yalnız `isActive`; `priceMinor`, `priceMinorL` ya da `branchPrice` 403 `forbidden` (çalınan kafe makinesi fiyat değiştiremesin); menüden kalkmış kalemi açmak 409 `site_closed` |
+| `POST /api/panel/menu`         | açar             | açar               | Kasada Tükendi / Satışa aç: önce site, 2xx gelince kasa; yalnız kendi şubesinin satırı. LafPOS'un anahtarıyla yalnız `isActive`; `priceMinor`, `priceMinorL`, `branchPrice`, `name` ya da `listed` 403 `forbidden` (çalınan kafe makinesi fiyat değiştiremesin); menüden kalkmış kalemi açmak 409 `site_closed`; şubenin listelemediği kalemi açmak 409 `not_listed` (S3b) |
 | `GET /api/panel/orders`        | açar             | açar               | Online siparişler: bar ekranı ve masa planı (yalnız kendi şubesinin)                                                                                                                            |
 | `POST /api/panel/orders/stage` | açar             | açar               | Hazırlanıyor / Hazır / Teslim edildi                                                                                                                                                            |
 | `POST /api/panel/calls/ack`    | açar             | açar               | Masadan garson çağrısına "Gördüm" (6 Kas 2026; çağrılar `GET /api/panel/orders`'ın `calls` alanında, `docs/PANEL-ORDERS.md` "Masa çağrıları"); olay kaydında `lafpos:<ad>`                       |

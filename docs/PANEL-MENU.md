@@ -144,7 +144,8 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
        { "key": "matcha", "label": "Matcha Bar" },
        { "key": "espresso", "label": "Espresso" }
      ],
-     "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true }
+     "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true,
+                 "name": true, "listed": true, "createBranches": true }
    }
    ```
 
@@ -217,11 +218,13 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    | 400   | `{"error":"invalid","field"}`    | Alan kurala uymuyor ya da hiçbiri yok (`expect` bozuksa `field: "expect"`) |
    | 401   | `{"error":"unauthorized"}`       | İmza yok, yanlış ya da 5 dakikadan eski                                    |
    | 400   | `{"error":"invalid","field":"branch"}` | `branch` bozuk ya da sitenin bilmediği bir şube                      |
-   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL` ya da `branchPrice`); `field: "branch"`: anahtarın şubesi değil |
+   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL`, `branchPrice`, `name` ya da `listed`); `field: "branch"`: anahtarın şubesi değil |
    | 404   | `{"error":"not_found"}`          | Kalem sitede yok (silinmiş)                                                |
    | 409   | `{"error":"single_size"}`        | Kalem tek boy, istek L fiyatı veriyor                                      |
    | 409   | `{"error":"stale","item":{...}}` | `expect` tutmuyor: alan sitede bu arada değişti; `item` güncel             |
    | 409   | `{"error":"site_closed","item":{...}}` | LafPOS menüden kalkmış (`onMenu: false`) kalemi açmak istedi; hiçbir şey yazılmadı |
+   | 409   | `{"error":"not_listed","item":{...}}` | `isActive: true` kalemi listelemeyen bir şubede: LafPOS'un anahtarı ya da şube söylemeyen panel (S3b, aşağıda "Kalemin şubeleri"); hiçbir şey yazılmadı |
+   | 400 / 409 | `listed` hataları | Aşağıda "Kalemin şubeleri" › Yazım |
    | 400 / 409 | `branchPrice` hataları | Aşağıda "Şube fiyatı" |
    | 413   | `{"error":"too_large"}`          | Gövde 4 KB'tan büyük                                                       |
    | 503   | `{"error":"not_configured"}`     | Anahtar yok                                                                |
@@ -404,6 +407,7 @@ POST https://laffogato.net/api/panel/menu/items
   | `taxRatePct` | İsteğe bağlı; `null` (varsayılan) menünün oranı, yoksa 0–100 tam sayı (sitenin `isTaxRate` kuralı) |
   | `onMenu` | İsteğe bağlı, varsayılan `true`; `false` taslak açar (menüde görünmez) |
   | `desc` | İsteğe bağlı, en çok 500, kırpılır |
+  | `branches` | İsteğe bağlı (S3b), bilinen şube anahtarları, en az bir; aşağıda |
 
 - **Kalem sitenin kendi çekirdeğiyle açılır** (`createMenuItem`): kimlik
   menünün sayacından (`next_seq('mnu')`), görsel yok, etiket yok, alerjen
@@ -420,10 +424,39 @@ POST https://laffogato.net/api/panel/menu/items
   şubenin menüsünde **yok** yazılır (30 Kas 2026'dan beri listesiz satır,
   `writeBranchNotListed`: `listed = false`; önce "Tükendi" satırıydı ve
   Marina'nın Tükenenler listesini dolduruyordu; aşağıda "Kalemin şubeleri").
-  Her deyim kendi başına işlendiği için aynı işlemde değil. Marina'nın
-  kasası isterse kendi "Satışa aç"ıyla açar, bu kalemi orada listeler.
-  Satır yazılamazsa kalem yine açılmış sayılır (201), hata günlüğe düşer ve
-  yanıt `otherBranchesClosed: false` der; tekrar (200) satır yazmaz.
+  Her deyim kendi başına işlendiği için aynı işlemde değil. S3b'den (30 Kas
+  2026) beri Marina'nın kasası onu kendi "Satışa aç"ıyla **açamaz** (409
+  `not_listed`); panel orada `listed` ile listeler (aşağıda "Kalemin
+  şubeleri"). Satır yazılamazsa kalem yine açılmış sayılır (201), hata
+  günlüğe düşer ve yanıt `otherBranchesClosed: false` der; `branches`'sız
+  açılışın tekrarı (200) satır yazmaz.
+- **`branches`** (S3b, 30 Kas 2026; okumada `writes.createBranches`):
+  isteğe bağlı, kalemin menüsünde olacağı şubeler, ör. `"branches":
+  ["marina"]`. Her biri `SITE_BRANCHES`'tan, en az bir (boş dizi, bilinmeyen
+  şube, dizi olmayan değer 400 `field: "branches"`; tekrar bir kez sayılır).
+  Verilmezse bugünkü gibi ana şube (`HOME_BRANCH`). Verilirse adı geçmeyen
+  **her** bilinen şubede, ana şube dahil, listesiz satır yazılır
+  (`branchesNotListedAtOpen`). Ana şubede listesiz olacak, menüde açılacak
+  kalem önce **taslak** açılır, Tuzla'nın satırı yazıldıktan sonra menüye
+  konur (`{isActive: false}`'a koşullu): Marina'ya özel kalem webde ve
+  şubesiz uygulamada bir an bile görünmez. Tuzla'nın satırı yazılamazsa
+  kalem taslak kalır (yanıtta `onMenu: false`, `otherBranchesClosed:
+  false`, günlükte satır). Fiyat listesi işareti (`menuPricesChangedAt`,
+  Tuzla'nın basılı listesi) yalnız kalem ana şubenin menüsündeyse düşer.
+  Olay kaydında `branches` da durur. Tekrar (aynı `requestId`, 200) kendi
+  gövdesindeki `branches`'a değil, ilk açılışın olay kaydındakine bakar:
+  ilk açılışın listesiz yazmak isteyip **hiç satır yazamadığı** şubeye
+  listesiz satırı şimdi yazar (`fillNotListed`; olay kaydı `update`,
+  verisinde `closedBranches` ve `requestId`). Satırı olan şubeye dokunmaz,
+  başka hiçbir şey yazmaz (taslak taslak kalır); satırların hepsi yerindeyse
+  tekrar hiçbir şey yazmaz. `branches`'sız açılışın tekrarı bugünkü gibi
+  satır yazmaz.
+- **P5 için:** yanıtta `otherBranchesClosed: false` ya da `item.branches`
+  istenen şubelerden fazlaysa (bir satır yazılamadı) panel kalemi menüye
+  koymadan önce aynı `requestId`'yle açılışı yeniden dener ya da fazla
+  şubeye `{id, branch, listed: false}` yazar. Yoksa sonraki "menüye geri
+  koy" kalemi satırı olmayan şubede (Tuzla ise webde ve şubesiz uygulamada
+  da) açar.
 - **Yanıt** 201 `{"item": {...}, "created": true, "otherBranchesClosed": true}`;
   `item` okumadaki biçim (Tuzla'nın, panelin okuması).
 - **Aynı ad.** Sitede aynı adı taşıyan bir kalem varsa (Türkçe büyük / küçük
@@ -431,7 +464,8 @@ POST https://laffogato.net/api/panel/menu/items
   kalem de sayılır) kalem açılmaz:
   - o kalemin `create` olay kaydı **aynı `requestId`**'yi taşıyorsa istek
     ilk denemenin tekrarıdır (yanıtı kaybolmuş): 200
-    `{"item": {...}, "created": false}`, hiçbir şey yazılmaz;
+    `{"item": {...}, "created": false}`, hiçbir şey yazılmaz (`branches`'la
+    açılmışsa eksik listesiz satır dışında, yukarıda);
   - değilse 409 `{"error":"duplicate_name","item":{...}}`.
 - **Göç yok (bilerek).** Tasarım belgesi `requestId`'yi `menu_items`'ta
   benzersiz bir sütunda (`createdRequestId`) istiyordu; canlı sitede şema
@@ -550,7 +584,8 @@ kapattığını açabiliyordu.
   fiyatı olmayan her şubenin); şubenin kendi fiyatı `branchPrice` ile yazılır
   (aşağıda "Şube fiyatı"). Menüden kalkmış (`onMenu: false`) kalemi açmak:
   panel kalemi menüye geri koyar (önceki yetkisi; şubenin kapalı satırını da
-  açar), LafPOS 409 `site_closed` alır, hiçbir şey yazılmaz.
+  açar; listesiz satırı yalnız `branch`'ı söylerse listeler, S3b), LafPOS 409
+  `site_closed` alır, hiçbir şey yazılmaz.
 - **Okuma.** `isActive` şubenin gördüğü, `onMenu` sitenin bayrağı. `updatedAt`
   kalemin ve şubenin damgasından geç olanı: başka şubenin değişikliği bu şubenin
   damgasını oynatmaz (lafmaliyet'in Tükenenler kaydı `markerValid` buna bakar).
@@ -618,21 +653,71 @@ görünürdü.
   listesiz kalemi bugünkü gibi Tükendi görür. 150 kalemde yanıt ~6,5 KB
   büyür (`tests/sube/menu-listed.test.ts`). Listesiz satırlar ayrı, küçük bir
   sorguyla okunur (`listNotListedRows`).
-- **Yazım bu alanı almaz** (panelin yazımı ayrı iştir, P5): `listed` gövdede
-  gelirse şema katı olduğu için 400, `writes`'a bayrak eklenmedi. Var olan
-  Satışta yazımı listesiz kalemde: Tükendi hiçbir şey yazmaz (zaten
-  satılmıyor), Satışa aç kalemi o şubede **listeler** (S3'ten önce Marina'nın
-  kasası panelin açtığı kalemi kendi "Satışa aç"ıyla açabiliyordu; bu
-  sürüyor). Panelin menüye geri koyması da satırı listeler. **P5'in kabul
-  koşulu:** bugün listesiz satır yalnız ana şube dışında var (geri doldurma
-  ve kalem açma Tuzla'ya yazmaz), bu yüzden bu bir gerileme değil. P5
-  Marina'ya özel kalemin Tuzla satırını yazınca eski Tuzla kasasının
-  "Satışa aç"ı ve `branch`'sız menüye geri koyma (ana şubeye yazar) kalemi
-  Tuzla'da, webde ve şubesiz uygulamada Marina'nın taban fiyatıyla
-  listelerdi. P5 ile birlikte kasanın anahtarı `isActive: true` ile
-  listesiz satırı listeleyemez olmalı (ör. 409 `not_listed`) ve geri koyma
-  yalnız açıkça seçilen şubede listelemeli (tasarım §8.1: `listed`'ı yalnız
-  panelin anahtarı yazar).
+- **Yazım** (S3b, 30 Kas 2026; tasarım §8.1; okumada `writes.listed`):
+  panel kalemi bir şubenin menüsüne koyar ya da çıkarır.
+
+  ```
+  POST https://laffogato.net/api/panel/menu
+  {"id":"mnu-0102","branch":"tuzla","listed":false,"actor":"Selin","expect":{"listed":true}}
+  ```
+
+  - **Yalnız panelin anahtarı.** Kasanın anahtarı 403
+    `{"error":"forbidden","field":"listed"}`, kalem okunmaz.
+  - **`branch` zorunlu** (yoksa ya da boşsa 400 `field: "branch"`): bir
+    şubenin menüsü, söylenmeyen varsayılan şube yüzünden değişmez.
+  - **`listed` tek başına gelir:** fiyat, `isActive`, `name` ya da
+    `branchPrice` ile 400 `field: "listed"` (önce listele, sonra öteki
+    yazım). Seçenek kalemi (`OPTION_MENU_ITEM_IDS`) 400 `field: "id"`.
+  - Sırayla: kalem (yoksa 404), zaten öyleyse 200 ve kalem olduğu gibi
+    (`expect`'e bakılmaz, hiçbir şey yazılmaz), `expect.listed` sitedekini
+    tutmuyorsa 409 `{"error":"stale","item"}`, sonra şubenin satırı
+    (`writeBranchListed`, okunan satıra koşullu: arada başka yazım 409
+    `stale`, kalem silindiyse 404). Satır yoksa (listeden çıkarma) listesiz
+    ve "Satışta" bir satır eklenir.
+  - **`expect.listed` Satışta / Tükendi yazımında da okunur:** `isActive`'i
+    değiştiren yazımda (`{id, branch, isActive, expect: {isActive, listed}}`)
+    `expect.listed` sitedekini tutmuyorsa 409 `stale`, hiçbir şey yazılmaz.
+    Şubeyi söyleyen panelin "Satışa aç"ı listesiz satırı listeler; bu
+    denetim, arada başka biri kalemi o şubenin menüsünden çıkardıysa eski
+    okumanın onu geri koymasını önler. Fiyat ve ad yazımı `listed`'a
+    dokunmaz, orada `expect.listed`'a bakılmaz.
+  - **Satışta / Tükendi yerinde kalır:** Tükendi kalem listeden çıkıp
+    yeniden listelenince Tükendi döner; listesiz satır açıksa listelenince
+    satışa girer. Fiyatlar ve fiyat listesi işareti değişmez.
+  - Yanıt kalemin o şubenin okumasındaki hâli (`listed`, `branches` dahil).
+    Olay kaydı `update`, `panel:<ad>`, verisinde `branch`, `listed`.
+    `pub:menu` düşer (veri katmanı): web, masa QR'ı, uygulama ve kasaların
+    işareti.
+- **Listesiz satır kendiliğinden listelenmez** (S3b; sitenin önceki
+  belgesinde "P5'in kabul koşulu"). Var olan Satışta yazımı listesiz
+  kalemde: Tükendi hiçbir şey yazmaz (zaten satılmıyor). Satışa aç
+  (`isActive: true`) kalemi o şubede **yalnız panel `branch`'ı gövdede
+  söylerse** listeler (S3'teki gibi). Kasanın anahtarı (eski kasanın "Satışa
+  aç"ı dahil, hangi şube için olursa olsun) ve şube söylemeyen panel 409
+  `{"error":"not_listed","item"}` alır, hiçbir şey yazılmaz. Kasa kendi
+  Tükendi'sini (listeli satır) eskisi gibi açar. Neden: P5 Marina'ya özel
+  kalemin Tuzla satırını listesiz yazınca eski Tuzla kasasının "Satışa
+  aç"ı ve `branch`'sız yazım (ana şubeye yazar) kalemi Tuzla'da, webde ve
+  şubesiz uygulamada Marina'nın taban fiyatıyla satışa çıkarırdı. Bunun
+  bedeli: S3'ten bu yana Marina'nın kasası panelin Tuzla için açtığı kalemi
+  kendi "Satışa aç"ıyla açabiliyordu; artık panelden `listed` ile
+  listelenir. Eski kasa çevrimiçiyken 409'u bir hata olarak görür, ürünü
+  Tükendi görmeye devam eder. **Çevrimdışı yol farklı:** kasa ürünü yerelde
+  açıp yazımı kuyruğa alır; bugünkü kasa (lafpos `server/sync/
+  site-outbox.ts`) 409 `not_listed`'i kalıcı hata sayıp kaydı park eder ama
+  ürünü yerelde yalnız `site_closed`'da kapatır, yani kalem o kasada bir
+  sonraki menü değişikliğine dek satılır. Site hiçbir şey yazmaz (web,
+  uygulama ve öteki kasalar etkilenmez). Kasa tarafı ayrı iş:
+  `not_listed`'i `site_closed` gibi ele alıp ürünü yerelde kapatmak.
+- **Menüye geri koyma `branch`'sız** (panelin `onMenu: false` kalemde
+  `isActive: true`'su, bugün `branch` göndermeyen panel): kalem menüye
+  döner; ana şubenin satırı **yalnız listeliyse** açılır (kapalıysa açılır,
+  satır yoksa zaten satışta). Listesiz ana şube satırına dokunulmaz:
+  Marina'ya özel kalem menüye döner, Marina'da satılır, Tuzla'da, webde ve
+  şubesiz uygulamada görünmez; yanıtta `onMenu: true`, `isActive: false`,
+  `listed: false` (`reopenRowTo`). Karar: 409 yerine 200, çünkü geri koyma
+  kalemi listelendiği öteki şubelerde gerçekten açar ve bir şubeyi
+  listelemez. `branch`'ı söyleyen geri koyma o şubede listeler.
 - **Yayın penceresi:** veri adımı yeni yayının ilk sorgusunda koşar
   (`ensureSchemaFresh`). Derleme veritabanına sormaz (veri okuyan her sayfa
   `force-dynamic`; önizlemeler kapalı ve kendi Neon dallarında,
@@ -653,12 +738,24 @@ görünürdü.
   Tükendi yapılır (eski kod sütunu okumaz; Marina'ya özel kalemin Tuzla
   satırını satışa çıkarırdı):
   `update public.menu_item_availability set "isActive" = false where listed = false;`
-  Sonra kod; sütun durabilir.
+  Sonra kod; sütun durabilir. **S3b'den ve P5'ten sonra** listesiz satırlar
+  yalnız geri doldurmanınkiler değildir: panelin `branches` ile Marina için
+  açtığı ve `listed: false` ile çıkardığı kalemlerin satırları da (ör.
+  Marina'ya özel kalemlerin **Tuzla** satırları) `listed = false`'tur; aynı
+  cümle hepsini kapsar. Yalnız S3b geri alınırsa (S3 kalır) sütun okunmaya
+  devam eder, veri adımı gerekmez; ama S3'ün kodu kasanın "Satışa aç"ıyla
+  ve `branch`'sız geri koymayla listesiz satırı listeler, yani o durumda da
+  önce aynı cümle koşulur (Marina'ya özel kalem Tuzla'da Tükendi kalır).
 
 Testler `tests/sube/menu-listed.test.ts` (kural, okuma, yazım, uygulamanın
-yanıtı; veri katmanı taklit) ve `tests/sube/menu-listed-db.test.ts`
+yanıtı; veri katmanı taklit), `tests/sube/menu-listed-db.test.ts`
 (`TEST_DATABASE_URL` ile gerçek Postgres: geri doldurma, Marina'ya özel
-kalem, geri alma cümlesi).
+kalem, geri alma cümlesi), S3b için `tests/sube/menu-listed-write.test.ts`
+(`listed` yazımı, `not_listed`, `branch`'sız geri koyma, `branches` ile
+açma, eski panel, uygulamanın yanıtı; veri katmanı taklit) ve
+`tests/sube/menu-listed-write-db.test.ts` (gerçek Postgres: `branches` ile
+açılan kalemin web, iki şubenin uygulama menüsü ve Marina masası; kasanın
+409'u; `listed` yazımı ve `expect.listed`; `branch`'sız geri koyma).
 
 ## Şube fiyatı (23 Kas 2026)
 

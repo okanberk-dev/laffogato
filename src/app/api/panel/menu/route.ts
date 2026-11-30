@@ -6,6 +6,7 @@ import {
   listBranchAvailability,
   listNotListedRows,
   writeBranchAvailability,
+  writeBranchListed,
 } from "@/lib/admin/menu-availability";
 import {
   deleteFutureBranchPrice,
@@ -59,9 +60,13 @@ import {
 } from "@/lib/panel/branches";
 import {
   itemAtBranch,
+  listedAt,
   listedBranches,
   notListedByItem,
   planAvailabilityWrite,
+  planListedWrite,
+  reopenRowTo,
+  soldAtBranch,
   type BranchAvailability,
 } from "@/lib/panel/menu-availability-core";
 import {
@@ -142,11 +147,26 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  * every item of the read and of every write answer also carries `listed`
  * (whether the read's branch has it on its menu at all; false is not sold
  * there and not a "Tükendi") and `branches` (the site's branches that list
- * it, `SITE_BRANCHES` order). After the content fields, `version` 1. The
- * write takes neither (`listed` in the body is a 400, the schema is
- * strict). A write that opens an item at a branch that does not list it
- * lists it there (the till's "Satışa aç" on an item the panel opened for
- * Tuzla, as before S3).
+ * it, `SITE_BRANCHES` order). After the content fields, `version` 1.
+ *
+ * The item's branches written (S3b, 30 Kas 2026; `writes.listed`):
+ * `{id, branch, listed, actor, expect?}`, the panel's key only (LafPOS 403
+ * `{field:"listed"}`), `branch` named (else 400 `{field:"branch"}`),
+ * `listed` alone (with a sale field or a `branchPrice`: 400
+ * `{field:"listed"}`), not for an option's item (400 `{field:"id"}`). The
+ * branch's row goes on or off that branch's menu, its "Satışta / Tükendi"
+ * left as it is (`writeBranchListed`, conditional on the row read: a write
+ * in between is 409 `stale`). Already so: 200 and the item as it is,
+ * `expect` unread. `expect.listed` other than the site's: 409 `stale`.
+ * The answer is the item as that branch reads it (`listed`, `branches`).
+ *
+ * Opening an item at a branch that does not list it (S3b): only the
+ * panel's key naming that branch in the body lists it there. LafPOS's key
+ * (an older till's "Satışa aç" too) and the panel's write naming no branch
+ * get 409 `{error:"not_listed", item}`, nothing written. The panel's
+ * reopen naming no branch puts the item back on the menu and opens the home
+ * branch's row only where that branch lists it (`reopenRowTo`): it never
+ * lists a branch by itself.
  *
  * Server to server, no cookie: signed with the shared `KARAOKE_SYNC_SECRET`
  * like the karaoke route (CLAUDE.md rule 7), or by LafPOS, the café's till,
@@ -358,6 +378,10 @@ export async function POST(request: Request) {
     return deny(400, "invalid", { field: "body" });
   }
   const split = splitBranch(raw);
+  // Named in the body (absent, "" and null name none): only then may the
+  // panel list the item at a branch that does not (S3b).
+  const branchNamed =
+    split.branch !== undefined && split.branch !== null && split.branch !== "";
   const parsed = parsePanelMenuChange(split.rest);
   if (!parsed.ok) return deny(400, "invalid", { field: parsed.field });
   const { change } = parsed;
@@ -375,8 +399,15 @@ export async function POST(request: Request) {
             ? "branchPrice"
             : change.name !== undefined
               ? "name"
-              : null;
+              : change.listed !== undefined
+                ? "listed"
+                : null;
     if (priceField) return deny(403, "forbidden", { field: priceField });
+  }
+  // A branch's menu is changed for a branch the panel names, never for the
+  // default one by omission (S3b).
+  if (change.listed !== undefined && !branchNamed) {
+    return deny(400, "invalid", { field: "branch" });
   }
   const choice = chooseBranch(process.env, caller, split.branch);
   if (!choice.ok) {
@@ -385,6 +416,9 @@ export async function POST(request: Request) {
   const { branch } = choice;
   if (change.branchPrice) {
     return writeBranchPrice(change, change.branchPrice, branch, signer);
+  }
+  if (change.listed !== undefined) {
+    return writeListed(change, change.listed, branch, signer);
   }
 
   try {
@@ -411,6 +445,19 @@ export async function POST(request: Request) {
         item: shape(view, branch, read.prices, read.content),
       });
     }
+    // `expect.listed` (S3b) guards the write that may list the item here,
+    // "Satışta / Tükendi": the panel's "Satışa aç" over a branch whose
+    // menu another write took the item off since does not put it back.
+    // A price or a name does not touch `listed`: there it is not read.
+    if (
+      fields.isActive !== undefined &&
+      change.expect?.listed !== undefined &&
+      change.expect.listed !== listedAt(row)
+    ) {
+      return deny(409, "stale", {
+        item: shape(view, branch, read.prices, read.content),
+      });
+    }
     // A new name another item already has: two items a customer cannot
     // tell apart (the open's rule, menu-create-core `findSameName`).
     if (fields.name !== undefined) {
@@ -426,6 +473,8 @@ export async function POST(request: Request) {
       }
     }
     const { isActive, ...prices } = fields;
+    // Only the panel naming the branch lists the item there (S3b).
+    const mayList = caller === "panel" && branchNamed;
     const availability =
       isActive === undefined
         ? ({ kind: "none" } as const)
@@ -433,10 +482,16 @@ export async function POST(request: Request) {
             { onMenu: view.onMenu, branchRow: row },
             isActive,
             caller,
+            mayList,
           );
     // Before any write: a refused half leaves the other half unwritten.
     if (availability.kind === "site_closed") {
       return deny(409, "site_closed", {
+        item: shape(view, branch, read.prices, read.content),
+      });
+    }
+    if (availability.kind === "not_listed") {
+      return deny(409, "not_listed", {
         item: shape(view, branch, read.prices, read.content),
       });
     }
@@ -464,14 +519,13 @@ export async function POST(request: Request) {
       );
       if (!next) return await staleOrGone(change.id, branch);
     }
-    // The reopen also lists the item at the branch (S3).
+    // The reopen opens the branch's closed row, and lists a not listed one
+    // only when the panel named the branch (S3b, `reopenRowTo`).
     const rowTo =
       availability.kind === "branch"
         ? availability.isActive
-        : availability.kind === "reopen" &&
-            row &&
-            (!row.isActive || row.listed === false)
-          ? true
+        : availability.kind === "reopen"
+          ? reopenRowTo(row, mayList)
           : null;
     if (rowTo !== null) {
       const written = await writeBranchAvailability(
@@ -492,7 +546,18 @@ export async function POST(request: Request) {
     const item = after?.view ?? {
       ...view,
       ...prices,
-      ...(isActive !== undefined ? { isActive } : {}),
+      ...(isActive !== undefined
+        ? {
+            // A reopen that left a not listed row: on the menu, not sold here.
+            isActive:
+              availability.kind === "reopen"
+                ? soldAtBranch(
+                    { isActive: true },
+                    rowTo !== null ? { isActive: true } : row,
+                  )
+                : isActive,
+          }
+        : {}),
       ...(rowTo !== null ? { listed: true } : {}),
     };
     await safeAudit({
@@ -650,6 +715,109 @@ async function writeBranchPrice(
     console.error("[panel-menu] branch price could not be written", err);
     return deny(503, "unavailable");
   }
+}
+
+/**
+ * `listed` (S3b): the panel puts the item on or off `branch`'s menu. In
+ * this order: the item (not an option's: those price the app's and the
+ * till's options at every branch), the item itself (404), already so (200
+ * and the item as it is, `expect` unread), `expect.listed` (409 `stale`),
+ * then the branch's row, conditional on the row read (a write in between:
+ * 409 `stale`, the item gone: 404). "Satışta / Tükendi" is left as it is;
+ * prices and the price list's date are not touched. The answer: the item
+ * as the branch reads it, `listed` and `branches` included.
+ */
+async function writeListed(
+  change: PanelMenuChange,
+  listed: boolean,
+  branch: string,
+  signer: SignedBy,
+) {
+  const { caller } = signer;
+  if (OPTION_MENU_ITEM_IDS.includes(change.id)) {
+    return deny(400, "invalid", { field: "id" });
+  }
+  try {
+    const read = await readAtBranch(change.id, branch);
+    if (!read) return deny(404, "not_found");
+    const { view, row } = read;
+    const plan = planListedWrite(row, listed);
+    if (plan.kind === "none") {
+      return NextResponse.json(
+        { item: shape(view, branch, read.prices, read.content) },
+        { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
+      );
+    }
+    const expected = change.expect?.listed;
+    if (expected !== undefined && expected !== listedAt(row)) {
+      return deny(409, "stale", {
+        item: shape(view, branch, read.prices, read.content),
+      });
+    }
+    const actor = panelAuditActor(change.actor, caller);
+    const written = await writeBranchListed(
+      change.id,
+      branch,
+      plan.listed,
+      actor,
+      row,
+    );
+    if (!written.ok) {
+      return written.reason === "gone"
+        ? deny(404, "not_found")
+        : await staleOrGone(change.id, branch);
+    }
+
+    // From here on the write is done (as in POST above).
+    const after = await readAtBranch(change.id, branch).catch(() => null);
+    const content = after?.content ?? {
+      ...read.content,
+      notListed: withNotListed(
+        read.content.notListed,
+        change.id,
+        branch,
+        plan.listed,
+      ),
+    };
+    // The re-read failed: the item as read, with the row as written.
+    const item =
+      after?.view ??
+      itemAtBranch({ ...read.view, isActive: read.view.onMenu }, written.row);
+    await safeAudit({
+      action: "update",
+      entity: "menu_item",
+      entityId: change.id,
+      actor,
+      payload: {
+        name: item.name,
+        branch,
+        listed: plan.listed,
+        via: caller,
+      },
+    });
+    return NextResponse.json(
+      { item: shape(item, branch, after?.prices ?? read.prices, content) },
+      { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
+    );
+  } catch (err) {
+    console.error("[panel-menu] listed could not be written", err);
+    return deny(503, "unavailable");
+  }
+}
+
+/** The not listed branches by item with one item's `branch` set to `listed`. */
+function withNotListed(
+  byItem: ReadonlyMap<string, ReadonlySet<string>>,
+  id: string,
+  branch: string,
+  listed: boolean,
+): Map<string, Set<string>> {
+  const out = new Map([...byItem].map(([k, v]) => [k, new Set(v)]));
+  const set = out.get(id) ?? new Set<string>();
+  if (listed) set.delete(branch);
+  else set.add(branch);
+  out.set(id, set);
+  return out;
 }
 
 /** A `branchPrice` answer: the item as the branch reads it, and its rows there. */

@@ -14,9 +14,11 @@ import type { BranchAvailability } from "@/lib/panel/menu-availability-core";
  * pinged (`menu.changed`) and LafPOS's menu marker moves.
  *
  * `listed` (30 Kas 2026, S3; db/migrations/20261130140000_menu_item_listed.sql):
- * whether the branch's menu has the item at all. The signed write leaves
- * every row it writes listed (opening an item there lists it there); only
- * the panel's open writes a not listed row (`writeBranchNotListed`).
+ * whether the branch's menu has the item at all. The signed "Satışta /
+ * Tükendi" write leaves every row it writes listed (opening an item there
+ * lists it there, only the panel naming the branch since S3b); only the
+ * panel's open (`writeBranchNotListed`) and, since S3b, its `listed` write
+ * (`writeBranchListed`) write a not listed row.
  */
 
 function checkErr(error: DbError | null, ctx: string): void {
@@ -149,6 +151,61 @@ export async function writeBranchAvailability(
     .eq("listed", seen.listed !== false)
     .select("menuItemId");
   checkErr(error, "menuAvailability.update");
+  const moved = ((data as unknown[] | null) ?? []).length > 0;
+  return moved ? { ok: true, row } : { ok: false, reason: "stale" };
+}
+
+/**
+ * The panel's `listed` write (S3b, POST /api/panel/menu `{id, branch,
+ * listed}`): the item on or off `branch`'s menu, its "Satışta / Tükendi"
+ * left as it is. Conditional on the row the caller read (`seen`), as
+ * `writeBranchAvailability`: null inserts one (only to take the item off:
+ * no row is already listed), "Satışta" open, so listing it again later puts
+ * it on sale there; another write that inserted first wins ("stale"). A
+ * row updates only while it still holds `seen`'s state and stamp. "gone":
+ * the item no longer exists.
+ */
+export async function writeBranchListed(
+  menuItemId: string,
+  branch: string,
+  listed: boolean,
+  updatedBy: string,
+  seen: BranchAvailability | null,
+  now: Date = new Date(),
+): Promise<
+  | { ok: true; row: BranchAvailability }
+  | { ok: false; reason: "stale" | "gone" }
+> {
+  const row: BranchAvailability = {
+    menuItemId,
+    branch,
+    isActive: seen ? seen.isActive : true,
+    updatedAt: now.toISOString(),
+    updatedBy: updatedBy.slice(0, 120),
+    listed,
+  };
+  const db = getDb();
+  if (!seen) {
+    const { error } = await db.from(TABLES.menuItemAvailability).insert(row);
+    if (error?.code === "23505") return { ok: false, reason: "stale" };
+    if (error?.code === "23503") return { ok: false, reason: "gone" };
+    checkErr(error, "menuAvailability.listed.insert");
+    return { ok: true, row };
+  }
+  const { data, error } = await db
+    .from(TABLES.menuItemAvailability)
+    .update({
+      listed,
+      updatedAt: row.updatedAt,
+      updatedBy: row.updatedBy,
+    })
+    .eq("menuItemId", menuItemId)
+    .eq("branch", branch)
+    .eq("isActive", seen.isActive)
+    .eq("updatedAt", seen.updatedAt)
+    .eq("listed", seen.listed !== false)
+    .select("menuItemId");
+  checkErr(error, "menuAvailability.listed.update");
   const moved = ((data as unknown[] | null) ?? []).length > 0;
   return moved ? { ok: true, row } : { ok: false, reason: "stale" };
 }
