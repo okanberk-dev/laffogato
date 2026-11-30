@@ -3,13 +3,29 @@
 // The values themselves never leave the server: the panel shows the mode,
 // which names are missing and what is wrong, never a value.
 
+import {
+  panelSyncConfig,
+  type PanelSyncConfig,
+} from "../panel/karaoke-sync-core";
+
 export type EarsivMode = "off" | "draft" | "live";
 
-export const PARASUT_ENV = [
+/**
+ * The password login's variables (Paraşüt's `grant_type=password`, which
+ * Paraşüt turns off on 10 December 2026). Since PT1 the access token comes
+ * from the Asil panel (parasut-panel-token.ts) and these are only the
+ * fallback until then: required only when the panel link is not set.
+ */
+export const PARASUT_PASSWORD_ENV = [
   "PARASUT_CLIENT_ID",
   "PARASUT_CLIENT_SECRET",
   "PARASUT_USERNAME",
   "PARASUT_PASSWORD",
+] as const;
+
+/** Every Paraşüt variable the password login needs (kept for its readers). */
+export const PARASUT_ENV = [
+  ...PARASUT_PASSWORD_ENV,
   "PARASUT_COMPANY_ID",
 ] as const;
 
@@ -23,6 +39,49 @@ export interface ParasutConfig {
   companyId: string;
   /** No trailing slash; https only. */
   baseUrl: string;
+  /**
+   * The signed link to the Asil panel (KARAOKE_SYNC_SECRET, PANEL_URL), the
+   * same one the pings use: the access token is asked from it first. Null
+   * when the link is not set; then only the password login is left.
+   */
+  panel: PanelSyncConfig | null;
+}
+
+/**
+ * The Paraşüt variables that are required and not set (names only). The
+ * company number always; the password login's four only without the panel
+ * link, since with it they are a fallback (docs/EARSIV.md §1).
+ */
+export function parasutMissing(env: Env): string[] {
+  const needed: readonly string[] = panelSyncConfig(env)
+    ? ["PARASUT_COMPANY_ID"]
+    : PARASUT_ENV;
+  return needed.filter((name) => !value(env, name));
+}
+
+/** All four password-login variables are set (the fallback is possible). */
+export function hasPasswordLogin(
+  cfg: Pick<
+    ParasutConfig,
+    "clientId" | "clientSecret" | "username" | "password"
+  >,
+): boolean {
+  return Boolean(
+    cfg.clientId && cfg.clientSecret && cfg.username && cfg.password,
+  );
+}
+
+function parasutFromEnv(env: Env, baseUrl: string): ParasutConfig {
+  return {
+    clientId: value(env, "PARASUT_CLIENT_ID"),
+    clientSecret: value(env, "PARASUT_CLIENT_SECRET"),
+    username: value(env, "PARASUT_USERNAME"),
+    // A password may well begin or end with a space: kept as given.
+    password: String(env.PARASUT_PASSWORD ?? ""),
+    companyId: value(env, "PARASUT_COMPANY_ID"),
+    baseUrl,
+    panel: panelSyncConfig(env),
+  };
 }
 
 export interface EarsivConfig {
@@ -140,7 +199,7 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
   }
   if (mode === "off") return { mode, config: null, missing: [], errors };
 
-  const missing: string[] = PARASUT_ENV.filter((name) => !value(env, name));
+  const missing: string[] = parasutMissing(env);
   const startRaw = value(env, "EARSIV_START_AT");
   let startAt = "";
   if (!startRaw) {
@@ -185,15 +244,7 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
       mode,
       startAt,
       paymentAccountId,
-      parasut: {
-        clientId: value(env, "PARASUT_CLIENT_ID"),
-        clientSecret: value(env, "PARASUT_CLIENT_SECRET"),
-        username: value(env, "PARASUT_USERNAME"),
-        // A password may well begin or end with a space: kept as given.
-        password: String(env.PARASUT_PASSWORD ?? ""),
-        companyId: value(env, "PARASUT_COMPANY_ID"),
-        baseUrl: base,
-      },
+      parasut: parasutFromEnv(env, base),
     },
   };
 }
@@ -206,19 +257,12 @@ export function earsivConfigStatus(env: Env): EarsivConfigStatus {
  * the base URL is not https.
  */
 export function parasutReadConfig(env: Env): ParasutConfig | null {
-  if (PARASUT_ENV.some((name) => !value(env, name))) return null;
+  if (parasutMissing(env).length > 0) return null;
   const base = (
     value(env, "PARASUT_BASE_URL") || DEFAULT_PARASUT_BASE_URL
   ).replace(/\/+$/, "");
   if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base)) return null;
-  return {
-    clientId: value(env, "PARASUT_CLIENT_ID"),
-    clientSecret: value(env, "PARASUT_CLIENT_SECRET"),
-    username: value(env, "PARASUT_USERNAME"),
-    password: String(env.PARASUT_PASSWORD ?? ""),
-    companyId: value(env, "PARASUT_COMPANY_ID"),
-    baseUrl: base,
-  };
+  return parasutFromEnv(env, base);
 }
 
 /** The config, or null when the feature is off or misconfigured. */

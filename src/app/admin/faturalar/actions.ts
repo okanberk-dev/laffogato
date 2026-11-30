@@ -168,11 +168,17 @@ export async function checkParasutConnectionAction(
     entity: "invoice",
     entityId: "connection",
     actor: session.email,
-    payload: { event: "parasut_connection_check", ok: r.ok },
+    payload: {
+      event: "parasut_connection_check",
+      ok: r.ok,
+      source: r.ok ? r.source : null,
+    },
   });
   if (!r.ok) return actionError(r.error);
   return actionOk(
-    "Paraşüt bağlantısı çalışıyor: giriş yapıldı ve firma okunabildi.",
+    r.source === "parola"
+      ? "Paraşüt bağlantısı çalışıyor, ama Asil yönetim paneline ulaşılamadı: parola yedeğiyle giriş yapıldı (10 Aralık'a dek) ve firma okunabildi."
+      : "Paraşüt bağlantısı çalışıyor: anahtar Asil yönetim panelinden alındı ve firma okunabildi.",
     "success",
   );
 }

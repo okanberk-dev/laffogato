@@ -21,6 +21,56 @@ Kod: `src/lib/invoice/` (saf kurallar `invoice-core.ts`, `address-core.ts`,
 `db/migrations/20261022190000_earsiv_invoices.sql`. Hukuki metinler:
 `docs/LEGAL-REDLINES-2026-09.md` §32.
 
+## 0. Paraşüt bağlantısı: anahtar Asil yönetim panelinden (PT1, 30 Kasım 2026)
+
+Paraşüt kullanıcı adı ve parolayla belirteç almayı (`grant_type=password`)
+**10 Aralık 2026**'da kapatıyor. Asil yönetim paneli aynı Paraşüt firmasına
+yeni yöntemle (OAuth, PKCE) bağlı; site kendi OAuth'unu yapamaz (Paraşüt
+uygulamasının dönüş adresi panele sabit). Bu yüzden site Paraşüt erişim
+anahtarını panelden alır:
+
+- **İstek:** `POST {PANEL_URL}/api/panel/parasut/anahtar`, gövde
+  `{"companyId":"<PARASUT_COMPANY_ID>"}`, pinglerle **aynı imza**
+  (`KARAOKE_SYNC_SECRET`, `src/lib/panel/karaoke-sync-core.ts` ›
+  `signedHeaders`; zaman ±5 dk, yol ve gövdenin özeti imzalı). `PANEL_URL`
+  boşsa panelin canlı adresi. Yeni sır yok. Sözleşmenin yetkili hâli panel
+  deposunda `docs/PARASUT.md` §2b.
+- **Yanıt:** 200 `{accessToken, expiresAt, companyId}`. Site anahtarı
+  bellekte `expiresAt − 60 sn`'ye dek tutar (aynı sunucu örneğindeki bütün
+  çalıştırmalar paylaşır; veritabanına yazılmaz). Paraşüt veri API'si 401
+  dönerse panelden **bir kez** yeniden ister; ikinci 401'de döngü yok, hata
+  verir ve fatura sonraki çalıştırmaya kalır.
+- **Veri çağrıları değişmedi:** `{PARASUT_BASE_URL}/v4/{firma}/…`
+  (varsayılan `https://api.parasut.com`, panelin kullandığı adresle aynı),
+  `Authorization: Bearer <anahtar>`.
+- **Parola yedeği (10 Aralık'a dek):** panele ulaşılamazsa (ağ, zaman aşımı)
+  ya da panel kendi tarafında düşerse (5xx, 503 `not_configured` /
+  `not_connected` / `refresh_failed`, yol yok) ve `PARASUT_CLIENT_ID`,
+  `_SECRET`, `_USERNAME`, `_PASSWORD` tanımlıysa bugünkü parola yolu
+  kullanılır. **10 Aralık 2026 00:00 (İstanbul)'dan sonra yedek yok.**
+  Panelin reddi yedeğe düşmez: 401 `unauthorized` (imza ya da saat), 409
+  `company_mismatch` (firma numarası panelde bağlı hesabın firması değil),
+  400/413 ve 429. Bunlar ayar hatasıdır, panelde ve günlükte açıkça yazar.
+- **Fatura kaybolmaz:** anahtar alınamazsa çalıştırma durur, kayıt
+  "yeniden denenecek" durumda kalır (deneme hakkı harcanmaz); neden
+  Faturalar → "Bağlantı ve çalışma" kartında ve kaydın son hatasında görünür.
+- **Günlük:** her anahtar alımında tek satır,
+  `[parasut] anahtar kaynak=panel|parola durum=<HTTP> [neden=<kod>]`
+  (`durum=0`: yanıt gelmedi). Belirteç, parola, imza anahtarı ve firma
+  numarası hiçbir günlüğe, hata iletisine ve işlem geçmişine yazılmaz.
+- **Panelde görünen:** Faturalar → "Bağlantı ve çalışma" kartında
+  "Paraşüt bağlantısı: Asil yönetim paneli üzerinden" (10 Aralık'a dek
+  "; parola 10 Aralık'a dek yedek"). "Paraşüt bağlantısını sına" anahtarın
+  nereden alındığını söyler.
+- **10 Aralık'tan sonra:** Vercel'den `PARASUT_USERNAME` ve
+  `PARASUT_PASSWORD` silinebilir (`PARASUT_CLIENT_ID` ve
+  `PARASUT_CLIENT_SECRET` de yalnız parola yolunda kullanılıyor). Panel
+  bağlantısı tanımlıyken zorunlu Paraşüt değişkeni yalnız
+  `PARASUT_COMPANY_ID`'dir. Silmek bu değişikliğin işi değil; sahibi yapar.
+- **Kod ve deneme:** `src/lib/invoice/parasut-panel-token.ts` (istek,
+  sınıflama, günlük satırı), `parasut-client.ts` › `accessToken`;
+  `npm run test:parasut` (`tests/parasut/`).
+
 ## 1. Kurulum
 
 1. **Ayrı bir Paraşüt API kullanıcısı aç.** Paraşüt'te sitenin kullanacağı
@@ -38,9 +88,10 @@ Kod: `src/lib/invoice/` (saf kurallar `invoice-core.ts`, `address-core.ts`,
 
    | Değişken | Değer |
    |---|---|
-   | `PARASUT_CLIENT_ID`, `PARASUT_CLIENT_SECRET` | Paraşüt desteğinden |
-   | `PARASUT_USERNAME`, `PARASUT_PASSWORD` | sitenin Paraşüt kullanıcısı |
-   | `PARASUT_COMPANY_ID` | firma numarası |
+   | `PARASUT_COMPANY_ID` | firma numarası (Asil yönetim panelinde bağlı Paraşüt hesabının firması) |
+   | `KARAOKE_SYNC_SECRET`, `PANEL_URL` | Asil yönetim paneli bağlantısı (pinglerle aynı; §0): anahtar buradan alınır |
+   | `PARASUT_CLIENT_ID`, `PARASUT_CLIENT_SECRET` | parola yedeği, 10 Aralık 2026'ya dek (§0); panel bağlantısı yoksa zorunlu |
+   | `PARASUT_USERNAME`, `PARASUT_PASSWORD` | parola yedeği, 10 Aralık 2026'ya dek (§0); panel bağlantısı yoksa zorunlu |
    | `PARASUT_BASE_URL` | boş bırak (varsayılan `https://api.parasut.com`) |
    | `EARSIV_START_AT` | otomasyonun başladığı gün, ör. `23.10.2026` (İstanbul saatiyle o günün başı) |
    | `EARSIV_PAYMENT_ACCOUNT_ID` | isteğe bağlı: Paraşüt'teki "PayNkolay" kasa/banka hesabının numarası |
@@ -68,8 +119,10 @@ Kod: `src/lib/invoice/` (saf kurallar `invoice-core.ts`, `address-core.ts`,
 
    Değişkenler girilip site yeniden yayına alınınca Faturalar → "Bağlantı
    ve çalışma" kartındaki **"Paraşüt bağlantısını sına"** düğmesine bas:
-   site kendi bilgileriyle bir kez giriş yapıp firmayı okur, fatura kesmez.
-   Ret gelirse hangi bilginin yanlış olduğunu söyler (değer göstermez).
+   site bir erişim anahtarı alır (Asil yönetim panelinden; 10 Aralık'a dek
+   panel düşerse parolayla) ve firmayı okur, fatura kesmez. Anahtarın
+   nereden geldiğini, ret gelirse neyin yanlış olduğunu söyler (değer
+   göstermez).
 
    `EARSIV_PAYMENT_ACCOUNT_ID` verilirse fatura "peşin satış" olarak
    tahsilatıyla birlikte kaydedilir (`cash_sale`); verilmezse tahsilat
@@ -253,16 +306,23 @@ numaraları; kargo firmaları; son çalıştırma). PDF saklanmaz.
 
 ## 6. Arıza
 
-- **Paraşüt girişi reddedildi:** kullanıcı/parola/istemci bilgisi yanlış;
-  çalıştırma durur, panelde ayar satırında görünür.
+- **Asil yönetim paneli anahtar vermedi** (§0): 409 firma eşleşmedi
+  (`PARASUT_COMPANY_ID`), 401 imza reddedildi (`KARAOKE_SYNC_SECRET` iki
+  projede aynı mı, saat doğru mu), 503 panelde Paraşüt hesabı bağlı değil
+  ("Paraşüt hesabını bağla") ya da yenileme düştü. Çalıştırma durur, kayıt
+  yeniden denenecek kalır; neden kartta yazar.
+- **Paraşüt girişi reddedildi** (parola yedeği, 10 Aralık'a dek):
+  kullanıcı/parola/istemci bilgisi yanlış; çalıştırma durur, panelde ayar
+  satırında görünür.
 - **İstek sınırı (429):** istemci `Retry-After` kadar bekler (en fazla 60 sn);
   kalan iş sonraki çalıştırmaya kalır.
 - **e-Arşiv işi hata verdi:** Paraşüt'ün hata satırları kayda olduğu gibi
   (maskeli) yazılır; sık görülen: "Alıcı il/ilçe adresi doldurulmalı" (adresi
   düzenle). 5 denemeden sonra elle. Taslak modunda bir kesinleştirme hata
   verirse kayıt taslağa döner ve neden kartta yazar.
-- **Belirteç sorunu:** Paraşüt sırları değişirse eski belirteç okunamaz ve
-  parola ile yeniden giriş yapılır; elle bir şey gerekmez.
+- **Belirteç sorunu:** Paraşüt sırları değişirse eski (parola yolunun)
+  belirteci okunamaz ve parola ile yeniden giriş yapılır; elle bir şey
+  gerekmez. Panelden alınan anahtar yalnız bellekte durur.
 
 ## 7. Muhasebeciye açık sorular
 
