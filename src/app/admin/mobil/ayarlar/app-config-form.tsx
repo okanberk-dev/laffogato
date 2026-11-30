@@ -24,6 +24,7 @@ import {
   type MobileAppConfig,
   type MobileAppReminder,
 } from "@/lib/mobile/app-config";
+import { MARINA_BRANCH } from "@/lib/seo/branches";
 
 import {
   saveCampaignCardsAction,
@@ -331,6 +332,13 @@ function OrderingTab({ config }: { config: MobileAppConfig }) {
           <p className="mt-1 text-xs text-[var(--admin-text-soft)]">
             Garson çağırma yalnız masaya sipariş de açıkken çalışır. Gelen çağrı
             Siparişler&apos;de ve zil uyarısında görünür.
+          </p>
+          <p className="mt-1 text-xs text-[var(--admin-text-soft)]">
+            Kafe siparişi anahtarı Tuzla&apos;nındır: Marina&apos;nın masa
+            siparişini kapatmaz. Masaya sipariş anahtarı iki şubede ortaktır.
+            Marina masası kendi saatine bakar ({MARINA_BRANCH.hoursLabel});
+            Canlı durum&apos;daki elle Açık / Kapalı yalnız Tuzla&apos;ya
+            uygulanır.
           </p>
         </Field>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">

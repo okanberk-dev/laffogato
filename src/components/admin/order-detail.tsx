@@ -5,9 +5,11 @@
 
 import { resendMailAction } from "@/app/admin/siparisler/actions";
 import {
+  orderBranch,
   orderChannel,
   orderFulfillment,
   orderKind,
+  orderPlaceLabel,
   orderTable,
   ORDER_CHANNEL_LABELS,
   ORDER_FULFILLMENT_LABELS,
@@ -38,6 +40,7 @@ import {
   isResendKind,
   isResendableKind,
 } from "@/lib/email/notice-kinds";
+import { branchLabel } from "@/lib/panel/branches";
 import {
   invoiceKdvBreakdown,
   invoiceRewardMinor,
@@ -588,6 +591,12 @@ function DeliverySection({
         layout="inline"
         items={[
           { label: "Teslimat", value: ORDER_FULFILLMENT_LABELS[fulfillment] },
+          // Which branch's bar makes it (1 Ara 2026): both can have a
+          // "Masa 4". A shop parcel is the web shop's, no branch.
+          orderKind(order) === "cafe" && {
+            label: "Şube",
+            value: branchLabel(orderBranch(order)),
+          },
           table && { label: "Masa", value: table.name || table.code },
           // A parcel or a courier run goes to an address; a gel-al or table
           // order has none, and its card said "Teslimat adresi yok.
@@ -1190,10 +1199,9 @@ export function PrintableReceipt({
             Teslimat
           </div>
           <address className="mt-1 whitespace-pre-line text-neutral-700 not-italic">
-            {/* A table order has no address: the fiş says which table. */}
-            {table
-              ? `Masa: ${table.name || table.code}`
-              : order.shippingAddress || "-"}
+            {/* A table order has no address: the fiş says which branch's
+                table ("Marina · Masa 4"). */}
+            {table ? orderPlaceLabel(order) : order.shippingAddress || "-"}
           </address>
         </div>
       </div>

@@ -81,6 +81,62 @@ kaydını sitede ilerletip kapatıyordu.
 - Kural `src/lib/panel/branches.ts`; testleri `tests/sube/`
   (`npm run test:sube`).
 
+### Şubenin saati ve şubenin adı (1 Ara 2026)
+
+Genel denetimin (1 Ara 2026) iki bulgusu. Marina'nın masa siparişi Tuzla'nın
+saatine ve Canlı durum'daki elle "Açık / Kapalı"ya bakıyordu: Tuzla
+"Kapalı" seçince Marina'nın masası da 409 `cafe_closed` alıyor, 23:00 - 01:00
+arası Marina kapalıyken sipariş kabul edilip ödeniyordu. Personel e-postası,
+yönetimdeki rozet ve yeni sipariş uyarısı da masayı şubesiz yazıyordu ("Masa:
+4"); iki şubede de "Masa 4" olunca sipariş iki kez hazırlanabilir ya da hiç
+gitmeyebilirdi.
+
+- **Saat:** sipariş kendi şubesinin saatine bakar (`placeAppOrder` →
+  `src/lib/mobile/venue.ts` `branchClosedForOrder`). Tuzla: Ayarlar ›
+  Saatler ve Canlı durum'un elle seçimi, bugünkü gibi. Marina:
+  `src/lib/seo/branches.ts` `MARINA_BRANCH.dailyHours` (10:00 - 23:00, her
+  gün; ziyaret sayfasının satırı da oradan, tek kaynak). Tuzla'nın elle
+  "Açık / Kapalı"sı Marina'ya uygulanmaz, Marina'nın siparişi Canlı durum
+  satırını okumaz. Saati bilinmeyen bir şube (`SITE_BRANCHES` ile sürümsüz
+  eklenen) Tuzla'nın yazılı saatine bakar, elle seçimine bakmaz.
+- **Ret metni:** Tuzla'nınki aynı ("Köşk şu an kapalı - açılış saatlerinde
+  tekrar dene."); başka şube adıyla ve açılışıyla: "Marina şu an kapalı;
+  açılış 10:00." Kod ve durum aynı (409 `cafe_closed`).
+- **Anahtarlar:** masa önce çözülür, sonra uygulamanın anahtarları
+  (`createAppOrder`, `previewAppOrder`). "Masaya sipariş" (`tableEnabled`)
+  iki şubede ortaktır (bilinçli: tek anahtar). "Kafe siparişi"
+  (`cafeEnabled`) Tuzla'nın uygulama siparişidir: Tuzla'nın masasını, gel-al'ı
+  ve kuryeyi kapatır, Marina'nın masasını kapatmaz.
+- **Şubenin adı:** personel e-postası (konu, özet, alt satır, Teslimat
+  satırı), yönetimdeki rozet (sipariş listesi ve sipariş sayfası), sipariş
+  sayfasının Teslimat bölümü ("Şube" satırı), yazdırılan fiş ve yeni sipariş
+  uyarısı (sipariş ve masa çağrısı) masayı şubesiyle yazar: "Tuzla · Masa 4",
+  "Marina · Masa 4" (`src/lib/admin/order-channel.ts` `orderPlaceLabel`).
+  Gel-al, kurye ve kargo bugünkü gibi; Tuzla dışındaki şubenin olsaydı
+  "Marina · Gel-al". E-posta konusu "Yeni sipariş #N · " ile başlamaya devam
+  eder; konunun ortası "Masa: 4"ten "Tuzla · Masa 4"e döndü: konuya göre
+  süzgeç kuran varsa güncellemeli.
+- **Değişmeyen:** imzalı akışın (`GET /api/panel/orders`) `label`'ı "Masa 4"
+  kalır (`orderAlertLabel`): liste zaten tek şubenin, köşkün paneli ve
+  AsilPOS sözcükleri olduğu gibi okur. `/api/mobile/v1` alan eklemez, kod
+  değiştirmez.
+- **Zil:** yeni sipariş uyarısının bekleme aralığı (`busyAt`) Marina'nın
+  saatini de sayar: Tuzla "Kapalı" iken Marina açıksa zil saatlik uykuya
+  geçmez.
+- Testler: `tests/sube/marina-table-hours-store.test.ts`,
+  `tests/sube/marina-table-switches.test.ts`,
+  `tests/sube/branch-order-labels.test.ts`.
+
+**Kalanlar** (bu işte yapılmadı, ayrı iş):
+
+- Marina'ya ayrı elle "Şimdi açık / kapalı" anahtarı (bugün Marina yalnız
+  saatine bakar; erken kapanış ya da özel gün için yol yok).
+- Personel e-postasının alıcılarını şubeye göre ayırmak (bugün iki şubenin
+  siparişi aynı alıcılara gider).
+- Uygulama (lafmobil) masa ekranında köşkün `live-status`'una ya da
+  `cafeEnabled`'a bakıyorsa Marina masasını kendisi kapatabilir; sunucu artık
+  kabul ediyor, uygulamanın davranışı ayrıca doğrulanmalı.
+
 ## Uçlar
 
 Karaoke bağlantısının imzası (`x-laf-timestamp`,

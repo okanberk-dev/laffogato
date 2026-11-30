@@ -3,6 +3,10 @@
 // callers, so both read the same defaults for rows written before the columns
 // existed. Contract: docs/API-MOBILE.md §3.
 
+import { HOME_BRANCH, branchLabel, branchOf } from "@/lib/panel/branches";
+
+import { tableLabel } from "./table-calls-core";
+
 /** Where the order came from. Absent on rows written before the app: "web". */
 export type OrderChannel = "web" | "app";
 /** What the order is: shop goods shipped by courier, or cafe drinks/food. */
@@ -87,4 +91,36 @@ export function orderTable(order: {
   const code = String(order.tableCode ?? "").trim();
   if (!code) return null;
   return { code, name: String(order.tableName ?? "").trim() };
+}
+
+/**
+ * The branch an order was made at, as its own column says: the table's
+ * branch for a table order, Tuzla for every other (and for a row from before
+ * branches; src/lib/panel/branches.ts `branchOf`).
+ */
+export function orderBranch(order: { branch?: unknown }): string {
+  return branchOf(order);
+}
+
+/**
+ * Where an order goes, with its branch, in the words the staff e-mail, the
+ * order badge and the new-order alert share (Genel denetim, 1 Ara 2026):
+ * "Tuzla · Masa 4", "Marina · Masa 4". Both branches can have a "Masa 4";
+ * without the branch one of them was made twice or not at all. A table is
+ * printed as the bar screen prints it (`tableLabel`: "Masa 4", a name that
+ * already says "Masa ..." kept as it is). An order that is not at a table
+ * keeps its fulfilment ("Gel-al", "Kurye", "Kargo"), with the branch only
+ * when it is not Tuzla's: every such order is Tuzla's today.
+ */
+export function orderPlaceLabel(order: {
+  fulfillment?: string;
+  tableCode?: string;
+  tableName?: string;
+  branch?: unknown;
+}): string {
+  const branch = orderBranch(order);
+  const table = orderTable(order);
+  if (table) return `${branchLabel(branch)} · ${tableLabel(table)}`;
+  const how = ORDER_FULFILLMENT_LABELS[orderFulfillment(order)];
+  return branch === HOME_BRANCH ? how : `${branchLabel(branch)} · ${how}`;
 }

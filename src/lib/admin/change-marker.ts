@@ -23,10 +23,13 @@ import {
   type CacheTag,
 } from "@/lib/cache/tags";
 import {
+  branchWeeklyHours,
   getVenueStatus,
   isCafeOpenNow,
+  isOpenByHours,
   type VenueManualOverride,
 } from "@/lib/mobile/venue";
+import { OTHER_BRANCHES } from "@/lib/seo/branches";
 
 import {
   ORDER_ALERT_BUSY_OFFSETS_MIN,
@@ -249,15 +252,26 @@ async function readMarker(
 /**
  * Open now, within the next hour, or closed under half an hour ago: the
  * override first, the posted hours otherwise (`ORDER_ALERT_BUSY_OFFSETS_MIN`).
+ * Any branch that takes table orders counts (1 Ara 2026): Marina takes them
+ * by its own hours whatever the köşk's override says, so "Kapalı" at Tuzla
+ * must not put the bell on its hourly sleep while Marina is open.
  */
 export function busyAt(
   hours: WeeklyHours,
   override: VenueManualOverride,
   nowMs: number,
 ): boolean {
-  return ORDER_ALERT_BUSY_OFFSETS_MIN.some((min) =>
-    isCafeOpenNow(hours, override, new Date(nowMs + min * 60_000)),
-  );
+  return ORDER_ALERT_BUSY_OFFSETS_MIN.some((min) => {
+    const at = new Date(nowMs + min * 60_000);
+    return (
+      isCafeOpenNow(hours, override, at) ||
+      OTHER_BRANCHES.some(
+        (b) =>
+          b.dailyHours !== undefined &&
+          isOpenByHours(branchWeeklyHours(b.id, hours), at),
+      )
+    );
+  });
 }
 
 const cachedBusyInputs = presentationCache(

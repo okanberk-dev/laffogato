@@ -3,6 +3,7 @@
 // already fetched; nothing here ever trusts a price from the request.
 
 import type { OrderFulfillment, OrderKind } from "@/lib/admin/order-channel";
+import { HOME_BRANCH } from "@/lib/panel/branches";
 import {
   computeOrderTotals,
   type CheckoutConfig,
@@ -207,14 +208,22 @@ export function orderingRefusal(
   kind: OrderKind,
   fulfillment: OrderFulfillment,
   ordering: OrderingRules,
+  /**
+   * A table order's table branch (1 Ara 2026); absent: Tuzla, as every
+   * caller before it. Resolve the table first, then ask.
+   */
+  branch: string = HOME_BRANCH,
 ): OrderingRefusal | null {
   if (kind !== "cafe") return null;
   // A table order is placed by someone already sitting in the köşk: the
   // courier and gel-al switches say nothing about it, so "both of them off"
   // closes ordering for the other two only. `cafeEnabled` stays the master
-  // switch for all three.
+  // switch for all three at Tuzla. Another branch's table (Marina) answers
+  // to `tableEnabled` alone, which both branches share on purpose: "kafe
+  // siparişi" is the köşk's app ordering and does not close Marina's tables
+  // (Genel denetim, 1 Ara 2026).
   if (fulfillment === "table") {
-    if (!ordering.cafeEnabled) {
+    if (!ordering.cafeEnabled && branch === HOME_BRANCH) {
       return {
         status: 409,
         code: "ordering_closed",

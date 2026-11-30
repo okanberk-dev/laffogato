@@ -2207,7 +2207,7 @@ export async function listOrderAlertRows(
     await sb
       .from(TABLES.orders)
       .select(
-        "id, orderNo, status, kind, source, fulfillment, tableCode, tableName, paidAt, totalMinor, items",
+        "id, orderNo, status, kind, source, fulfillment, tableCode, tableName, branch, paidAt, totalMinor, items",
       )
       .eq("status", "paid")
       .eq("kind", "cafe")
@@ -4341,7 +4341,14 @@ export interface AppOrderInput {
 export type PlaceAppOrderResult =
   | { ok: true; order: AdminOrder; promoDropped: boolean }
   | Exclude<PlaceOrderResult, { ok: true }>
-  | { ok: false; reason: "cafe_closed" }
+  | {
+      ok: false;
+      reason: "cafe_closed";
+      /** The branch whose hours refused it (absent: Tuzla's, as before). */
+      branch?: string;
+      /** "HH:MM" that branch next opens; null or absent: not said. */
+      opensAt?: string | null;
+    }
   | { ok: false; reason: "insufficient_balance" }
   | { ok: false; reason: "total_changed"; totalMinor: number }
   | { ok: false; reason: "bad_line"; productName: string; message: string }
@@ -4610,17 +4617,38 @@ export async function placeAppOrder(
     return { ok: false, reason: "bad_request", message: scheduled.message };
   }
 
+  // Where the order is made: the table's branch, else Tuzla's (branches.ts).
+  const orderBranch =
+    input.fulfillment === "table" && input.branch ? input.branch : HOME_BRANCH;
+
   if (kind === "cafe") {
-    // The house must be open: right now, with the staff override, or by
-    // its posted hours at the requested time for a scheduled order (an
-    // Açık override does not reach a later hour; venue.ts).
+    // The order's own branch must be open (1 Ara 2026): Tuzla right now,
+    // with the staff override, or by its posted hours at the requested time
+    // for a scheduled order (an Açık override does not reach a later hour);
+    // a Marina table by Marina's own hours, which Tuzla's override does not
+    // reach (venue.ts `branchClosedForOrder`).
     // Imported lazily: the venue module reads settings from this store.
-    const { getVenueStatus, isCafeOpenForOrder } =
+    const { getVenueStatus, branchClosedForOrder } =
       await import("@/lib/mobile/venue");
-    const venue = await getVenueStatus();
+    // Only Tuzla's order reads the override: it is the köşk's alone.
+    const override =
+      orderBranch === HOME_BRANCH
+        ? (await getVenueStatus()).manualOverride
+        : "auto";
     const at = scheduled.value ? new Date(scheduled.value) : null;
-    if (!isCafeOpenForOrder(settings.weeklyHours, venue.manualOverride, at)) {
-      return { ok: false, reason: "cafe_closed" };
+    const closed = branchClosedForOrder(
+      orderBranch,
+      settings.weeklyHours,
+      override,
+      at,
+    );
+    if (closed) {
+      return {
+        ok: false,
+        reason: "cafe_closed",
+        branch: closed.branch,
+        opensAt: closed.opensAt,
+      };
     }
   }
 
@@ -4655,10 +4683,6 @@ export async function placeAppOrder(
         }
       : {}),
   };
-  // Where the order is made: the table's branch, else Tuzla's (branches.ts).
-  const orderBranch =
-    input.fulfillment === "table" && input.branch ? input.branch : HOME_BRANCH;
-
   if (kind === "cafe") {
     const cafeRes = await resolveCafeLines(
       cafe,

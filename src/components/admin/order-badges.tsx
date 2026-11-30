@@ -1,10 +1,10 @@
 import {
   ORDER_CHANNEL_LABELS,
-  ORDER_FULFILLMENT_LABELS,
   ORDER_KIND_LABELS,
   orderChannel,
   orderFulfillment,
   orderKind,
+  orderPlaceLabel,
   orderTable,
   type OrderChannel,
   type OrderFulfillment,
@@ -36,6 +36,8 @@ interface Props {
     fulfillment?: string;
     tableCode?: string;
     tableName?: string;
+    /** The order's branch (orders.branch); absent: Tuzla. */
+    branch?: string;
   };
 }
 
@@ -50,24 +52,23 @@ export function OrderChannelBadges({ order }: Props) {
   const fulfillment = orderFulfillment(order);
   const kind = orderKind(order);
   const table = orderTable(order);
+  const place = orderPlaceLabel(order);
   return (
     <>
       <Badge tone={CHANNEL_TONE[channel]}>
         {ORDER_CHANNEL_LABELS[channel]}
         {kind === "cafe" ? ` · ${ORDER_KIND_LABELS[kind]}` : ""}
       </Badge>
-      {/* A table order reads "Masa · Bahçe 5": the table says the service.
-          A long name is cut, not wrapped; the full name is the title. */}
+      {/* A table order reads "Tuzla · Masa 4" / "Marina · Masa 4" (1 Ara
+          2026): both branches can have a "Masa 4", so the branch comes
+          first. A long name is cut, not wrapped; the full label is the
+          title. Gel-al, kurye and kargo read as before (Tuzla's). */}
       <Badge
         tone={FULFILLMENT_TONE[fulfillment]}
-        title={table ? table.name || table.code : undefined}
+        title={table ? place : undefined}
         className="max-w-full min-w-0"
       >
-        <span className="truncate">
-          {table
-            ? `Masa · ${table.name || table.code}`
-            : ORDER_FULFILLMENT_LABELS[fulfillment]}
-        </span>
+        <span className="truncate">{place}</span>
       </Badge>
     </>
   );
