@@ -362,7 +362,7 @@ export const ITEM_OPTION_GROUPS_BY_ID: Readonly<Record<string, string>> = {
  * locale-free rules would turn a Turkish "İ" into "i" plus a combining dot.
  * Trying both reads English and Turkish names alike.
  */
-function nameKeys(name: string): string[] {
+export function nameKeys(name: string): string[] {
   const collapse = (s: string) => s.trim().replace(/\s+/g, " ");
   return [
     collapse(name.toLocaleLowerCase("tr-TR")),

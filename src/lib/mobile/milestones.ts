@@ -99,7 +99,14 @@ export async function grantMilestoneGifts(
 
     const item = pickGift(spec, menu, random);
     if (!item) {
-      // Nothing on the menu can be given right now: let the next stamp try.
+      // Nothing can be given right now: let the next stamp try. A NAMED gift
+      // that is on the menu neither by id nor by name is not swapped for a
+      // random item; say so once, so the owner can fix the menu or the table.
+      if (spec.item !== null) {
+        console.warn(
+          `[milestones] gift not found: milestone ${spec.at}, item ${spec.itemId ?? spec.item}; not given`,
+        );
+      }
       await db
         .from(TABLES.customerMilestoneRewards)
         .delete()

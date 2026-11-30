@@ -11,18 +11,46 @@
  * and the checkout need nothing new. A "random" milestone picks, on the
  * server and at that moment, one active drink or dessert from the menu; the
  * pick is recorded with the grant.
+ *
+ * A named gift is found by the menu item's ID (`mnu-…`), which a rename
+ * cannot move; the name is only the fallback (30 Kas 2026: the owner renamed
+ * the menu to its English, ModPOS names, and names change again). A gift
+ * that is found neither way is NOT given - never swapped for a random item.
  */
+
+import { nameKeys } from "./customization";
 
 export type MilestoneSpec = {
   /** Lifetime stamps that reach it. */
   at: number;
-  /** The gift by its menu name, or null for a random drink or dessert. */
+  /**
+   * The gift's display name (the road map's title), or null for a random
+   * drink or dessert. Also the first name the fallback looks for.
+   */
   item: string | null;
+  /** The gift's menu item id (`mnu-…`): how it is found. Only with `item`. */
+  itemId?: string;
+  /**
+   * Other names the item has had or may get, Turkish and English, for the
+   * fallback when `itemId` is no longer on sale. Matched like
+   * `customization.ts` matches names (`nameKeys`).
+   */
+  itemNames?: readonly string[];
 };
 
 export const MILESTONE_GIFTS: readonly MilestoneSpec[] = [
-  { at: 10, item: "Filtre Kahve" },
-  { at: 20, item: "Americano" },
+  {
+    at: 10,
+    item: "Filtre Kahve",
+    itemId: "mnu-0020",
+    itemNames: ["Filtre Kahve", "Filter Coffee"],
+  },
+  {
+    at: 20,
+    item: "Americano",
+    itemId: "mnu-0006",
+    itemNames: ["Americano"],
+  },
   { at: 30, item: null },
   { at: 40, item: null },
 ];
@@ -80,10 +108,14 @@ export function isGiftable(item: GiftCandidate): boolean {
 }
 
 /**
- * The item a milestone gives. A named gift is looked up by its exact menu
- * name among what is on sale; if the operator renamed or retired it, the
- * milestone falls back to a random pick rather than giving nothing. `random`
- * is injected (0 ≤ r < 1) so the choice is testable.
+ * The item a milestone gives. A named gift is found by its menu item id among
+ * what is on sale; when that id is not there (retired, or the row replaced),
+ * by name - `item` and `itemNames`, Turkish or English, case and spacing
+ * ignored. When it is found neither way the result is null: the milestone
+ * gives nothing now (the caller lets the next stamp try again), it is never
+ * swapped for a random item. Only a milestone with no named gift (`item`
+ * null) picks at random; `random` is injected (0 ≤ r < 1) so the choice is
+ * testable.
  */
 export function pickGift(
   spec: MilestoneSpec,
@@ -91,13 +123,17 @@ export function pickGift(
   random: () => number,
 ): GiftCandidate | null {
   const pool = menu.filter(isGiftable);
-  if (spec.item) {
-    const named = pool.find(
-      (m) =>
-        m.name.trim().toLocaleLowerCase("tr-TR") ===
-        spec.item!.toLocaleLowerCase("tr-TR"),
+  if (spec.item !== null) {
+    if (spec.itemId) {
+      const byId = pool.find((m) => m.id === spec.itemId);
+      if (byId) return byId;
+    }
+    const wanted = new Set(
+      [spec.item, ...(spec.itemNames ?? [])].flatMap((n) => nameKeys(n)),
     );
-    if (named) return named;
+    return (
+      pool.find((m) => nameKeys(m.name).some((k) => wanted.has(k))) ?? null
+    );
   }
   if (pool.length === 0) return null;
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
