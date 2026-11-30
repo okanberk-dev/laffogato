@@ -673,6 +673,13 @@ Kurallar:
   - Anahtarlar: `mobileApp.ordering.tableEnabled === false` → **400** `fulfillment_unavailable`;
     `cafeEnabled === false` → **409** `ordering_closed` (ana anahtar). Kurye ve gel-al'ın
     **ikisinin birden** kapalı olması masaya siparişi **kapatmaz**.
+  - **Şube (1 Ara 2026, yalnız davranış; alan ve kod eklenmedi).** Masa anahtarlardan
+    **önce** çözülür (bilinmeyen masa anahtar kapalıyken de `invalid_table`). `tableEnabled`
+    iki şubede ortaktır; `cafeEnabled` Tuzla'nındır ve **Marina masasını kapatmaz**. Saat
+    siparişin şubesinin saatidir: Marina 10:00 - 23:00 (her gün), Tuzla'nın saatleri ve
+    elle Açık / Kapalı'sı (`live-status`) Marina'ya uygulanmaz. Marina'nın `cafe_closed`
+    mesajı şubenin adıyla: "Marina şu an kapalı; açılış 10:00." Ayrıntı
+    `docs/PANEL-ORDERS.md` "Şubenin saati ve şubenin adı".
   - **Ön ödeme zorunlu**, diğer siparişler gibi: kart (PayNkolay ödeme sayfası,
     `payment.redirectUrl`), cüzdan (`payWithWallet`, §18) ya da kupon toplamı sıfırladıysa
     `free`. Kasada ödeme yoktur.

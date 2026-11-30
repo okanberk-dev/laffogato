@@ -31,6 +31,14 @@ export interface SiteBranch {
   phone: string;
   /** One line of hours, e.g. "Her gün 09:00 - 24:00": "" until known. */
   hoursLabel: string;
+  /**
+   * The same hours as data, every day ("HH:MM"; a close not later than the
+   * open runs past midnight, as in `settings.weeklyHours`). A table order at
+   * this branch is taken only within them (src/lib/mobile/branch-hours.ts,
+   * 1 Ara 2026): the Tuzla köşk's hours and its "Şimdi açık / kapalı" do not
+   * reach another branch. Absent until known.
+   */
+  dailyHours?: { open: string; close: string };
   /** What a map search is given: "" until the address is known. */
   mapsQuery: string;
 }
@@ -45,6 +53,8 @@ export interface SiteBranch {
  * The branch's karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026): the bookable room is the köşk's alone.
  */
+const MARINA_HOURS = { open: "10:00", close: "23:00" } as const;
+
 export const MARINA_BRANCH: SiteBranch = {
   id: "marina",
   name: "L'Affogato Marina",
@@ -52,12 +62,19 @@ export const MARINA_BRANCH: SiteBranch = {
   streetAddress: "Viaport Marina Tuzla, Cami Mah.",
   localityLine: "34940 Tuzla / İstanbul",
   phone: "",
-  hoursLabel: "10:00 - 23:00",
+  // One source: the card's line and the order hours are the same numbers.
+  hoursLabel: `${MARINA_HOURS.open} - ${MARINA_HOURS.close}`,
+  dailyHours: { ...MARINA_HOURS },
   mapsQuery: "Viaport Marina Tuzla, Tuzla, İstanbul",
 };
 
 /** Every branch the site shows besides the Tuzla köşk, in page order. */
 export const OTHER_BRANCHES: readonly SiteBranch[] = [MARINA_BRANCH];
+
+/** The branch the site shows with this id, or null (Tuzla is not listed). */
+export function otherBranchById(id: string): SiteBranch | null {
+  return OTHER_BRANCHES.find((b) => b.id === id) ?? null;
+}
 
 /** The address lines that are known, in print order; [] when none is. */
 export function branchAddressLines(branch: SiteBranch): string[] {

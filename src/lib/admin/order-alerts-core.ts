@@ -9,10 +9,13 @@
 import { formatTRYMinor } from "@/lib/utils/commerce";
 
 import { orderActions } from "./order-actions";
+import { branchLabel, branchOf } from "@/lib/panel/branches";
+
 import {
   ORDER_FULFILLMENT_LABELS,
   orderFulfillment,
   orderKind,
+  orderPlaceLabel,
   orderTable,
 } from "./order-channel";
 import { canAccess, type AdminRole } from "./roles";
@@ -105,6 +108,8 @@ export interface OrderAlertRow {
   fulfillment?: string;
   tableCode?: string;
   tableName?: string;
+  /** orders.branch (1 Ara 2026); absent: Tuzla. */
+  branch?: string;
   paidAt?: string;
   totalMinor: number;
   items?: ReadonlyArray<{ productName?: string; qty?: number }>;
@@ -114,7 +119,7 @@ export interface OrderAlertRow {
 export interface OrderAlert {
   id: string;
   orderNo: number;
-  /** "Masa 4", "Gel-al", "Kurye". */
+  /** "Tuzla · Masa 4", "Marina · Masa 4", "Gel-al", "Kurye". */
   label: string;
   /** A table order: it rings first and loudest. */
   table: boolean;
@@ -183,7 +188,10 @@ export function orderAlertsSince(nowMs: number): string {
 /**
  * Where the order goes, in the counter's words: "Masa 4" from the table
  * snapshot (a name that already says "Masa ..." is kept as it is), "Gel-al",
- * "Kurye".
+ * "Kurye". The signed panel feed's `label` (src/lib/panel/orders-feed-core.ts):
+ * that list is one branch's already, and the köşk's panel and AsilPOS read
+ * the words as they are, so they stay without the branch. This panel's own
+ * alert says the branch too (`toOrderAlert`, `orderPlaceLabel`).
  */
 export function orderAlertLabel(order: OrderAlertRow): string {
   const table = orderTable(order);
@@ -203,7 +211,9 @@ export function toOrderAlert(order: OrderAlertRow): OrderAlert {
   return {
     id: order.id,
     orderNo: order.orderNo,
-    label: orderAlertLabel(order),
+    // "Marina · Masa 4" (1 Ara 2026): this alert lists both branches, and
+    // both can have a "Masa 4".
+    label: orderPlaceLabel(order),
     table: orderTable(order) !== null,
     itemCount: lines.reduce(
       (n, l) => n + Math.max(1, Math.trunc(Number(l.qty) || 1)),
@@ -224,7 +234,11 @@ export function toCallAlert(call: TableCallRow): OrderAlert {
   return {
     id: call.id,
     orderNo: 0,
-    label: tableLabel({ code: call.tableCode, name: call.tableName }),
+    // "Marina · Masa 4", as a table order's (orderPlaceLabel).
+    label: `${branchLabel(branchOf(call))} · ${tableLabel({
+      code: call.tableCode,
+      name: call.tableName,
+    })}`,
     table: true,
     itemCount: 0,
     items: [],
@@ -459,9 +473,7 @@ export function alertDisplayOrder(alerts: readonly OrderAlert[]): OrderAlert[] {
 export function orderAlertHeading(alert: OrderAlert): string {
   if (alert.call) return TABLE_CALL_REASON_LABELS[alert.call];
   if (alert.table) return "Yeni masa siparişi";
-  if (alert.label === ORDER_FULFILLMENT_LABELS.pickup) {
-    return "Yeni gel-al siparişi";
-  }
+  if (isPickupLabel(alert.label)) return "Yeni gel-al siparişi";
   return "Yeni kafe siparişi";
 }
 
@@ -475,6 +487,12 @@ export function notificationTitle(alert: OrderAlert): string {
   return alert.label === ORDER_FULFILLMENT_LABELS.pickup
     ? heading
     : `${heading} · ${alert.label}`;
+}
+
+/** "Gel-al", or another branch's "Marina · Gel-al" (orderPlaceLabel). */
+function isPickupLabel(label: string): boolean {
+  const pickup = ORDER_FULFILLMENT_LABELS.pickup;
+  return label === pickup || label.endsWith(` · ${pickup}`);
 }
 
 /** "#10234 · 3 ürün · ₺185,00"; a table call "Masa çağrısı · 21:05". */

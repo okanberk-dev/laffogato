@@ -4,12 +4,11 @@
 
 import {
   ORDER_CHANNEL_LABELS,
-  ORDER_FULFILLMENT_LABELS,
   ORDER_KIND_LABELS,
   orderChannel,
   orderFulfillment,
   orderKind,
-  orderTable,
+  orderPlaceLabel,
 } from "@/lib/admin/order-channel";
 import {
   ADMIN_ROLES,
@@ -202,6 +201,8 @@ export interface StaffNoticeOrder {
   fulfillment?: string;
   tableCode?: string;
   tableName?: string;
+  /** Where it was made (orders.branch); absent: Tuzla, a row from before. */
+  branch?: string;
   scheduledFor?: string;
   deliveryNote?: string;
   totalMinor: number;
@@ -282,10 +283,10 @@ export function buildStaffNoticeContent(
   const channel = orderChannel(order);
   const kind = orderKind(order);
   const fulfillment = orderFulfillment(order);
-  const table = orderTable(order);
-  const where = table
-    ? `Masa: ${table.name || table.code}`
-    : ORDER_FULFILLMENT_LABELS[fulfillment];
+  // "Tuzla · Masa 4" / "Marina · Masa 4" (1 Ara 2026): the same table name
+  // in two branches used to read the same ("Masa: 4"), so one bar made it
+  // twice or neither did. Gel-al, kurye and kargo read as before.
+  const where = orderPlaceLabel(order);
   const total = formatTRYMinor(order.totalMinor);
   const scheduled = order.scheduledFor
     ? istanbulDateTime(order.scheduledFor)

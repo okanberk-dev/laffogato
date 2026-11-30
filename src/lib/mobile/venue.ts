@@ -8,8 +8,11 @@ import {
   type DayOfWeek,
   type WeeklyHours,
 } from "@/lib/admin/store";
+import { DAYS_OF_WEEK } from "@/lib/admin/days";
 import { getDb, TABLES } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
+import { HOME_BRANCH } from "@/lib/panel/branches";
+import { otherBranchById } from "@/lib/seo/branches";
 
 import { hoursLabelFor } from "./menu-mapper";
 
@@ -272,6 +275,71 @@ export function nextOpenChangeAt(
     if (isOpenByHours(hours, at) !== openNow) return at;
   }
   return null;
+}
+
+// ─── A branch's own hours (1 Ara 2026) ─────────────────────────────────────
+
+/**
+ * The hours an order made at `branch` is taken in. Tuzla's are the
+ * settings' (Ayarlar › Saatler); another branch's are its own, from the one
+ * place the site keeps them (src/lib/seo/branches.ts `dailyHours`: Marina
+ * 10:00 - 23:00, every day). A branch the site knows no hours for (one added
+ * through `SITE_BRANCHES` without a release) falls back to Tuzla's posted
+ * hours, never to Tuzla's "Şimdi açık / kapalı".
+ */
+export function branchWeeklyHours(
+  branch: string,
+  homeHours: WeeklyHours,
+): WeeklyHours {
+  if (branch === HOME_BRANCH) return homeHours;
+  const daily = otherBranchById(branch)?.dailyHours;
+  if (!daily) return homeHours;
+  const day = { open: daily.open, close: daily.close, closed: false };
+  return Object.fromEntries(
+    DAYS_OF_WEEK.map((d) => [d, { ...day }]),
+  ) as WeeklyHours;
+}
+
+/** Why an order at a branch was refused for its hours; null: it is open. */
+export interface BranchOrderClosed {
+  branch: string;
+  /**
+   * "HH:MM" the branch next opens, on the köşk's clock; null at Tuzla (its
+   * refusal keeps the words the app has always shown) and when no opening
+   * falls within the week.
+   */
+  opensAt: string | null;
+}
+
+/**
+ * Whether a café order at `branch` may be taken now (or at `scheduledAt`).
+ *
+ * Each branch answers by its own hours (Genel denetim 1 Ara 2026): a Marina
+ * table used to be held to Tuzla's hours and to Tuzla's override, so "Kapalı"
+ * at the köşk closed Marina's tables too, and Marina took paid orders
+ * between 23:00 and 01:00 while it was shut. The staff override (Canlı
+ * durum) is the köşk's and applies to Tuzla's orders alone; Marina has no
+ * override of its own yet (docs/PANEL-ORDERS.md "Kalanlar").
+ */
+export function branchClosedForOrder(
+  branch: string,
+  homeHours: WeeklyHours,
+  homeOverride: VenueManualOverride,
+  scheduledAt: Date | null,
+  now: Date = new Date(),
+): BranchOrderClosed | null {
+  const home = branch === HOME_BRANCH;
+  const hours = branchWeeklyHours(branch, homeHours);
+  const override = home ? homeOverride : "auto";
+  if (isCafeOpenForOrder(hours, override, scheduledAt, now)) return null;
+  if (home) return { branch, opensAt: null };
+  const at = scheduledAt ?? now;
+  const opens = nextOpenChangeAt(hours, "auto", at, 7 * DAY_MS);
+  if (!opens) return { branch, opensAt: null };
+  const { minutes } = istanbulClock(opens);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  return { branch, opensAt: `${hh}:${mm}` };
 }
 
 /** Monday-Friday and Saturday-Sunday, in `DAYS_OF_WEEK` order. */

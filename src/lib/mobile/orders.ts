@@ -40,6 +40,7 @@ import { getPaymentProvider } from "@/lib/payment";
 import { SITE } from "@/lib/seo/site";
 
 import { orderChannel } from "@/lib/admin/order-channel";
+import { HOME_BRANCH, branchLabel } from "@/lib/panel/branches";
 import { isBarScreenOrder } from "@/lib/panel/orders-feed-core";
 import { pingPanelOrders } from "@/lib/panel/orders-ping";
 import { getOrderStamps } from "./loyalty";
@@ -99,12 +100,32 @@ const MSG = {
  */
 const RECENT_ORDER_SCAN = 20;
 
+/**
+ * The words of a `cafe_closed`: Tuzla's as they have always been; another
+ * branch by its name and its opening ("Marina şu an kapalı; açılış 10:00."),
+ * since a Marina table is not refused by the köşk's hours (1 Ara 2026).
+ */
+export function cafeClosedMessage(
+  branch?: string,
+  opensAt?: string | null,
+): string {
+  if (!branch || branch === HOME_BRANCH) return MSG.cafeClosed;
+  const name = branchLabel(branch);
+  return opensAt
+    ? `${name} şu an kapalı; açılış ${opensAt}.`
+    : `${name} şu an kapalı - açılış saatlerinde tekrar dene.`;
+}
+
 export function failureFromResult(result: AppOrderFailure): AppFailure {
   switch (result.reason) {
     case "shop_closed":
       return { status: 409, code: "shop_closed", message: MSG.shopClosed };
     case "cafe_closed":
-      return { status: 409, code: "cafe_closed", message: MSG.cafeClosed };
+      return {
+        status: 409,
+        code: "cafe_closed",
+        message: cafeClosedMessage(result.branch, result.opensAt),
+      };
     case "out_of_stock":
       return {
         status: 409,
@@ -455,18 +476,11 @@ export async function createAppOrder(
     if (existing) return replayAppOrder(existing, customer);
   }
 
-  // Then the operator's switches: for a NEW order a closed cafe is the answer
-  // whatever else the basket has going on, and it costs one settings read.
-  const refused = orderingRefusal(
-    body.kind,
-    body.fulfillment,
-    (await getSettings()).mobileApp.ordering,
-  );
-  if (refused) return { ok: false, failure: refused };
-
   // A table order names an ACTIVE table, resolved here and snapshotted onto
   // the row (§3): unknown → 400 invalid_table, out of service → 409
-  // table_inactive, both before anything is written or charged.
+  // table_inactive, both before anything is written or charged. BEFORE the
+  // switches since 1 Ara 2026: the table's branch decides which of them
+  // apply (Tuzla's "kafe siparişi" switch does not close a Marina table).
   let table: { code: string; name: string; branch: string } | null = null;
   if (body.fulfillment === "table") {
     const lookup = await lookupTableLimited(
@@ -477,6 +491,16 @@ export async function createAppOrder(
     if (!lookup.ok) return { ok: false, failure: tableLookupFailure(lookup) };
     table = lookup.table;
   }
+
+  // Then the operator's switches: for a NEW order a closed cafe is the answer
+  // whatever else the basket has going on, and it costs one settings read.
+  const refused = orderingRefusal(
+    body.kind,
+    body.fulfillment,
+    (await getSettings()).mobileApp.ordering,
+    table?.branch,
+  );
+  if (refused) return { ok: false, failure: refused };
 
   // A wallet that is switched off has no balance to spend: the same refusal
   // a short balance gets (§18), before anything is written.
@@ -1001,15 +1025,7 @@ export async function previewAppOrder(
   body: PreviewOrderBody,
   customer: PublicCustomer | null,
 ): Promise<PreviewAppOrderResult> {
-  // Same gate as `createAppOrder`, so the basket screen learns that the
-  // cafe is closed before the customer types an address.
   const settings = await getSettings();
-  const refused = orderingRefusal(
-    body.kind,
-    body.fulfillment,
-    settings.mobileApp.ordering,
-  );
-  if (refused) return { ok: false, failure: refused };
   // Same table gate as the order, so the basket learns about a dead QR
   // before the member reaches the checkout.
   // The table's branch prices the basket's "Satışta / Tükendi" as the
@@ -1024,6 +1040,16 @@ export async function previewAppOrder(
     if (!lookup.ok) return { ok: false, failure: tableLookupFailure(lookup) };
     branch = lookup.table.branch;
   }
+  // Same gate as `createAppOrder`, so the basket screen learns that the
+  // cafe is closed before the customer types an address; after the table,
+  // as there, since its branch decides which switches apply.
+  const refused = orderingRefusal(
+    body.kind,
+    body.fulfillment,
+    settings.mobileApp.ordering,
+    branch,
+  );
+  if (refused) return { ok: false, failure: refused };
   // The shop's own switch, which `placeAppOrder` enforces with 409
   // `shop_closed`. The preview used to price a cargo basket regardless, so the
   // basket and the checkout showed a total and a live Pay button over an
