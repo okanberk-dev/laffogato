@@ -846,6 +846,21 @@ aynı adrese yeniden ticari ileti gönderilmesine yol açar, ki Yönetmelik ret
 kaydını tam da bunun için 3 yıl tutturur. Sipariş, fatura ve ödeme kayıtları
 da kapsam dışıdır (VUK/TTK saklama süreleri).
 
+`admin_session_revocations` (2 Ara 2026, SHE-27) panelden çıkış yapılmış
+oturumların listesidir: çerez değerinin oturum anahtarıyla HMAC-SHA256 özeti
+(`"tokenHash"`, birincil anahtar; ham belirteç hiçbir yere yazılmaz), hesabın
+adresi, çerezin kendi bitişi (`"expiresAt"`) ve çıkış anı (`"revokedAt"`).
+`sessionFromToken` (`src/lib/admin/auth.ts`) her panel isteğinde listeyi
+hesapla yan yana okur; listedeki değer ve her kopyası çıkış yapmış sayılır,
+aynı hesabın başka oturumu açık kalır. İmha `src/lib/retention.ts`'e kural
+olarak girmedi (o dosya yayımlanmış politikayı izler, kural eklemek hukuk
+revizyonudur): satırın amacı çerezin süresiyle biter, çerezi dolmuş satırlar
+(`"expiresAt" < şimdi`) her çıkışta ve günlük işin
+`admin-session-revocations` adımında silinir. Bir satır en çok çerezin
+kalan ömrü kadar (girişten en çok 7 gün), artı bir sonraki günlük işe kadar
+yaşar. Tablo boşaltılırsa çıkış yapılmış kopyalar süreleri bitene kadar
+yeniden geçer; başka bir şey bozulmaz.
+
 `supabase_keepalive` (20 Eki 2026) bir günlük değil, tek satırdır: günlük
 Supabase yoklamasının son denemesi ve son başarısı, her yoklamada üzerine
 yazılır. Kişisel veri taşımaz (bir sonuç kelimesi ve iki ISO zamanı; tablo

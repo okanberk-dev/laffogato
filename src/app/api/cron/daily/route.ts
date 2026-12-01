@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { purgeExpiredRevocations } from "@/lib/admin/session-revocation";
 import { expireStalePendingOrders } from "@/lib/admin/store";
 import { recordSupabaseKeepalive } from "@/lib/admin/supabase-keepalive";
 import { resumePendingCampaigns } from "@/lib/email/campaigns";
@@ -128,6 +129,15 @@ export async function GET(request: Request) {
   // again until they are gone (src/lib/payment/card-purge.ts,
   // docs/PAYNKOLAY.md §16.3). Counts only, never a key.
   const cardPurge = await step("card-purge", () => runCardPurges());
+  // Signed-out panel sessions whose cookie has expired (SHE-27,
+  // src/lib/admin/session-revocation.ts). Every sign-out sweeps them too;
+  // this keeps a row from outliving its cookie by more than a day when
+  // nobody signs out. Not a retention.ts rule: the row is a token digest,
+  // an address and two instants, and its purpose ends with the cookie
+  // (docs/DATABASE.md "Kapsam dışı - bilerek"). A count, never an address.
+  const sessionRevocations = await step("admin-session-revocations", () =>
+    purgeExpiredRevocations(),
+  );
   // Every legal text as shown today, stored once per hash (decision
   // D-VERSIONS-TABLE): a coded text no consent reads (KVKK, the İşlem
   // Rehberi) is kept within a day of the deploy that changed it. Before
@@ -199,6 +209,7 @@ export async function GET(request: Request) {
       orders,
       pushReceipts,
       cardPurge,
+      sessionRevocations,
       legalVersions,
       retention,
       invoices,

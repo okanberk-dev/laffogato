@@ -21,7 +21,11 @@ export async function logoutAction() {
   } catch {
     email = null;
   }
-  await signOutAdmin();
+  // The cookie goes, then the session is revoked on the server (SHE-27).
+  // Never throws for the database; a list it could not write is noted on
+  // the row, so the owner can see that a copy of that cookie would still
+  // pass until it expires.
+  const outcome = await signOutAdmin();
   if (email) {
     await safeAudit({
       action: "logout",
@@ -29,6 +33,9 @@ export async function logoutAction() {
       // Lower-case, as the sign-in's row: Kullanıcılar reads both by address.
       entityId: email.toLowerCase(),
       actor: email,
+      ...(outcome === "not-written"
+        ? { payload: { revoked: false, note: "oturum iptali yazılamadı" } }
+        : {}),
     });
   }
   redirect("/admin/giris");
