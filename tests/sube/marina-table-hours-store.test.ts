@@ -5,11 +5,14 @@ import type { CompiledQuery } from "@/lib/db/sql";
 
 // Genel denetim (1 Ara 2026), bulgu 1: Marina'nın masa siparişi Tuzla'nın
 // saatine ve elle "Şimdi açık / kapalı"sına bağlıydı. Şimdi sipariş kendi
-// şubesinin saatine bakar (Marina: src/lib/seo/branches.ts, 10:00 - 23:00);
-// Tuzla'nın elle seçimi yalnız Tuzla'nın siparişine uygulanır.
+// şubesinin saatine bakar (Marina: src/lib/seo/branches.ts, 10:00 - 23:00) ve
+// KENDİ elle anahtarına (DN-site-a: her şubenin kendi satırı): Tuzla'nın
+// seçimi yalnız Tuzla'nın siparişine, Marina'nınki yalnız Marina'nınkine
+// uygulanır.
 //
-// `placeAppOrder`'ın gerçek kodu koşar; veritabanı bellekte, Canlı durum
-// satırı (`getVenueStatus`) taklit. Saat kapısını geçen sipariş, boş menüde
+// `placeAppOrder`'ın gerçek kodu koşar; veritabanı bellekte, şubenin Canlı
+// durum anahtarı (`getBranchOverride`) taklit; her okuma `venue.reads`'e
+// şube kimliğiyle yazılır. Saat kapısını geçen sipariş, boş menüde
 // `not_found` ile döner: kapı onu reddetmedi demektir (yazım yok).
 
 const availability = vi.hoisted(() => ({
@@ -19,17 +22,20 @@ const prices = vi.hoisted(() => ({ listBranchPrices: vi.fn() }));
 vi.mock("@/lib/admin/menu-availability", () => availability);
 vi.mock("@/lib/admin/menu-branch-prices", () => prices);
 
+type Override = "auto" | "open" | "closed";
 const venue = vi.hoisted(() => ({
-  override: "auto" as "auto" | "open" | "closed",
-  reads: 0,
+  /** Şubenin elle anahtarı; yazılmamış şube "auto". */
+  overrides: {} as Record<string, Override>,
+  /** Hangi şubelerin anahtarı okundu, sırayla. */
+  reads: [] as string[],
 }));
 vi.mock("@/lib/mobile/venue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/mobile/venue")>();
   return {
     ...actual,
-    getVenueStatus: async () => {
-      venue.reads += 1;
-      return { ...actual.defaultVenueStatus(), manualOverride: venue.override };
+    getBranchOverride: async (branch: string) => {
+      venue.reads.push(branch);
+      return venue.overrides[branch] ?? "auto";
     },
   };
 });
@@ -138,8 +144,8 @@ function passedHours(r: { ok: boolean; reason?: string }) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  venue.override = "auto";
-  venue.reads = 0;
+  venue.overrides = {};
+  venue.reads = [];
   fake.writes = [];
   availability.listBranchAvailability.mockReset();
   availability.listBranchAvailability.mockResolvedValue(new Map());
@@ -155,9 +161,9 @@ afterEach(() => {
 
 describe("Marina masası kendi saatine bakar", () => {
   it("Tuzla 'Kapalı' iken Marina masası Marina saatinde kabul edilir; Tuzla'nın Canlı durum'u okunmaz", async () => {
-    venue.override = "closed";
+    venue.overrides = { tuzla: "closed" };
     passedHours(await place(istanbul("14:00"), order({ branch: "marina" })));
-    expect(venue.reads).toBe(0);
+    expect(venue.reads).toEqual(["marina"]);
   });
 
   it("23:30'da Tuzla açıkken Marina masası reddedilir, açılış 10:00", async () => {
@@ -173,7 +179,7 @@ describe("Marina masası kendi saatine bakar", () => {
   });
 
   it("Tuzla'da elle 'Açık' Marina'yı saat dışında açmaz", async () => {
-    venue.override = "open";
+    venue.overrides = { tuzla: "open" };
     for (const t of ["23:30", "03:00", "09:30"]) {
       const r = await place(istanbul(t), order({ branch: "marina" }));
       expect(r).toMatchObject({ ok: false, reason: "cafe_closed" });
@@ -194,9 +200,59 @@ describe("Marina masası kendi saatine bakar", () => {
   });
 });
 
+describe("Marina'nın kendi elle anahtarı (DN-site-a)", () => {
+  it("Marina elle kapalı → Marina masası reddedilir (açılış saati söylenmez, `manual`), aynı anda Tuzla masası ve gel-al'ı açık", async () => {
+    venue.overrides = { marina: "closed" };
+    expect(await place(istanbul("14:00"), order({ branch: "marina" }))).toEqual(
+      {
+        ok: false,
+        reason: "cafe_closed",
+        branch: "marina",
+        opensAt: null,
+        manual: true,
+      },
+    );
+    passedHours(await place(istanbul("14:00"), order({ branch: "tuzla" })));
+    passedHours(await place(istanbul("14:00"), order()));
+    passedHours(
+      await place(istanbul("14:00"), order({ fulfillment: "pickup" })),
+    );
+    // Her sipariş kendi şubesinin anahtarını okur.
+    expect(venue.reads).toEqual(["marina", "tuzla", "tuzla", "tuzla"]);
+  });
+
+  it("Marina elle kapalı: kendi saatinde de, dışında da kapalı", async () => {
+    venue.overrides = { marina: "closed" };
+    for (const t of ["10:00", "14:00", "22:59", "23:30"]) {
+      expect(
+        await place(istanbul(t), order({ branch: "marina" })),
+        t,
+      ).toMatchObject({ reason: "cafe_closed", manual: true });
+    }
+  });
+
+  it("Marina elle açık saat dışında kabul eder; Tuzla'nın saatini değiştirmez", async () => {
+    venue.overrides = { marina: "open" };
+    passedHours(await place(istanbul("23:30"), order({ branch: "marina" })));
+    passedHours(await place(istanbul("04:00"), order({ branch: "marina" })));
+    // Tuzla 04:00'te saatince kapalı; Marina'nın Açık'ı onu açmaz.
+    expect(
+      await place(istanbul("04:00"), order({ branch: "tuzla" })),
+    ).toMatchObject({ reason: "cafe_closed", branch: "tuzla" });
+  });
+
+  it("Marina 'saatlere göre'ye dönünce eskisi gibi", async () => {
+    venue.overrides = { marina: "auto" };
+    passedHours(await place(istanbul("14:00"), order({ branch: "marina" })));
+    expect(
+      await place(istanbul("23:30"), order({ branch: "marina" })),
+    ).toMatchObject({ reason: "cafe_closed", opensAt: "10:00" });
+  });
+});
+
 describe("Tuzla'nın siparişi bugünkü gibi", () => {
   it("elle 'Kapalı' Tuzla'nın masasını ve gel-al'ını reddeder (şube adı yok: eski metin)", async () => {
-    venue.override = "closed";
+    venue.overrides = { tuzla: "closed" };
     for (const input of [
       order({ branch: "tuzla" }),
       order(), // şubesiz masa: Tuzla
@@ -210,7 +266,7 @@ describe("Tuzla'nın siparişi bugünkü gibi", () => {
         opensAt: null,
       });
     }
-    expect(venue.reads).toBe(3);
+    expect(venue.reads).toEqual(["tuzla", "tuzla", "tuzla"]);
   });
 
   it("saatleri: 02:00'de kapalı, 00:30'da açık (gece yarısını aşan gün)", async () => {
@@ -223,7 +279,7 @@ describe("Tuzla'nın siparişi bugünkü gibi", () => {
   });
 
   it("planlı gel-al saatine göre; elle 'Açık' kapalı bir saate planlananı açmaz", async () => {
-    venue.override = "open";
+    venue.overrides = { tuzla: "open" };
     const at = istanbul("12:00");
     const r = await place(
       at,

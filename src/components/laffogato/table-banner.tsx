@@ -23,7 +23,19 @@ import { AppStoreLinks } from "./app-links";
  * rotated): the menu is still shown, with a neutral line instead of a name,
  * and nothing that would tell a guesser which of those it was.
  */
-export function TableBanner({ tableName }: { tableName: string | null }) {
+export function TableBanner({
+  tableName,
+  closedNote = null,
+}: {
+  tableName: string | null;
+  /**
+   * Set when the table's branch is not taking orders now ("Marina şu an
+   * sipariş almıyor. Bir görevliye sorabilirsin."): shown under the table's
+   * name, ahead of how to order. Null: open, or a branch whose page is as it
+   * always was.
+   */
+  closedNote?: string | null;
+}) {
   const appLive = Boolean(APP_STORE_URL);
   return (
     <section className="table-banner" aria-label="Masa">
@@ -38,6 +50,11 @@ export function TableBanner({ tableName }: { tableName: string | null }) {
                   ? tableName
                   : `Masa: ${tableName}`}
               </h2>
+              {closedNote ? (
+                <p className="table-banner-text" role="status">
+                  {closedNote}
+                </p>
+              ) : null}
               {appLive ? (
                 <p className="table-banner-text">
                   Siparişini L’Affogato uygulamasından ver, ödemeni kartınla

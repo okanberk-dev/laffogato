@@ -103,14 +103,21 @@ const RECENT_ORDER_SCAN = 20;
 /**
  * The words of a `cafe_closed`: Tuzla's as they have always been; another
  * branch by its name and its opening ("Marina şu an kapalı; açılış 10:00."),
- * since a Marina table is not refused by the köşk's hours (1 Ara 2026).
+ * since a Marina table is not refused by the köşk's hours (1 Ara 2026); a
+ * branch the staff closed by hand has no opening to name ("Marina şu an
+ * sipariş almıyor. Bir görevliye sorabilirsin.").
  */
 export function cafeClosedMessage(
   branch?: string,
   opensAt?: string | null,
+  manual?: boolean,
 ): string {
   if (!branch || branch === HOME_BRANCH) return MSG.cafeClosed;
   const name = branchLabel(branch);
+  // The staff closed the branch by hand: its hours cannot say when it opens.
+  if (manual) {
+    return `${name} şu an sipariş almıyor. Bir görevliye sorabilirsin.`;
+  }
   return opensAt
     ? `${name} şu an kapalı; açılış ${opensAt}.`
     : `${name} şu an kapalı - açılış saatlerinde tekrar dene.`;
@@ -124,7 +131,11 @@ export function failureFromResult(result: AppOrderFailure): AppFailure {
       return {
         status: 409,
         code: "cafe_closed",
-        message: cafeClosedMessage(result.branch, result.opensAt),
+        message: cafeClosedMessage(
+          result.branch,
+          result.opensAt,
+          result.manual,
+        ),
       };
     case "out_of_stock":
       return {

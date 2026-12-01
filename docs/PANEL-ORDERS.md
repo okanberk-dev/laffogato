@@ -93,11 +93,12 @@ gitmeyebilirdi.
 
 - **Saat:** sipariş kendi şubesinin saatine bakar (`placeAppOrder` →
   `src/lib/mobile/venue.ts` `branchClosedForOrder`). Tuzla: Ayarlar ›
-  Saatler ve Canlı durum'un elle seçimi, bugünkü gibi. Marina:
+  Saatler ve Tuzla'nın elle seçimi, bugünkü gibi. Marina:
   `src/lib/seo/branches.ts` `MARINA_BRANCH.dailyHours` (10:00 - 23:00, her
-  gün; ziyaret sayfasının satırı da oradan, tek kaynak). Tuzla'nın elle
-  "Açık / Kapalı"sı Marina'ya uygulanmaz, Marina'nın siparişi Canlı durum
-  satırını okumaz. Saati bilinmeyen bir şube (`SITE_BRANCHES` ile sürümsüz
+  gün; ziyaret sayfasının satırı da oradan, tek kaynak) ve **Marina'nın
+  kendi** elle seçimi (aşağıda "Her şubenin elle Açık / Kapalı'sı").
+  Tuzla'nın elle "Açık / Kapalı"sı Marina'ya uygulanmaz, Marina'nınki
+  Tuzla'ya uygulanmaz. Saati bilinmeyen bir şube (`SITE_BRANCHES` ile sürümsüz
   eklenen) Tuzla'nın yazılı saatine bakar, elle seçimine bakmaz.
 - **Ret metni:** Tuzla'nınki aynı ("Köşk şu an kapalı - açılış saatlerinde
   tekrar dene."); başka şube adıyla ve açılışıyla: "Marina şu an kapalı;
@@ -125,17 +126,57 @@ gitmeyebilirdi.
   geçmez.
 - Testler: `tests/sube/marina-table-hours-store.test.ts`,
   `tests/sube/marina-table-switches.test.ts`,
-  `tests/sube/branch-order-labels.test.ts`.
+  `tests/sube/branch-order-labels.test.ts`,
+  `tests/sube/branch-open-switch.test.ts`.
+
+### Her şubenin elle Açık / Kapalı'sı (1 Ara 2026, DN-site-a)
+
+Canlı durum'da (`/admin/mobil/canli-durum`) her şube için ayrı bir kart: şu an
+açık mı, sonraki açılış / kapanış, ve üç seçenek: **Saatlere göre**
+(varsayılan, `auto`), **Elle açık**, **Elle kapalı**. Tuzla ve Marina ayrı
+yazılır (her kartın kendi Kaydet'i; kart hangi şubeyse onu yazar). Rol aynı:
+`venue` (Sahip, Yönetici, Personel).
+
+- **Veri, göçsüz.** `venue_status` tablosu zaten her metin kimliğini alır:
+  Tuzla'nın satırı `main` (bugünkü satır, değeri ve Wi-Fi, gürültü, priz, not
+  aynen), başka şubenin satırı `branch:<kimlik>` (`venueRowId`; iki nokta
+  üst üste bir şube kimliğinde olamayacağından hiçbir şube ötekinin satırına
+  çarpmaz). Satırı olmayan şube `auto`. Ortam formu (Wi-Fi, gürültü, priz, not)
+  artık seçime dokunmaz; 21 Kas'tan 1 Ara'ya kadar her kayıt köşkü `auto`'ya
+  döndürüyordu, bu kalktı. Şube listesi `SITE_BRANCHES`'tendir; Tuzla ya da
+  Marina'ya sabit kod yok.
+- **Kim neye bakar.** Masa siparişi ve her kafe siparişi siparişin şubesinin
+  anahtarına bakar (`getBranchOverride`). Marina "Elle kapalı" iken Marina
+  masası 409 `cafe_closed`: "Marina şu an sipariş almıyor. Bir görevliye
+  sorabilirsin." (açılış saati söylenmez: elle kapatılan şubeyi saatler
+  açmaz). "Elle açık" saat dışında da şimdiki siparişi kabul eder, planlı
+  siparişi açmaz (Tuzla'daki kuralın aynısı). Tuzla'nın anahtarı yalnız
+  Tuzla'nın siparişine (masa, gel-al, kurye) bakar.
+- **`/masa/<kod>` sayfası** (uygulamasız misafir): masanın şubesi
+  kapalıysa başlıkta aynı cümle görünür. Tuzla'nın sayfası aynı.
+- **`GET /api/mobile/v1/live-status?branch=`** (yalnız ekleme, sözleşme §6):
+  şubenin `isOpen`'ı kendi saati ve kendi anahtarıyla; yanıta `branch`
+  alanı eklendi. Şubesiz çağrı Tuzla'nın bugünkü yanıtı.
+- **Zil** (`busyAt`): her şubenin anahtarı sayılır; Marina elle açıkken
+  zil saat dışında da uyanık kalır, okuma sayısı aynı (tek sorgu,
+  `getBranchOverrides`).
+- Olay kaydı: `venue_status`, `entityId` `main` ya da `branch:<kimlik>`,
+  yük `{ branch, manualOverride }`.
+- **Dikkat:** bu, 21 Kas 2026'da kaldırılan elle seçimi (Açık / Kapalı) şube
+  başına geri getirir; "Yoğun" ve üst çubuktaki köşk çipi geri gelmedi. Bugün
+  hiçbir satır `auto` dışında değil, yani bir şey seçilmedikçe hiçbir şey
+  değişmez.
 
 **Kalanlar** (bu işte yapılmadı, ayrı iş):
 
-- Marina'ya ayrı elle "Şimdi açık / kapalı" anahtarı (bugün Marina yalnız
-  saatine bakar; erken kapanış ya da özel gün için yol yok).
 - Personel e-postasının alıcılarını şubeye göre ayırmak (bugün iki şubenin
   siparişi aynı alıcılara gider).
 - Uygulama (lafmobil) masa ekranında köşkün `live-status`'una ya da
   `cafeEnabled`'a bakıyorsa Marina masasını kendisi kapatabilir; sunucu artık
-  kabul ediyor, uygulamanın davranışı ayrıca doğrulanmalı.
+  kabul ediyor, uygulamanın davranışı ayrıca doğrulanmalı. Marina masası için
+  şubenin durumu `GET /live-status?branch=<table.branch>` ile okunur (yeni,
+  yalnız ekleme): **lafmobil eşitlemesi gerekir** (belgenin kopyası ve
+  `RECONCILED` özeti; uygulama bu uçtan yararlanmak isterse ayrı iş).
 
 ## Uçlar
 
