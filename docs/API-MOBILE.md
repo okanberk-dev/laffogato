@@ -988,10 +988,17 @@ serbest kalır ve günlüğe `[milestones] gift not found: milestone <n>, item
 <kimlik>; not given` yazılır; menü düzelince sonraki damga hediyeyi verir.
 `/me` `milestones[].title` taşın kendi adıdır ("Filtre Kahve"), `gift` verilmiş
 kalemin o andaki adıdır; ikisinin biçimi ve alanları aynıdır. Yeni bir adlı
-taş eklerken `itemId` yazılır, `itemNames` yedek adlardır. Aynı yerdeki ada
-bağlı başka eşleme: `loyalty-core.ts` rozetleri (`first-affogato` adı
-"L'Affogato", `matcha-fan` adında "matcha" geçmesi) sipariş satırının
-`productName`'ine bakar; bugünkü adlarla doğru çalışır, bu işte değiştirilmedi.
+taş eklerken `itemId` yazılır, `itemNames` yedek adlardır. Aynı kalıp
+`loyalty-core.ts` rozetlerinde (1 Ara 2026, rozet anahtarları ve alanları
+değişmedi): `first-affogato` ve `matcha-fan` sipariş satırının kalem kimliğine
+(`menuItemId`) bakar: `BADGE_ITEM_IDS` (`mnu-0004` "L'Affogato"; `mnu-0001`,
+`mnu-0002`, `mnu-0003` matcha kalemleri). Kimliği olan satırı yalnız kimlik
+belirler: listedeyse kalemin adı sonradan değişmiş olsa da sayılır, listede yoksa
+adı ne olursa olsun sayılmaz; yalnız kimliği olmayan satır (mağaza ürünü, kimlik
+tutulmadan önceki sipariş) bugünkü ad kuralıyla sayılır ("L'Affogato" adının tam eşi; adında "matcha" geçmesi). Kimlik listesi
+menünün şimdiki durumuna bakmaz: menüden kaldırılmış (arşivlenmiş) kalem geçmiş
+siparişi için sayılmaya devam eder. Yeni bir rozet kalemi eklenirse kimliği
+`BADGE_ITEM_IDS`'e yazılır.
 
 `staff.till` (15 Eki 2026, yalnız ekleme): `true` ise panel bu üye hesabına
 uygulamadan kasa yetkisi vermiştir (barista, §21); uygulama okutucuyu yalnız o
