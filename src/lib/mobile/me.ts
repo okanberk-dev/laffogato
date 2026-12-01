@@ -39,6 +39,12 @@ import {
   type IdentityDeletion,
 } from "@/lib/supabase/admin";
 
+import {
+  identitySkipReason,
+  planIdentityClosure,
+  shouldClearRecordedId,
+  type IdentityClosurePlan,
+} from "./identity-closure-core";
 import { getInviteSummary } from "./invite";
 import { getLoyalty } from "./loyalty";
 import { toMe, type MeResponse } from "./me-mapper";
@@ -581,7 +587,12 @@ async function deleteSavedCardsAtPos(email: string): Promise<void> {
   if (stored) await queueCardPurge(stored.customerId, stored.stored);
 }
 
-async function linkedIdentityId(email: string): Promise<string> {
+/**
+ * The Supabase user this row is linked to: "" when it never was, null when the
+ * row could not be read (an unreadable row is not an unlinked one, see
+ * `planIdentityClosure`).
+ */
+async function linkedIdentityId(email: string): Promise<string | null> {
   const { data, error } = await getDb()
     .from(TABLES.customers)
     .select("supabaseUserId")
@@ -589,7 +600,7 @@ async function linkedIdentityId(email: string): Promise<string> {
     .maybeSingle();
   if (error) {
     console.error(`[deleteMe] identity lookup failed: ${error.message}`);
-    return "";
+    return null;
   }
   return ((data as { supabaseUserId?: string } | null)?.supabaseUserId ?? "")
     .toString()
@@ -610,6 +621,14 @@ export interface DeleteMeOptions {
    * identity is in the audit row the action writes.
    */
   by?: "member" | "admin";
+  /**
+   * The Supabase user the request was signed in as. Only the app's DELETE /me
+   * has one (`requireMobileCustomer` returns it); the panel's "Hesabı sil"
+   * passes none. Used only when the member row carries no identity link of its
+   * own: then this identity is the one deleted, and the closed row records it
+   * (`planIdentityClosure`). A linked row's own id always wins.
+   */
+  bearerIdentityId?: string;
   /**
    * The member's web deletion request this closure answers (its ISO stamp),
    * read by the caller before this function blanks it. Each karaoke booking's
@@ -653,11 +672,21 @@ export interface DeleteMeOptions {
  * identity belonged to a closed account" and refuses, instead of opening a
  * fresh membership (welcome coupon included) for whoever still knows the
  * password.
+ *
+ * Which identity: the row's own link when it has one, else - on the app's
+ * DELETE /me only - the signed-in identity of the request
+ * (`bearerIdentityId`), since a verified token names the member's identity
+ * even where the row never recorded it. Such a row gets that id written in the
+ * statement that closes it, so the closed row refuses the identity from the
+ * first instant (a later write would leave a window in which the same token
+ * could open a new membership), and the id goes back to "" only when the
+ * identity was actually deleted. Rules: `./identity-closure-core`.
  */
 export async function deleteMe(
   customer: PublicCustomer,
   {
     by = "member",
+    bearerIdentityId,
     deletionRequestedAt,
     karaokeRoomUsed = [],
   }: DeleteMeOptions = {},
@@ -702,7 +731,16 @@ export async function deleteMe(
     return { ok: false, error: "orders_in_progress", count: inProgress };
   }
 
-  const identityId = await linkedIdentityId(customer.email);
+  const identityPlan = planIdentityClosure({
+    rowId: await linkedIdentityId(customer.email),
+    bearerId: bearerIdentityId,
+  });
+  if (identityPlan.differs) {
+    // PII rule: neither id. Only the row's is deleted (the plan says why).
+    console.warn(
+      "[deleteMe] the row's identity differs from the signed-in one; only the row's is deleted",
+    );
+  }
   // The member deleting in the app while a web request is open answers that
   // request too (the row below blanks it): hesap-silme §8 judges its karaoke
   // at the request, as the panel's closure would have. Read before the
@@ -746,7 +784,13 @@ export async function deleteMe(
       resetToken: "",
       resetExpires: "",
       // supabaseUserId is NOT cleared - see the note above: it is the record
-      // that this identity belongs to a closed account.
+      // that this identity belongs to a closed account. A row that had no
+      // link gets the signed-in identity here, in the closing statement
+      // itself (`recordOnRow`), and loses it again below only if that
+      // identity is deleted.
+      ...(identityPlan.recordOnRow
+        ? { supabaseUserId: identityPlan.recordOnRow }
+        : {}),
       // The saved-card key points at cards held by the provider. A closed
       // account keeps none of it, and re-registering the address must not
       // hand the next person the previous member's cards.
@@ -829,9 +873,42 @@ export async function deleteMe(
   await purgeAuthAttempts(customer.email);
   await redactPaymentPayloads([...orders.map((o) => o.id), ...karaokeIds], now);
 
-  const identity = await deleteSupabaseIdentity(identityId);
-  if (identity === "skipped") logIdentitySkip(identityId);
+  const identity = await deleteSupabaseIdentity(identityPlan.target);
+  if (identity === "skipped") logIdentitySkip(identityPlan);
+  await forgetRecordedIdentity(customer.id, identityPlan, identity);
   return { ok: true, identity };
+}
+
+/**
+ * Takes the signed-in identity's id back off a row that was never linked once
+ * that identity has been deleted: the column ends as it was (""). Conditional
+ * on the id still being the one written here. Never fatal and never logs an
+ * id: a failure leaves the id of a user that no longer exists on a closed
+ * row, which refuses nothing that could sign in.
+ */
+async function forgetRecordedIdentity(
+  customerId: string,
+  plan: IdentityClosurePlan,
+  outcome: IdentityDeletion,
+): Promise<void> {
+  if (!shouldClearRecordedId(plan, outcome)) return;
+  try {
+    const { error } = await getDb()
+      .from(TABLES.customers)
+      .update({ supabaseUserId: "" })
+      .eq("id", customerId)
+      .eq("supabaseUserId", plan.recordOnRow);
+    if (error) {
+      console.error(
+        `[deleteMe] recorded identity not cleared: ${error.message}`,
+      );
+    }
+  } catch (err) {
+    console.error(
+      "[deleteMe] recorded identity not cleared:",
+      err instanceof Error ? err.message : "unknown error",
+    );
+  }
 }
 
 /**
@@ -843,11 +920,6 @@ export async function deleteMe(
  * e-mail and name in Supabase, with nothing on any screen or log to say so.
  * PII rule: neither the address nor the id is written, only the reason.
  */
-function logIdentitySkip(identityId: string): void {
-  // `deleteSupabaseIdentity` skips for exactly two reasons: no id to delete,
-  // or no key to delete it with.
-  const reason = identityId
-    ? "neither SUPABASE_SECRET_KEY nor SUPABASE_SERVICE_ROLE_KEY is set, the identity stays in Supabase"
-    : "the row was never linked to a Supabase identity";
-  console.warn(`[deleteMe] identity skipped: ${reason}`);
+function logIdentitySkip(plan: IdentityClosurePlan): void {
+  console.warn(`[deleteMe] identity skipped: ${identitySkipReason(plan)}`);
 }

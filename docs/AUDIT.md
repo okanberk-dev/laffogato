@@ -421,6 +421,7 @@ hariç - belge onları "henüz yok, 404 beklenir" diye yazıyor, uygulama 404'ü
 | 🟡 | `transitionOrder` durumu koşulsuz yazıyordu: bayat ekrandan tıklama, süpürmenin iptal edip stoğunu geri verdiği siparişi diriltebiliyordu | Yazım okunan duruma koşullu; kaybederse "Sipariş bu arada değişti" | `mobile-order-reads-verified` |
 | 🟡 | `ensureSchemaFresh` başarısız kontrolü örnek ömrü boyunca hatırlıyordu: soğuk başlangıçtaki tek bağlantı hatası, o deploy'un migration'larını uygulatmıyordu | 30 sn sonra yeniden dener (her sorguda değil) | `db-schema-freshness-retry` |
 | 🟢 | lafmobil: RN 0.86 Jest preset'i native animasyon sürücüsünü taklit etmiyordu; bildirim (toast) bekleyen her test ekranı çökertiyordu (temiz kurulumda en az 21 test) | Testlerde JS sürücüsü; Reduce Motion'da yükleme noktaları ilk karede donmuş pozda | lafmobil `feedback.test` |
+| 🟡 | Uygulamadan hesap silmede giriş kimliği yalnız satırdaki `customers."supabaseUserId"`'dan okunuyordu; sütun boşsa `deleteSupabaseIdentity('')` 'skipped' dönüyor ve üyenin e-postası ile adı Supabase'de kalıyordu (KVKK), oysa istek kimliği doğrulanmış bir taşıyıcıdan geliyordu (LM-S5) | **Kapandı (2 Ara 2026):** `deleteMe` `bearerIdentityId` alır (yalnız `DELETE /me` verir: `requireMobileCustomer` → `supabaseUserId`). Satırda bağ doluysa satırınki silinir (eskisi gibi; taşıyıcınınkinden farklıysa yalnız o, adressiz ve kimliksiz bir uyarıyla: ikisini birden silmek geri alınamaz ve kaydı olmayan kimliği kapanan satır reddedemez); boşsa taşıyıcınınki silinir. Satır bağsızken kimlik silinemezse (anahtar yok ya da Supabase reddetti) kapanan satır taşıyıcının kimliğini `supabaseUserId` olarak taşır: yazım satırı anonimleştiren aynı `UPDATE`'tedir (sonradan yazmak, aynı belirteçle yeni üyelik ve hoş geldin kuponu açılabilen bir pencere bırakırdı) ve `ensureCustomerForSupabaseUser` kimliği `identityRevoked` ile reddeder; kimlik silinirse kimlik geri "" yapılır (koşullu `UPDATE`). Okunamayan satır bağsız sayılmaz (tahmin yok). Yanıt biçimi ve `identity` değerleri aynı, bazı `skipped` artık `deleted`; panelin "Hesabı sil"i taşıyıcı vermez, değişmedi. Panel yolu için açık iş "Açık"ta | `tests/hesap-silme/delete-me-identity.test.ts` (`npm run test:hesap-silme`, CI'da değil) |
 
 ### Açık
 
@@ -429,6 +430,14 @@ duran iş: PayNkolay'ın canlı ölçüm listesi (`docs/PAYNKOLAY.md` §12) - k�
 formunun POS'a gidişi (CSP artık izin veriyor), `PaymentList` üretim ucu (17 Eki
 2026'da canlıda doğrulandı, `docs/PAYNKOLAY.md` §2) ve dönüş hash'inin
 `CURRENCY_CODE` alanı.
+
+Açık (2 Ara 2026, LM-S5): panelin "Hesabı sil"i taşıyıcı kimliği olmadığı için
+satırı bağsız üyede giriş kimliğini hâlâ bırakır (`identity: skipped`, günlükte
+"never linked"). Önerilen ayrı iş: `findSupabaseIdentityByEmail`
+(`src/lib/supabase/admin.ts`) ile kimliği e-postayla bulmak ve yalnız tek ve
+doğrulanmış (`confirmed`) sonuçta silmek (`linkIdentityAfterReset`'in
+kuralı: belirsiz ya da doğrulanmamış kimliğe dokunulmaz); anahtar yoksa bugünkü
+davranış.
 
 PR #196'nın incelemesinde bulunan, önceden var olan ve orada düzeltilmeyenler
 (21 Eki 2026):

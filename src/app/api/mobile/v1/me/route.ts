@@ -61,15 +61,21 @@ export async function PATCH(request: Request) {
  * `identity` (additive, docs/API-MOBILE.md §4) says what happened to the
  * Supabase sign-in identity, which still holds the member's e-mail and name
  * until it is deleted. The app may only say "kişisel bilgilerin silindi" on
- * `deleted`; `skipped` (no service-role key, or no linked identity) and
- * `failed` mean the account is closed and anonymised here but the identity
- * still stands, so the app says the account was closed and nothing more.
+ * `deleted`; `skipped` (no service-role key) and `failed` mean the account is
+ * closed and anonymised here but the identity still stands, so the app says
+ * the account was closed and nothing more. The identity deleted is the row's
+ * own link, or the token's when the row has none (`deleteMe`,
+ * `bearerIdentityId`), so a row that never recorded the link no longer
+ * leaves the identity behind.
  */
 export async function DELETE(request: Request) {
   try {
     const auth = await requireMobileCustomer(request);
     if (!auth.ok) return auth.response;
-    const result = await deleteMe(auth.customer);
+    const result = await deleteMe(auth.customer, {
+      // The token's own identity: deleted when the row has no link of its own.
+      bearerIdentityId: auth.supabaseUserId,
+    });
     if (!result.ok) {
       return apiError(
         409,
