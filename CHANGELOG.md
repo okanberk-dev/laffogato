@@ -8,7 +8,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 ## 0.2.1 (2 Aralık 2026)
 
 - Yönetim panelinden çıkış yapınca o oturum sunucuda da kapanır; oturum çerezinin bir kopyası artık kullanılamaz,
-  aynı hesabın başka cihazdaki oturumu açık kalır (#PR).
+  aynı hesabın başka cihazdaki oturumu açık kalır (#326).
 
 ## 0.2.0 (1 Aralık 2026)
 
