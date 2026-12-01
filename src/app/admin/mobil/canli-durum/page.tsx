@@ -8,14 +8,19 @@ import { requireRole } from "@/lib/admin/auth";
 import { DAY_LABELS, DAYS_OF_WEEK, type DayOfWeek } from "@/lib/admin/days";
 import { canAccess } from "@/lib/admin/roles";
 import { getSettings } from "@/lib/admin/store";
+import { hoursLabelFor } from "@/lib/mobile/menu-mapper";
 import {
+  branchWeeklyHours,
+  getBranchOverrides,
   getVenueStatus,
   isCafeOpenNow,
   istanbulClock,
   nextOpenChangeAt,
   VENUE_TIMEZONE,
 } from "@/lib/mobile/venue";
+import { HOME_BRANCH, branchLabel, siteBranches } from "@/lib/panel/branches";
 
+import { BranchSwitchForm } from "./branch-switch-form";
 import { VenueStatusForm } from "./venue-status-form";
 
 export const metadata = { title: "Admin · Canlı durum" };
@@ -55,36 +60,44 @@ function dayHours(
 }
 
 /**
- * Live venue panel. Feeds GET /api/mobile/v1/live-status from the single
- * `venue_status` row.
+ * Live venue panel. Feeds GET /api/mobile/v1/live-status from the
+ * `venue_status` rows.
  *
- * Whether the köşk is open is no longer set here (operator, 21 Kas 2026):
- * it follows Ayarlar → Saatler on its own, and this page only shows it
- * (today's hours, when they next open or close it, the week). What the
- * staff still enter is the room: Wi-Fi, noise, power, note. The free-table
- * count left on 22 Kas 2026 (the app gets `freeTables: null`).
+ * Whether a branch is open follows its posted hours on its own (Ayarlar →
+ * Saatler for Tuzla, the branch's own hours for another); each branch also
+ * has its own manual switch (1 Ara 2026): "Saatlere göre" (the default),
+ * "Elle açık" or "Elle kapalı", for an early close or a private night.
+ * Tuzla's and Marina's are written separately and neither reaches the
+ * other. What the staff enter about the room is the köşk's: Wi-Fi, noise,
+ * power, note. The free-table count left on 22 Kas 2026 (the app gets
+ * `freeTables: null`).
  *
  * Open to the köşk shift (`venue`, admin UI v2 decision D3).
  */
 export default async function AdminVenueStatusPage() {
   const session = await requireRole("venue");
   const canEditHours = canAccess("settings", session.role);
-  const [status, settings] = await Promise.all([
+  const branches = siteBranches(process.env);
+  const [status, settings, overrides] = await Promise.all([
     getVenueStatus(),
     getSettings(),
+    getBranchOverrides(branches),
   ]);
   const now = new Date();
-  const openNow = isCafeOpenNow(
-    settings.weeklyHours,
-    status.manualOverride,
-    now,
-  );
-  const nextChange = nextOpenChangeAt(
-    settings.weeklyHours,
-    status.manualOverride,
-    now,
-  );
   const today: DayOfWeek = istanbulClock(now).day;
+  const branchStates = branches.map((branch) => {
+    const hours = branchWeeklyHours(branch, settings.weeklyHours);
+    const mode = overrides[branch] ?? "auto";
+    const open = isCafeOpenNow(hours, mode, now);
+    return {
+      branch,
+      name: branchLabel(branch),
+      mode,
+      open,
+      hoursLine: hoursLabelFor(hours, DAYS_OF_WEEK),
+      next: nextOpenChangeAt(hours, mode, now),
+    };
+  });
 
   return (
     // A form page at the form width (PAGE_WIDTHS.form).
@@ -97,7 +110,7 @@ export default async function AdminVenueStatusPage() {
       <div className="grid gap-4 sm:gap-5">
         <Section
           title="Açık / kapalı"
-          description="Çalışma saatlerinden kendiliğinden belirlenir; elle açıp kapatmak gerekmez."
+          description="Her şube kendi çalışma saatlerinden kendiliğinden açılır ve kapanır; gerekirse şubeyi elle açıp kapatabilirsin."
           actions={
             canEditHours ? (
               <Link href="/admin/ayarlar?sekme=hours" className={BUTTON.ghost}>
@@ -106,18 +119,45 @@ export default async function AdminVenueStatusPage() {
             ) : null
           }
         >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Badge tone={openNow ? "success" : "neutral"} dot>
-              {openNow ? "Şu an açık" : "Şu an kapalı"}
-            </Badge>
-            <p className="text-sm text-[var(--admin-text-soft)]">
-              {nextChangeText(nextChange, openNow, now)}
-            </p>
+          <div className="grid gap-4">
+            {branchStates.map((b) => (
+              <div
+                key={b.branch}
+                className="rounded-lg bg-[var(--admin-surface-2)] p-4"
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <h3 className="text-sm font-semibold text-[var(--admin-text)]">
+                    {b.name}
+                  </h3>
+                  <Badge tone={b.open ? "success" : "neutral"} dot>
+                    {b.open ? "Şu an açık" : "Şu an kapalı"}
+                  </Badge>
+                  <p className="text-sm text-[var(--admin-text-soft)]">
+                    {b.mode === "auto"
+                      ? `${nextChangeText(b.next, b.open, now)} (saatlere göre)`
+                      : b.mode === "open"
+                        ? "Elle açık: saatlere bakılmaz."
+                        : "Elle kapalı: sipariş almaz."}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-[var(--admin-text-mute)]">
+                  Çalışma saati: {b.hoursLine}
+                </p>
+                <BranchSwitchForm
+                  branch={b.branch}
+                  branchName={b.name}
+                  current={b.mode}
+                />
+              </div>
+            ))}
           </div>
 
+          <p className="mt-5 text-xs font-medium text-[var(--admin-text-soft)]">
+            {branchLabel(HOME_BRANCH)}: haftalık çalışma saatleri
+          </p>
           <ul
-            aria-label="Haftalık çalışma saatleri"
-            className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4"
+            aria-label={`${branchLabel(HOME_BRANCH)}: haftalık çalışma saatleri`}
+            className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
           >
             {DAYS_OF_WEEK.map((day) => {
               const isToday = day === today;
@@ -154,9 +194,11 @@ export default async function AdminVenueStatusPage() {
             })}
           </ul>
           <p className="mt-4 text-xs text-[var(--admin-text-mute)]">
-            Uygulama ve kafe siparişi bu saatleri izler; site de aynı saatleri
-            gösterir. Gece yarısını geçen kapanış (ör. 02:00) önceki günün
-            devamı sayılır.
+            Yukarıdaki hafta, {branchLabel(HOME_BRANCH)} köşkünün saatleridir
+            (Ayarlar › Saatler); uygulama ve kafe siparişi bu saatleri izler,
+            site de aynı saatleri gösterir. Gece yarısını geçen kapanış (ör.
+            02:00) önceki günün devamı sayılır. Elle seçim yalnız o şubeyi
+            etkiler: Marina’yı kapatmak Tuzla’yı kapatmaz.
           </p>
         </Section>
 

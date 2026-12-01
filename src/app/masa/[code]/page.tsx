@@ -3,8 +3,12 @@ import type { Metadata } from "next";
 import { LaffogatoApp } from "@/components/laffogato/app";
 import { TableBanner } from "@/components/laffogato/table-banner";
 import { clientIp } from "@/lib/admin/rate-limit";
+import { getSettings } from "@/lib/admin/store";
 import { isDbUnreachable } from "@/lib/db/health";
+import { cafeClosedMessage } from "@/lib/mobile/orders";
 import { lookupTableLimited } from "@/lib/mobile/tables";
+import { branchClosedForOrder, getBranchOverride } from "@/lib/mobile/venue";
+import { HOME_BRANCH } from "@/lib/panel/branches";
 import { loadAppProps } from "@/lib/seo/app-props";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +45,35 @@ async function tableFor(
   }
 }
 
+/**
+ * What the banner says when the table's branch is not taking orders (1 Ara
+ * 2026): the same sentence the order's 409 `cafe_closed` carries, by that
+ * branch's own hours and its own Açık / Kapalı switch. Null when it is
+ * open, and always for the home branch: Tuzla's page is as it was. A failed
+ * read is no note (the banner is a nicety; the order still decides).
+ */
+async function closedNoteFor(branch: string): Promise<string | null> {
+  if (branch === HOME_BRANCH) return null;
+  try {
+    const [settings, override] = await Promise.all([
+      getSettings(),
+      getBranchOverride(branch),
+    ]);
+    const closed = branchClosedForOrder(
+      branch,
+      settings.weeklyHours,
+      override,
+      null,
+    );
+    return closed
+      ? cafeClosedMessage(closed.branch, closed.opensAt, closed.manual)
+      : null;
+  } catch (err) {
+    if (!isDbUnreachable(err)) console.error("[masa] branch state failed", err);
+    return null;
+  }
+}
+
 export default async function TablePage({
   params,
 }: {
@@ -51,6 +84,7 @@ export default async function TablePage({
   // (src/lib/panel/branches.ts); a code that names nothing shows Tuzla's.
   const table = await tableFor(code);
   const tableName = table?.name ?? null;
+  const closedNote = table ? await closedNoteFor(table.branch) : null;
   const { appProps } = await loadAppProps({
     withShopHero: false,
     menuBranch: table?.branch,
@@ -59,7 +93,7 @@ export default async function TablePage({
     <LaffogatoApp
       {...appProps}
       initialRoute="menu"
-      leadSlot={<TableBanner tableName={tableName} />}
+      leadSlot={<TableBanner tableName={tableName} closedNote={closedNote} />}
     />
   );
 }

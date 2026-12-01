@@ -24,11 +24,11 @@ import {
 } from "@/lib/cache/tags";
 import {
   branchWeeklyHours,
-  getVenueStatus,
+  getBranchOverrides,
   isCafeOpenNow,
-  isOpenByHours,
   type VenueManualOverride,
 } from "@/lib/mobile/venue";
+import { HOME_BRANCH } from "@/lib/panel/branches";
 import { OTHER_BRANCHES } from "@/lib/seo/branches";
 
 import {
@@ -254,12 +254,15 @@ async function readMarker(
  * override first, the posted hours otherwise (`ORDER_ALERT_BUSY_OFFSETS_MIN`).
  * Any branch that takes table orders counts (1 Ara 2026): Marina takes them
  * by its own hours whatever the köşk's override says, so "Kapalı" at Tuzla
- * must not put the bell on its hourly sleep while Marina is open.
+ * must not put the bell on its hourly sleep while Marina is open. Each
+ * branch's own override counts too (`branchOverrides`, by branch id; DN-site-a):
+ * Marina switched to Açık outside its hours keeps the bell awake.
  */
 export function busyAt(
   hours: WeeklyHours,
   override: VenueManualOverride,
   nowMs: number,
+  branchOverrides: Readonly<Record<string, VenueManualOverride>> = {},
 ): boolean {
   return ORDER_ALERT_BUSY_OFFSETS_MIN.some((min) => {
     const at = new Date(nowMs + min * 60_000);
@@ -268,7 +271,11 @@ export function busyAt(
       OTHER_BRANCHES.some(
         (b) =>
           b.dailyHours !== undefined &&
-          isOpenByHours(branchWeeklyHours(b.id, hours), at),
+          isCafeOpenNow(
+            branchWeeklyHours(b.id, hours),
+            branchOverrides[b.id] ?? "auto",
+            at,
+          ),
       )
     );
   });
@@ -279,29 +286,32 @@ const cachedBusyInputs = presentationCache(
   async (): Promise<{
     weeklyHours: WeeklyHours;
     manualOverride: VenueManualOverride;
+    branchOverrides: Record<string, VenueManualOverride>;
   }> => {
-    const [settings, venue] = await Promise.all([
+    const [settings, overrides] = await Promise.all([
       getSettings(),
-      getVenueStatus(),
+      getBranchOverrides([HOME_BRANCH, ...OTHER_BRANCHES.map((b) => b.id)]),
     ]);
     return {
       weeklyHours: settings.weeklyHours,
-      manualOverride: venue.manualOverride,
+      manualOverride: overrides[HOME_BRANCH] ?? "auto",
+      branchOverrides: overrides,
     };
   },
   [TAG_SITE, TAG_VENUE],
 );
 
 /**
- * `busyAt` from the cached hours and override, for the "nothing changed"
+ * `busyAt` from the cached hours and overrides, for the "nothing changed"
  * answer. It decides only how soon the bell asks again; whether an app
  * order may be placed is decided live, in `placeAppOrder`. A read that fails
  * answers "busy": a missed sleep costs compute, a missed order costs a guest.
  */
 export async function cachedBusyWindow(nowMs: number): Promise<boolean> {
   try {
-    const { weeklyHours, manualOverride } = await cachedBusyInputs();
-    return busyAt(weeklyHours, manualOverride, nowMs);
+    const { weeklyHours, manualOverride, branchOverrides } =
+      await cachedBusyInputs();
+    return busyAt(weeklyHours, manualOverride, nowMs, branchOverrides);
   } catch {
     return true;
   }

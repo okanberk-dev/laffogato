@@ -27,7 +27,9 @@ import { sessionBinding } from "@/lib/admin/poll-binding";
 import { canAccess } from "@/lib/admin/roles";
 import { getSettings, listOrderAlertRows } from "@/lib/admin/store";
 import { listOpenTableCalls } from "@/lib/admin/table-calls";
-import { getVenueStatus } from "@/lib/mobile/venue";
+import { getBranchOverrides } from "@/lib/mobile/venue";
+import { HOME_BRANCH } from "@/lib/panel/branches";
+import { OTHER_BRANCHES } from "@/lib/seo/branches";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -183,17 +185,22 @@ export async function GET(request: Request) {
 
 /**
  * Is the köşk open now, within the next hour, or was it open half an hour
- * ago? The staff override (Canlı durum) first, the posted hours otherwise,
- * read live on the full answer. A read that fails answers "busy": a missed
- * sleep costs compute, a missed order costs a guest.
+ * ago? The staff override (Canlı durum; each branch's own) first, the posted
+ * hours otherwise, read live on the full answer. A read that fails answers
+ * "busy": a missed sleep costs compute, a missed order costs a guest.
  */
 async function busyWindow(now: number): Promise<boolean> {
   try {
-    const [settings, venue] = await Promise.all([
+    const [settings, overrides] = await Promise.all([
       getSettings(),
-      getVenueStatus(),
+      getBranchOverrides([HOME_BRANCH, ...OTHER_BRANCHES.map((b) => b.id)]),
     ]);
-    return busyAt(settings.weeklyHours, venue.manualOverride, now);
+    return busyAt(
+      settings.weeklyHours,
+      overrides[HOME_BRANCH] ?? "auto",
+      now,
+      overrides,
+    );
   } catch {
     return true;
   }

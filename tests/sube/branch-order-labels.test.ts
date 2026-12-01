@@ -221,23 +221,31 @@ describe("Marina'nın saati tek kaynaktan", () => {
     expect(branchWeeklyHours("kadikoy", TUZLA)).toBe(TUZLA);
   });
 
-  it("branchClosedForOrder: Tuzla'nın elle seçimi yalnız Tuzla'ya", () => {
+  it("branchClosedForOrder: her şubenin kendi seçimi yalnız kendi şubesine", () => {
+    // Üçüncü bağımsız değişken ŞUBENİN KENDİ seçimidir (DN-site-a).
     expect(
       branchClosedForOrder("marina", TUZLA, "closed", null, istanbul("14:00")),
-    ).toBeNull();
+    ).toEqual({ branch: "marina", opensAt: null, manual: true });
     expect(
       branchClosedForOrder("marina", TUZLA, "open", null, istanbul("23:30")),
+    ).toBeNull();
+    expect(
+      branchClosedForOrder("marina", TUZLA, "auto", null, istanbul("23:30")),
     ).toEqual({ branch: "marina", opensAt: "10:00" });
+    // Tuzla: eski sonuçlar aynen (şube adı yok, `manual` yok).
     expect(
       branchClosedForOrder("tuzla", TUZLA, "closed", null, istanbul("14:00")),
     ).toEqual({ branch: "tuzla", opensAt: null });
     expect(
       branchClosedForOrder("tuzla", TUZLA, "auto", null, istanbul("23:30")),
     ).toBeNull();
-    // Unknown branch: Tuzla's posted hours, not its override.
+    // Saati bilinmeyen şube: Tuzla'nın yazılı saati; kendi seçimi kendinin.
+    expect(
+      branchClosedForOrder("kadikoy", TUZLA, "auto", null, istanbul("14:00")),
+    ).toBeNull();
     expect(
       branchClosedForOrder("kadikoy", TUZLA, "closed", null, istanbul("14:00")),
-    ).toBeNull();
+    ).toEqual({ branch: "kadikoy", opensAt: null, manual: true });
   });
 });
 
@@ -280,5 +288,20 @@ describe("zil: Tuzla 'Kapalı' iken Marina açıksa uyku yok", () => {
     // 04:00: Tuzla closed by hours, Marina opens at 10:00.
     expect(busyAt(TUZLA, "auto", istanbul("04:00").getTime())).toBe(false);
     expect(busyAt(TUZLA, "closed", istanbul("04:00").getTime())).toBe(false);
+  });
+
+  it("Marina'nın kendi seçimi sayılır: elle açık uyutmaz, elle kapalı Tuzla kapalıyken uyutur", () => {
+    const t = istanbul("04:00").getTime();
+    // Marina elle açık: 04:00'te de zil uyanık.
+    expect(busyAt(TUZLA, "auto", t, { marina: "open" })).toBe(true);
+    // Marina elle kapalı, Tuzla elle kapalı: 14:00'te kimse sipariş almaz.
+    const noon = istanbul("14:00").getTime();
+    expect(
+      busyAt(TUZLA, "closed", noon, { marina: "closed", tuzla: "closed" }),
+    ).toBe(false);
+    // Marina kapalı ama Tuzla saatince açık: uyanık.
+    expect(busyAt(TUZLA, "auto", noon, { marina: "closed" })).toBe(true);
+    // Seçim verilmezse eski davranış.
+    expect(busyAt(TUZLA, "closed", noon)).toBe(true);
   });
 });

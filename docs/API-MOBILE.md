@@ -678,9 +678,13 @@ Kurallar:
     **önce** çözülür (bilinmeyen masa anahtar kapalıyken de `invalid_table`). `tableEnabled`
     iki şubede ortaktır; `cafeEnabled` Tuzla'nındır ve **Marina masasını kapatmaz**. Saat
     siparişin şubesinin saatidir: Marina 10:00 - 23:00 (her gün), Tuzla'nın saatleri ve
-    elle Açık / Kapalı'sı (`live-status`) Marina'ya uygulanmaz. Marina'nın `cafe_closed`
-    mesajı şubenin adıyla: "Marina şu an kapalı; açılış 10:00." Ayrıntı
-    `docs/PANEL-ORDERS.md` "Şubenin saati ve şubenin adı".
+    elle Açık / Kapalı'sı (`live-status`) Marina'ya uygulanmaz. Her şubenin **kendi**
+    elle Açık / Kapalı anahtarı vardır (1 Ara 2026, §6): Marina "Elle kapalı" iken
+    Marina masasından sipariş 409 `cafe_closed` alır ("Marina şu an sipariş almıyor.
+    Bir görevliye sorabilirsin."), "Elle açık" iken saat dışında da kabul eder;
+    Tuzla'nın anahtarı Marina'yı, Marina'nınki Tuzla'yı etkilemez. Marina saati
+    yüzünden kapalıysa mesaj şubenin adıyla ve açılışıyla: "Marina şu an kapalı;
+    açılış 10:00." Ayrıntı `docs/PANEL-ORDERS.md` "Şubenin saati ve şubenin adı".
   - **Ön ödeme zorunlu**, diğer siparişler gibi: kart (PayNkolay ödeme sayfası,
     `payment.redirectUrl`), cüzdan (`payWithWallet`, §18) ya da kupon toplamı sıfırladıysa
     `free`. Kasada ödeme yoktur.
@@ -1104,20 +1108,46 @@ kurar (O28).
 ## 6. Canlı durum — `GET /live-status` (herkese açık)
 
 ```jsonc
-{ "isOpen": true, "openLabel": "Şu an açık", "updatedAt": "…", "updatedAgoMinutes": 2,
+{ "branch": "tuzla", "isOpen": true, "openLabel": "Şu an açık", "updatedAt": "…", "updatedAgoMinutes": 2,
   "freeTables": 9, "totalTables": 20, "wifi": "stable" | "slow" | "down", "noise": "low" | "medium" | "high",
   "power": true, "note": "Çalışmaya uygun — priz var, gürültü düşük",
   "hours": { "weekday": "09:00 - 01:00", "weekend": "09:00 - 01:00" },
   "karaoke": { "available": true, "label": "Rezervasyonla" } }
 ```
 
-Kaynak: `venue_status` tablosu (tek satır `main`), `/admin/mobil/canli-durum` panelinden düzenlenir; `isOpen` = `manualOverride` (`"auto" | "open" | "closed"`) + `settings.weeklyHours`.
+Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin satırı `branch:<kimlik>`), `/admin/mobil/canli-durum` panelinden düzenlenir; `isOpen` = şubenin `manualOverride`'ı (`"auto" | "open" | "closed"`) + şubenin saatleri (Tuzla'nın `settings.weeklyHours`'ı).
 
 > **22 Kas 2026 (alan silinmedi, yalnız değeri):** panel boş masa saymıyor;
 > `freeTables` her yanıtta **`null`** (hiç kaydedilmemiş durumda zaten böyleydi:
 > "kimse bildirmedi", uygulama boş masa satırı göstermez). `totalTables` kayıtlı
 > sayıyı vermeye devam eder. 21 Kas 2026'dan beri panel `manualOverride`'ı hep
-> `"auto"` yazar: `isOpen` yalnız `settings.weeklyHours`'tan gelir.
+> `"auto"` yazar: `isOpen` yalnız `settings.weeklyHours`'tan gelir (1 Ara 2026'dan
+> beri panel elle seçimi şube başına yeniden sunar, aşağıya bak; hiç seçilmedikçe
+> değer `auto` kalır ve yanıt bugünküyle aynıdır).
+> **1 Ara 2026 (yalnız ekleme):** her şubenin kendi elle Açık / Kapalı anahtarı var
+> (panelde Canlı durum, şube başına; varsayılan "saatlere göre" = `auto`). Tuzla'nın
+> değeri ve davranışı aynı: şubesiz çağrı bugünkü yanıtın aynısıdır, yalnız
+> `branch: "tuzla"` alanı eklendi.
+>
+> - **`branch`** (yanıtta, string): yanıtın hangi şubeye ait olduğu. Eski sürümler okumaz.
+> - **`?branch=<kimlik>`** (istek, isteğe bağlı; `GET /menu?branch=` gibi): o şubenin
+>   durumu. Söylenmezse, boşsa ya da `tuzla` ise Tuzla'nın. Sitenin bilmediği ya da
+>   bozuk bir şube **400** `invalid_branch` ("Bu şubenin durumu bulunamadı."). Önbellek
+>   anahtarı sorguyu içerir: bir şubenin yanıtı ötekine verilmez.
+> - Başka şubenin `isOpen` ve `hours` alanları **kendisinindir**: Marina 10:00 - 23:00 ve
+>   kendi anahtarı; Tuzla'nın saatleri ve anahtarı Marina'ya uygulanmaz, Marina'nınki
+>   Tuzla'ya. `karaoke` yalnız köşkündür (başka şubede `available: false`, "Şu an yok").
+>   `totalTables` başka şubede `0` (sayı tutulmaz), `freeTables` her şubede `null`;
+>   `wifi`, `noise`, `power`, `note` şubenin satırındaki değerlerdir ve panel bu
+>   şubeler için yalnız Açık / Kapalı yazdığından varsayılandır: uygulama başka şube
+>   için yalnız `isOpen`, `openLabel` ve `hours`'a güvenmelidir.
+> - Masa siparişi şubenin anahtarına uyar (§3 "Şube"): Marina elle kapalıyken Marina
+>   masasından sipariş **409** `cafe_closed`, "Marina şu an sipariş almıyor. Bir
+>   görevliye sorabilirsin."; Tuzla etkilenmez.
+> - **lafmobil eşitlemesi gerekir:** bu belgenin kopyası `lafmobil`'e alınır ve oradaki
+>   `RECONCILED` özeti güncellenir. Uygulama bir masa ekranında Marina masası için
+>   `GET /live-status?branch=<table.branch>` ile "şu an kapalı" bilgisini gösterebilir;
+>   göstermese de sunucu siparişi yukarıdaki mesajla reddeder.
 Cache: `public, s-maxage=30` — `stale-while-revalidate` **yok**: panel personele "uygulama
 30 saniyede görür" diyor, iki dakikalık SWR penceresi bunu yalan yapıyordu.
 

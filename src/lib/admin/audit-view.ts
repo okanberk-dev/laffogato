@@ -459,6 +459,7 @@ const KEY_LABELS: Record<string, string> = {
   sourcePostId: "Gönderi",
   // Live status
   manualOverride: "Elle ayar",
+  branch: "Şube",
   freeTables: "Boş masa",
   totalTables: "Toplam masa",
   wifi: "Wi-Fi",

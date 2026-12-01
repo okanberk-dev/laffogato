@@ -4350,6 +4350,8 @@ export type PlaceAppOrderResult =
       branch?: string;
       /** "HH:MM" that branch next opens; null or absent: not said. */
       opensAt?: string | null;
+      /** The staff closed that branch by hand (its Açık / Kapalı switch). */
+      manual?: true;
     }
   | { ok: false; reason: "insufficient_balance" }
   | { ok: false; reason: "total_changed"; totalMinor: number }
@@ -4624,19 +4626,15 @@ export async function placeAppOrder(
     input.fulfillment === "table" && input.branch ? input.branch : HOME_BRANCH;
 
   if (kind === "cafe") {
-    // The order's own branch must be open (1 Ara 2026): Tuzla right now,
-    // with the staff override, or by its posted hours at the requested time
-    // for a scheduled order (an Açık override does not reach a later hour);
-    // a Marina table by Marina's own hours, which Tuzla's override does not
-    // reach (venue.ts `branchClosedForOrder`).
+    // The order's own branch must be open (1 Ara 2026): right now with ITS
+    // OWN staff override, or by its posted hours at the requested time for a
+    // scheduled order (an Açık override does not reach a later hour). A
+    // Marina table goes by Marina's hours and Marina's switch, which Tuzla's
+    // do not reach, nor Marina's Tuzla's (venue.ts `branchClosedForOrder`).
     // Imported lazily: the venue module reads settings from this store.
-    const { getVenueStatus, branchClosedForOrder } =
+    const { getBranchOverride, branchClosedForOrder } =
       await import("@/lib/mobile/venue");
-    // Only Tuzla's order reads the override: it is the köşk's alone.
-    const override =
-      orderBranch === HOME_BRANCH
-        ? (await getVenueStatus()).manualOverride
-        : "auto";
+    const override = await getBranchOverride(orderBranch);
     const at = scheduled.value ? new Date(scheduled.value) : null;
     const closed = branchClosedForOrder(
       orderBranch,
@@ -4650,6 +4648,7 @@ export async function placeAppOrder(
         reason: "cafe_closed",
         branch: closed.branch,
         opensAt: closed.opensAt,
+        ...(closed.manual ? { manual: true as const } : {}),
       };
     }
   }

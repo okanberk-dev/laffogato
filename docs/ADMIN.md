@@ -82,7 +82,8 @@ istekte, `no-store`, müşteri bilgisi yok: yalnız sipariş no, "Masa 4" /
 bir sipariş varken) 10 saniyede bir, köşk kapalıyken saatte bir yapılır:
 cevaptaki `pollAfterMs`. Veritabanı (Neon, ücretsiz plan) beş dakika boşta
 kalınca uyur; gece açık kalan bir panel sekmesi onu sabaha kadar uyanık
-tutmasın. Saatlere ve Canlı durum'daki elle açık/kapalı ayarına bakılır.
+tutmasın. Saatlere ve Canlı durum'daki elle açık/kapalı ayarına (her şubenin
+kendisininkine) bakılır.
 Sorgu gizli sekmede kısılmasın diye bir Web Worker'dan yapılır; Worker
 açılamazsa ana iş parçacığında zamanlayıcı. Tek sekme Web Locks ile seçilir,
 liste diğer sekmelere BroadcastChannel ile gider, "Gördüm" localStorage'da
@@ -274,7 +275,19 @@ not Canlı durum'dan gelir (`GET /api/mobile/v1/live-status`).
   kayıt `manualOverride: "auto"` yazar; migration
   `20261121120000_venue_open_by_hours.sql` kayıtlı satırı bir kez `auto`'ya
   döndürdü. Kafe siparişi (`cafe_closed`) ve zilin yoğunluk penceresi aynı
-  saatlere bakar. `/api/mobile/v1` değişmedi.
+  saatlere bakar. `/api/mobile/v1` değişmedi. **1 Ara 2026'da kısmen geri
+  geldi** (genel denetim, sahibin dışarıya satış kararı): aşağıdaki "Her
+  şubenin elle Açık / Kapalı'sı".
+- **Her şubenin elle Açık / Kapalı'sı** (1 Ara 2026). Canlı durum her şube
+  için ayrı bir kart gösterir (şubeler `SITE_BRANCHES`'ten: Tuzla, Marina):
+  şu an açık mı, ve **Saatlere göre** (varsayılan) / **Elle açık** / **Elle
+  kapalı**. Tuzla ve Marina ayrı yazılır, biri ötekini etkilemez; Tuzla'nın
+  bugünkü değeri `auto` ve davranışı aynıdır (bir şey seçilmedikçe hiçbir şey
+  değişmez). Marina "Elle kapalı" iken Marina masası sipariş almaz
+  (409 `cafe_closed`: "Marina şu an sipariş almıyor. Bir görevliye
+  sorabilirsin."); `/masa/<kod>` sayfası aynı cümleyi gösterir. Yoğun
+  seçimi ve üst çubuktaki köşk çipi geri gelmedi. Veri ve kurallar:
+  `docs/PANEL-ORDERS.md` "Her şubenin elle Açık / Kapalı'sı"; sözleşme §6.
 - **Kim.** Canlı durum ayrı bir bölüm (`venue`, karar D3, 20 Ekim 2026):
   Sahip, Yönetici ve **Personel**. Kasiyerde yok. Uygulamanın slaytları,
   duyuruları, gönderileri ve ayarları eskisi gibi yalnız Sahip ve
@@ -285,7 +298,7 @@ not Canlı durum'dan gelir (`GET /api/mobile/v1/live-status`).
   göstermez. Gönderilen bir `freeTables` / `totalTables` yok sayılır.
 - **Ortam:** Wi-Fi, gürültü, priz ve not (en fazla 200 karakter), tek bir
   `UPDATE` ile (`patchVenueStatus`). Her kayıt olay kaydına bir satır yazar
-  (`venue_status`, kim, ne).
+  (`venue_status`, kim, ne). Ortam formu açık/kapalı seçimine dokunmaz.
 - Uygulama yeni durumu en geç 30 saniyede görür (uç `s-maxage=30`).
 
 ## Klavye kısayolları

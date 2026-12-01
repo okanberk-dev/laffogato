@@ -1344,7 +1344,9 @@ durum bozulmaya uygundur.
   Düzenler Innex döneminden kaldı (`docs/ADMIN.md` "Innex düzenleri";
   Innex tarifi `docs/ADMIN-INNEX.md` artık tarihçe). Üst çubukta köşk çipi
   yok: köşkün açık/kapalısı Ayarlar → Saatler'den kendiliğinden gelir
-  (Canlı durum yalnız gösterir; `manualOverride` hep `auto`); boş masa da
+  (Canlı durum her şube için kendi elle Açık / Kapalı seçimini sunar, 1 Ara
+  2026: varsayılan `auto`, Tuzla ve Marina ayrı satır; Ortam formu ona
+  dokunmaz; `docs/PANEL-ORDERS.md`); boş masa da
   sayılmaz, `live-status.freeTables` hep `null` (22 Kas 2026, sözleşme §6). Arama sade
   bir kutudur ("Ara"), komut / asistan dili yok. Yukarıdaki site kuralları
   panele uygulanmaz, panel de siteyi değiştirmez (`docs/BRAND.md` "Admin

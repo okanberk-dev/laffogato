@@ -29,8 +29,11 @@ const availability = vi.hoisted(() => ({
 // Şube fiyatı (23 Kas 2026): Marina'nın menü özeti ve `?branch=marina` menüsü
 // şubenin satırlarını da okur; Tuzla'nın (ana şube) okuması okumaz.
 const branchPrices = vi.hoisted(() => ({ listBranchPrices: vi.fn() }));
+// Zilin "meşgul mü" okuması: her şubenin elle anahtarı tek sorguda
+// (`getBranchOverrides`, DN-site-a); eskiden Tuzla'nın satırı tek sorguydu,
+// okuma sayısı aynı kaldı.
 const venue = vi.hoisted(() => ({
-  getVenueStatus: vi.fn(),
+  getBranchOverrides: vi.fn(),
   isCafeOpenNow: () => true,
 }));
 
@@ -153,7 +156,7 @@ const COUNTED = [
   availability.listBranchAvailability,
   branchPrices.listBranchPrices,
   auth.getAdminSession,
-  venue.getVenueStatus,
+  venue.getBranchOverrides,
 ];
 
 function dbReads(): number {
@@ -195,7 +198,7 @@ beforeEach(() => {
     email: "bar@example.com",
     role: "staff",
   });
-  venue.getVenueStatus.mockResolvedValue({ manualOverride: null });
+  venue.getBranchOverrides.mockResolvedValue({ tuzla: "auto", marina: "auto" });
 });
 
 afterEach(() => {

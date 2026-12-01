@@ -11,7 +11,7 @@ import {
 import { DAYS_OF_WEEK } from "@/lib/admin/days";
 import { getDb, TABLES } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
-import { HOME_BRANCH } from "@/lib/panel/branches";
+import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
 import { otherBranchById } from "@/lib/seo/branches";
 
 import { hoursLabelFor } from "./menu-mapper";
@@ -25,6 +25,11 @@ import { hoursLabelFor } from "./menu-mapper";
  * right now is decided here from `settings.weeklyHours` unless the staff
  * override it - a private event closes the house early, a football night
  * keeps it open past the posted hours.
+ *
+ * Every branch has its own override (1 Ara 2026): Tuzla's is the `main` row,
+ * another branch's is its own row (`venueRowId`: "branch:<id>"), written from
+ * the same page with a branch picker. A row nobody has written reads "auto",
+ * i.e. the branch goes by its posted hours.
  */
 
 export const VENUE_TIMEZONE = "Europe/Istanbul";
@@ -58,6 +63,11 @@ export type VenueStatusInput = Omit<VenueStatus, "id" | "updatedAt">;
 
 /** The wire shape of GET /live-status - an explicit allow-list, never a row. */
 export interface LiveStatus {
+  /**
+   * The branch this answer is about (1 Ara 2026, additive): the home branch
+   * (Tuzla) unless the request names another with `?branch=`.
+   */
+  branch: string;
   isOpen: boolean;
   openLabel: string;
   /** "" until the staff have saved the status even once. */
@@ -300,39 +310,46 @@ export function branchWeeklyHours(
   ) as WeeklyHours;
 }
 
-/** Why an order at a branch was refused for its hours; null: it is open. */
+/** Why an order at a branch was refused; null: it is open. */
 export interface BranchOrderClosed {
   branch: string;
   /**
    * "HH:MM" the branch next opens, on the köşk's clock; null at Tuzla (its
-   * refusal keeps the words the app has always shown) and when no opening
-   * falls within the week.
+   * refusal keeps the words the app has always shown), when the staff closed
+   * the branch by hand (`manual`: its hours do not say when it opens), and
+   * when no opening falls within the week.
    */
   opensAt: string | null;
+  /**
+   * Present (true) only when the staff switched another branch to Kapalı: no
+   * opening time to name. Never set for the home branch, whose refusal keeps
+   * the words the app has always shown.
+   */
+  manual?: true;
 }
 
 /**
  * Whether a café order at `branch` may be taken now (or at `scheduledAt`).
  *
- * Each branch answers by its own hours (Genel denetim 1 Ara 2026): a Marina
- * table used to be held to Tuzla's hours and to Tuzla's override, so "Kapalı"
- * at the köşk closed Marina's tables too, and Marina took paid orders
- * between 23:00 and 01:00 while it was shut. The staff override (Canlı
- * durum) is the köşk's and applies to Tuzla's orders alone; Marina has no
- * override of its own yet (docs/PANEL-ORDERS.md "Kalanlar").
+ * Each branch answers by its own hours and its own override (Genel denetim
+ * 1 Ara 2026; DN-site-a): a Marina table used to be held to Tuzla's hours and
+ * to Tuzla's override, so "Kapalı" at the köşk closed Marina's tables too.
+ * `override` is THE BRANCH'S OWN (`getBranchOverride`): Tuzla's order passes
+ * Tuzla's, a Marina order Marina's, and neither reads the other's.
  */
 export function branchClosedForOrder(
   branch: string,
   homeHours: WeeklyHours,
-  homeOverride: VenueManualOverride,
+  override: VenueManualOverride,
   scheduledAt: Date | null,
   now: Date = new Date(),
 ): BranchOrderClosed | null {
   const home = branch === HOME_BRANCH;
   const hours = branchWeeklyHours(branch, homeHours);
-  const override = home ? homeOverride : "auto";
   if (isCafeOpenForOrder(hours, override, scheduledAt, now)) return null;
   if (home) return { branch, opensAt: null };
+  // Closed by hand: the hours cannot say when it opens again.
+  if (override === "closed") return { branch, opensAt: null, manual: true };
   const at = scheduledAt ?? now;
   const opens = nextOpenChangeAt(hours, "auto", at, 7 * DAY_MS);
   if (!opens) return { branch, opensAt: null };
@@ -353,18 +370,28 @@ function minutesSince(iso: string, now: Date): number | null {
   return Math.max(0, Math.floor((now.getTime() - t) / 60_000));
 }
 
-/** Composes the §6 payload from the row and the settings. Pure. */
+/**
+ * Composes the §6 payload from the row and the settings. Pure.
+ *
+ * `branch` (1 Ara 2026) names whose answer it is: the home branch's is the
+ * köşk's, as it has always been. Another branch's `isOpen` and `hours` are
+ * its own (`branchWeeklyHours` and its own override row); it has no karaoke
+ * room and no table count, and its Wi-Fi, noise, power and note are what its
+ * row holds (the panel writes only its Açık / Kapalı: the row's defaults).
+ */
 export function toLiveStatus(
   status: VenueStatus,
   settings: Pick<AdminSettings, "weeklyHours" | "karaokeCapacity">,
   now: Date = new Date(),
+  branch: string = HOME_BRANCH,
 ): LiveStatus {
-  const isOpen = isCafeOpenNow(
-    settings.weeklyHours,
-    status.manualOverride,
-    now,
-  );
+  const home = branch === HOME_BRANCH;
+  const weeklyHours = home
+    ? settings.weeklyHours
+    : branchWeeklyHours(branch, settings.weeklyHours);
+  const isOpen = isCafeOpenNow(weeklyHours, status.manualOverride, now);
   return {
+    branch,
     isOpen,
     openLabel: isOpen ? "Şu an açık" : "Şu an kapalı",
     updatedAt: status.updatedAt,
@@ -374,7 +401,7 @@ export function toLiveStatus(
     // app already reads as "nobody reported" (it then shows no free-table
     // line). The field stays on the wire: v1 only adds.
     freeTables: null,
-    totalTables: status.totalTables,
+    totalTables: home ? status.totalTables : 0,
     wifi: status.wifi,
     noise: status.noise,
     power: status.power,
@@ -383,12 +410,14 @@ export function toLiveStatus(
     // owner sets each day separately in Ayarlar → Saatler, and a longer Friday
     // used to be invisible here.
     hours: {
-      weekday: hoursLabelFor(settings.weeklyHours, WEEKDAYS),
-      weekend: hoursLabelFor(settings.weeklyHours, WEEKEND_DAYS),
+      weekday: hoursLabelFor(weeklyHours, WEEKDAYS),
+      weekend: hoursLabelFor(weeklyHours, WEEKEND_DAYS),
     },
+    // The one karaoke room is the köşk's (`KARAOKE_BRANCH`).
     karaoke: {
-      available: settings.karaokeCapacity > 0,
-      label: settings.karaokeCapacity > 0 ? "Rezervasyonla" : "Şu an yok",
+      available: home && settings.karaokeCapacity > 0,
+      label:
+        home && settings.karaokeCapacity > 0 ? "Rezervasyonla" : "Şu an yok",
     },
   };
 }
@@ -565,13 +594,119 @@ export async function patchVenueStatus(
   return again ? normalizeVenueStatus(again) : null;
 }
 
-/** Everything GET /live-status needs, in one call. */
+// ─── A branch's own override (1 Ara 2026) ──────────────────────────────────
+
+/**
+ * The `venue_status` row a branch's override lives in. Tuzla's is the
+ * `main` row, untouched by this change (its value and its Wi-Fi, noise and
+ * note stay as they are); another branch's is `branch:<id>`. A colon cannot
+ * be in a branch id (`BRANCH_ID_PATTERN`), so no branch can name another's
+ * row, not even one called "main". No migration: the table already takes any
+ * text id, and a branch whose row does not exist reads "auto".
+ */
+export function venueRowId(branch: string): string {
+  return branch === HOME_BRANCH ? "main" : `branch:${branch}`;
+}
+
+/** A stored row as the domain shape, under the row's own id. */
+function branchRow(branch: string, raw: Record<string, unknown>): VenueStatus {
+  return { ...normalizeVenueStatus(raw), id: venueRowId(branch) };
+}
+
+/**
+ * Each of `branches`' override in one read; a branch without a row (nobody
+ * has switched it) is "auto". Throws on a database failure, like
+ * getVenueStatus: a fabricated "auto" would let a table order through that
+ * the staff closed by hand.
+ */
+export async function getBranchOverrides(
+  branches: readonly string[] = siteBranches(process.env),
+): Promise<Record<string, VenueManualOverride>> {
+  const ids = [...new Set(branches.map(venueRowId))];
+  const out: Record<string, VenueManualOverride> = {};
+  for (const b of branches) out[b] = "auto";
+  if (ids.length === 0) return out;
+  const res = await getDb().from(TABLES.venueStatus).select("*").in("id", ids);
+  if (res.error) raiseDbError("getBranchOverrides", res.error, res.status);
+  for (const raw of (res.data ?? []) as Record<string, unknown>[]) {
+    const branch = branches.find((b) => venueRowId(b) === raw.id);
+    if (branch) out[branch] = normalizeVenueStatus(raw).manualOverride;
+  }
+  return out;
+}
+
+/** One branch's override ("auto" when nobody has switched it). */
+export async function getBranchOverride(
+  branch: string,
+): Promise<VenueManualOverride> {
+  return (await getBranchOverrides([branch]))[branch] ?? "auto";
+}
+
+/**
+ * The status row of one branch: the köşk's `main` row for the home branch
+ * (getVenueStatus), another's own row, or the defaults when it has none.
+ */
+export async function getBranchVenueStatus(
+  branch: string,
+): Promise<VenueStatus> {
+  if (branch === HOME_BRANCH) return getVenueStatus();
+  const row = one<Record<string, unknown>>(
+    await getDb()
+      .from(TABLES.venueStatus)
+      .select("*")
+      .eq("id", venueRowId(branch))
+      .maybeSingle(),
+    "getBranchVenueStatus",
+  );
+  return row
+    ? branchRow(branch, row)
+    : { ...defaultVenueStatus(), id: venueRowId(branch), totalTables: 0 };
+}
+
+/**
+ * Writes one branch's override and nothing else of the branch's row.
+ *
+ * Tuzla: `patchVenueStatus`, one UPDATE of that column (and `updatedAt`), so
+ * the Wi-Fi, noise and note a colleague just saved are not put back. Another
+ * branch: an upsert of its own row, which holds nothing but the override
+ * (and the defaults the live-status payload needs).
+ */
+export async function setBranchOverride(
+  branch: string,
+  override: VenueManualOverride,
+  now: Date = new Date(),
+): Promise<VenueStatus> {
+  const manualOverride = pick(override, VENUE_OVERRIDES, "auto");
+  if (branch === HOME_BRANCH) {
+    const saved = await patchVenueStatus({ manualOverride }, now);
+    if (!saved)
+      throw new Error("setBranchOverride: the köşk's row was refused");
+    return saved;
+  }
+  const next = branchRow(branch, {
+    ...defaultVenueStatus(),
+    manualOverride,
+    totalTables: 0,
+    updatedAt: now.toISOString(),
+  });
+  check(
+    await getDb().from(TABLES.venueStatus).upsert(next, { onConflict: "id" }),
+    "setBranchOverride",
+  );
+  return next;
+}
+
+/**
+ * Everything GET /live-status needs, in one call. `branch` (1 Ara 2026) is
+ * the branch asked about; the default is the köşk's, as before.
+ */
 export async function getLiveStatus(
   now: Date = new Date(),
+  branch: string = HOME_BRANCH,
 ): Promise<LiveStatus> {
   const [status, settings] = await Promise.all([
-    getVenueStatus(),
+    getBranchVenueStatus(branch),
     getSettings(),
   ]);
-  return toLiveStatus(status, settings, now);
+  return toLiveStatus(status, settings, now, branch);
 }
