@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -19,6 +19,7 @@
     "test:ad-dili": "vitest run --config tests/ad-dili/vitest.config.mts",
     "test:alkol": "vitest run --config tests/alkol/vitest.config.mts",
     "test:goc": "vitest run --config tests/goc/vitest.config.mts",
+    "test:imha": "vitest run --config tests/imha/vitest.config.mts",
     "test:oturum": "vitest run --config tests/oturum/vitest.config.mts",
     "test:parasut": "vitest run --config tests/parasut/vitest.config.mts",
     "test:hesap-silme": "vitest run --config tests/hesap-silme/vitest.config.mts",
