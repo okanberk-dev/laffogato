@@ -7,7 +7,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 
 ## 0.2.2 (2 Aralık 2026)
 
-- Alkollü bir ürün adı ya da açıklaması menüye ve mağazaya kaydedilmez; uygulama 4+ yaş derecesinde kalır (#N).
+- Alkollü bir ürün adı ya da açıklaması menüye ve mağazaya kaydedilmez; uygulama 4+ yaş derecesinde kalır (#327).
 
 ## 0.2.1 (2 Aralık 2026)
 
