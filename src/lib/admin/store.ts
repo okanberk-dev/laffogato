@@ -130,7 +130,9 @@ import type { MoveOutcome } from "./list-order";
 import { compareMenuRows } from "./menu-panel";
 import {
   MENU_SALE_KEYS,
+  placeTouched,
   touchedSaleFields,
+  type MenuPlaceValues,
   type MenuSaleValues,
 } from "./menu-sale-guard";
 import {
@@ -7434,6 +7436,7 @@ export async function updateMenuItem(
   id: string,
   input: MenuItemInput,
   loaded?: MenuSaleValues | null,
+  loadedPlace?: MenuPlaceValues | null,
 ): Promise<AdminMenuItem | null | "stale"> {
   await ensureSeed();
   const sb = getDb();
@@ -7457,11 +7460,22 @@ export async function updateMenuItem(
   }
   const touched = touchedSaleFields(loaded, input);
   const write: Partial<AdminMenuItem> = { ...row };
+  // The category and its Sıra (the panel moves them too, S5): untouched, the
+  // pair stays out of the UPDATE; touched, it is written only while the row
+  // still holds the loaded category.
+  const placeMoved = !!loadedPlace && placeTouched(loadedPlace, input);
+  if (loadedPlace && !placeMoved) {
+    delete write.categoryKey;
+    delete write.sortOrder;
+  }
   for (const key of MENU_SALE_KEYS) {
     if (!touched.includes(key)) delete write[key];
   }
   let update = sb.from(TABLES.menuItems).update(write).eq("id", id);
   for (const key of touched) update = update.eq(key, loaded[key]);
+  if (loadedPlace && placeMoved) {
+    update = update.eq("categoryKey", loadedPlace.categoryKey);
+  }
   const done = rows<{ id: string }>(
     await update.select("id"),
     "updateMenuItem",
@@ -7471,15 +7485,25 @@ export async function updateMenuItem(
   return next;
 }
 
-/** The sale fields of a menu item: what the köşk's panel may change. */
+/**
+ * The sale fields of a menu item: what the köşk's panel may change. Since
+ * 1 Ara 2026 (S5) also its category, which the panel writes with the item's
+ * place in it (`sortOrder`, the end of the new category): the two in one
+ * UPDATE so the item is never in a category at another's Sıra. The category
+ * is a key the caller has checked against `MENU_CATEGORY_KEYS`.
+ */
 export type MenuItemSaleFields = Partial<
-  Pick<AdminMenuItem, "priceMinor" | "priceMinorL" | "isActive" | "name">
->;
+  Pick<
+    AdminMenuItem,
+    "priceMinor" | "priceMinorL" | "isActive" | "name" | "sortOrder"
+  >
+> & { categoryKey?: string };
 
 /**
  * Writes only an item's sale fields - its prices, whether it is on the
- * menu and, since 29 Kas 2026, its name (the panel's rename) - in one
- * UPDATE of those columns. The köşk's panel changes them
+ * menu and, since 29 Kas 2026, its name (the panel's rename) and, since
+ * 1 Ara 2026, its category with its place there - in one UPDATE of those
+ * columns. The köşk's panel changes them
  * (src/app/api/panel/menu/route.ts) while someone here may be saving the
  * same item's name or photo; reading the whole row and writing it back
  * would put back what the other wrote. `where`: the write is conditional
@@ -7512,6 +7536,9 @@ export async function setMenuItemSaleFields(
   }
   if (where?.name !== undefined) {
     update = update.eq("name", where.name);
+  }
+  if (where?.categoryKey !== undefined) {
+    update = update.eq("categoryKey", where.categoryKey);
   }
   // S4: the menu's flag opens only on an item not archived ("Menüye geri
   // koy", `restoreMenuItem`, is the way back). A "Menüden kaldır" landing

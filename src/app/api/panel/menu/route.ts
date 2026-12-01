@@ -25,6 +25,7 @@ import {
   MENU_CATEGORY_LABELS,
   setMenuItemSaleFields,
   type MenuItemPanelView,
+  type MenuItemSaleFields,
 } from "@/lib/admin/store";
 import {
   changedSaleFields,
@@ -86,7 +87,7 @@ import {
   notArchived,
   planArchiveWrite,
 } from "@/lib/panel/menu-archive-core";
-import { findSameName } from "@/lib/panel/menu-create-core";
+import { findSameName, sortOrderAtEnd } from "@/lib/panel/menu-create-core";
 import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
 import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
 
@@ -192,6 +193,21 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  * for an archived item: the panel gets 409 `{error:"archived", item}` (put
  * it back first), LafPOS 409 `site_closed` as for any item off the menu.
  * The rename's same-name rule skips archived items.
+ *
+ * The category (S5, 1 Ara 2026; `writes.category`): `categoryKey` moves the
+ * item to another of the site's categories, a sale field like the name: the
+ * panel's key only (LafPOS 403 `{field:"categoryKey"}`, the item not read),
+ * one of `MENU_CATEGORY_KEYS` (else 400 `{field:"categoryKey"}`), with the
+ * prices, the state and the name in one UPDATE, not with `branchPrice`,
+ * `listed` or `archived` (400 on that field). `expect.categoryKey` guards it
+ * like the prices (409 `stale`, conditional UPDATE). The same category:
+ * 200, nothing written or audited. The item goes to the end of the new
+ * category (`sortOrderAtEnd`, as an opened item does), written in the same
+ * UPDATE. An archived item may be moved like it may be renamed (it lands
+ * there when put back). The audit row `update` carries `categoryKey` and
+ * `previousCategoryKey`. `/api/mobile/v1` keeps its shape, only the value
+ * moves; what the category decides for the item's options and orders is in
+ * docs/PANEL-MENU.md "Kalemin kategorisi".
  *
  * Server to server, no cookie: signed with the shared `KARAOKE_SYNC_SECRET`
  * like the karaoke route (CLAUDE.md rule 7), or by LafPOS, the café's till,
@@ -409,7 +425,7 @@ export async function POST(request: Request) {
   // panel list the item at a branch that does not (S3b).
   const branchNamed =
     split.branch !== undefined && split.branch !== null && split.branch !== "";
-  const parsed = parsePanelMenuChange(split.rest);
+  const parsed = parsePanelMenuChange(split.rest, MENU_CATEGORY_KEYS);
   if (!parsed.ok) return deny(400, "invalid", { field: parsed.field });
   const { change } = parsed;
   // LafPOS writes Tükendi / Satışta only (docs/LAFPOS.md). Its key sits on
@@ -426,11 +442,13 @@ export async function POST(request: Request) {
             ? "branchPrice"
             : change.name !== undefined
               ? "name"
-              : change.listed !== undefined
-                ? "listed"
-                : change.archived !== undefined
-                  ? "archived"
-                  : null;
+              : change.categoryKey !== undefined
+                ? "categoryKey"
+                : change.listed !== undefined
+                  ? "listed"
+                  : change.archived !== undefined
+                    ? "archived"
+                    : null;
     if (priceField) return deny(403, "forbidden", { field: priceField });
   }
   // A branch's menu is changed for a branch the panel names, never for the
@@ -498,13 +516,16 @@ export async function POST(request: Request) {
         item: shape(view, branch, read.prices, read.content),
       });
     }
+    // Every item, once, for what a name or a move needs of the others.
+    const all =
+      fields.name !== undefined || fields.categoryKey !== undefined
+        ? await listMenuItemsForPanel()
+        : [];
     // A new name another item already has: two items a customer cannot
     // tell apart (the open's rule, menu-create-core `findSameName`).
     if (fields.name !== undefined) {
       // An archived item is no longer on any menu (S4, the open's rule).
-      const others = notArchived(await listMenuItemsForPanel()).filter(
-        (other) => other.id !== change.id,
-      );
+      const others = notArchived(all).filter((other) => other.id !== change.id);
       const same = findSameName(others, fields.name);
       if (same) {
         return deny(409, "duplicate_name", {
@@ -513,7 +534,14 @@ export async function POST(request: Request) {
         });
       }
     }
-    const { isActive, ...prices } = fields;
+    // The item's own columns (the base price, the name, the category) and
+    // its state, which goes to the branch's row. A move also sets the Sıra:
+    // the end of the new category, as a new item gets (S5).
+    const { isActive, ...own } = fields;
+    const prices: MenuItemSaleFields =
+      own.categoryKey !== undefined
+        ? { ...own, sortOrder: sortOrderAtEnd(all, own.categoryKey) }
+        : own;
     // Only the panel naming the branch lists the item there (S3b).
     const mayList = caller === "panel" && branchNamed;
     const availability =
@@ -544,7 +572,7 @@ export async function POST(request: Request) {
     // conditional on the expected ones; without (an older panel), today's
     // plain UPDATE.
     if (Object.keys(prices).length > 0) {
-      const guard = saleWriteGuard(view, prices, change.expect);
+      const guard = saleWriteGuard(view, own, change.expect);
       const next = guard
         ? await setMenuItemSaleFields(change.id, prices, guard)
         : await setMenuItemSaleFields(change.id, prices);
@@ -589,7 +617,8 @@ export async function POST(request: Request) {
     const after = await readAtBranch(change.id, branch).catch(() => null);
     const item = after?.view ?? {
       ...view,
-      ...prices,
+      // The category is a checked key (`parsePanelMenuChange`).
+      ...(prices as Partial<MenuItemPanelView>),
       ...(isActive !== undefined
         ? {
             // A reopen that left a not listed row: on the menu, not sold here.
@@ -613,6 +642,9 @@ export async function POST(request: Request) {
         name: item.name,
         ...fields,
         ...(fields.name !== undefined ? { previousName: view.name } : {}),
+        ...(fields.categoryKey !== undefined
+          ? { previousCategoryKey: view.categoryKey }
+          : {}),
         ...(isActive !== undefined ? { branch } : {}),
         ...(availability.kind === "reopen" ? { onMenu: true } : {}),
         via: caller,

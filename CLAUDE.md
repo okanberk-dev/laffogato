@@ -855,6 +855,16 @@ bağlar (`products.siteMenuId` + `siteMenuSlot` M/L, panelde) ve:
   eski görüntüyü korur, başka kalemin adı 409 `duplicate_name`. GET bunu
   `writes.name` ile duyurur. Sahip: ModPOS'taki adlar sitede, uygulamada ve
   kasada aynı (boysuz). Ayrıntı `docs/PANEL-MENU.md` "Kalemin adı".
+- **kategorisini değiştirir** (1 Ara 2026, S5): aynı `POST /api/panel/menu`'de
+  `categoryKey` (sitenin kategorilerinden biri, yoksa 400 `field:
+  "categoryKey"`), yalnız panelin anahtarıyla (kasanınki 403 `field:
+  "categoryKey"`); fiyat, durum ve adla tek `UPDATE`, `branchPrice` /
+  `listed` / `archived` ile gelmez. `expect.categoryKey` eski görüntüyü korur
+  (409 `stale`), aynı kategori 200 ve olaysız. Kalem yeni kategorinin sonuna
+  düşer (Sıra aynı `UPDATE`'te). GET `writes.category`. Seçenek grupları
+  kategoriye bağlıdır (`optionGroupsFor`): taşınan kalemin seçenekleri
+  değişebilir, davranış değişmedi, belgede uyarı var. Ayrıntı
+  `docs/PANEL-MENU.md` "Kalemin kategorisi".
 - **menüden kaldırır** (30 Kas 2026, S4): aynı `POST /api/panel/menu`'de
   tek başına `archived` (true: `menu_items."archivedAt"` ve bayrak kapalı,
   tek UPDATE; false: geri koyar), yalnız panelin anahtarıyla (kasanınki 403

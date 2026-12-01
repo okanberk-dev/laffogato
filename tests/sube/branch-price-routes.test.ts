@@ -173,6 +173,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       createBranches: true,
       // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
       archive: true,
+      // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
+      category: true,
     });
     const byId = new Map(
       (body.items as { id: string }[]).map((i) => [i.id, i]),

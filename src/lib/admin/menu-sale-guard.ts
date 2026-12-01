@@ -41,15 +41,62 @@ export const LOADED_SALE_FIELDS: Readonly<Record<MenuSaleKey, string>> = {
   isActive: "loadedIsActive",
 };
 
+/**
+ * Where the form loaded the item: its category and its Sıra in it. Since
+ * 1 Ara 2026 (S5) the panel writes the category too, so the form guards the
+ * pair like a sale field: left alone, the pair is not written; changed, it
+ * is written only while the row still holds the loaded category.
+ */
+export interface MenuPlaceValues {
+  categoryKey: string;
+  sortOrder: number;
+}
+
+export const LOADED_PLACE_FIELDS = {
+  categoryKey: "loadedCategoryKey",
+  sortOrder: "loadedSortOrder",
+} as const;
+
+/** What the form loaded of the place, or null (an older tab, a broken field). */
+export function readLoadedPlace(formData: FormData): MenuPlaceValues | null {
+  const key = formData.get(LOADED_PLACE_FIELDS.categoryKey);
+  const order = formData.get(LOADED_PLACE_FIELDS.sortOrder);
+  if (typeof key !== "string" || key === "" || key.length > 64) return null;
+  if (typeof order !== "string" || !/^-?\d{1,9}$/.test(order)) return null;
+  return { categoryKey: key, sortOrder: Number(order) };
+}
+
+/** True when the save changes the category or the Sıra from what loaded. */
+export function placeTouched(
+  loaded: MenuPlaceValues,
+  input: MenuPlaceValues,
+): boolean {
+  return (
+    input.categoryKey !== loaded.categoryKey ||
+    input.sortOrder !== loaded.sortOrder
+  );
+}
+
 /** The refusal when a touched sale field moved after the form was opened. */
 export const MENU_ITEM_CHANGED_MEANWHILE =
   "Bu kalem bu arada değişti (köşkün paneli, kasa ya da başka bir sekme); değişikliklerin kaydedilmedi. Sayfayı yenile.";
 
 /** The hidden fields' values for an item as the form loads it. */
 export function loadedSaleInputs(
-  item: MenuSaleValues,
+  item: MenuSaleValues & Partial<MenuPlaceValues>,
 ): Array<{ name: string; value: string }> {
+  const place =
+    item.categoryKey !== undefined && item.sortOrder !== undefined
+      ? [
+          { name: LOADED_PLACE_FIELDS.categoryKey, value: item.categoryKey },
+          {
+            name: LOADED_PLACE_FIELDS.sortOrder,
+            value: String(item.sortOrder),
+          },
+        ]
+      : [];
   return [
+    ...place,
     { name: LOADED_SALE_FIELDS.priceMinor, value: String(item.priceMinor) },
     { name: LOADED_SALE_FIELDS.priceMinorL, value: String(item.priceMinorL) },
     {

@@ -688,6 +688,8 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
       createBranches: true,
       // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
       archive: true,
+      // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
+      category: true,
     });
     const ids = (body.items as { id: string }[]).map((i) => i.id);
     // Menünün sırası: Latte (4), Iced Latte (9), yeni kalem (10), sonra tatlı.
