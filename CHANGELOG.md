@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.3.0 (2 Aralık 2026)
+
+- Uygulama, gece yarısından sonra açık kalan saatleri sunucudan öğrenir (#330).
+
 ## 0.2.4 (2 Aralık 2026)
 
 - Yönetim panelinin olay kaydı 10 yıl, kaydın yapıldığı yılın sonundan itibaren saklanır (TTK m.82/6) (#329).

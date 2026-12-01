@@ -24,6 +24,7 @@ import {
 } from "@/lib/admin/image-url";
 import { MENU as SEED_MENU } from "@/components/laffogato/data";
 import { addressLines } from "@/lib/utils/format";
+import { istanbulClock, yesterdayClosesAt } from "./hours-core";
 import {
   branchLabel,
   DEFAULT_SITE_BRANCHES,
@@ -100,7 +101,6 @@ function venueAddressLines(
  */
 
 // ─── Constants the app cannot edit (contract §2, §10) ─────────────────────
-
 
 /** Grind choices offered on `category === "beans"`; sent as the line `note`. */
 export const BEAN_GRINDS: readonly string[] = [
@@ -614,6 +614,22 @@ export interface MobileBootstrap {
     /** Today's row (Europe/Istanbul); both "" on a closed day. */
     opensAt: string;
     closesAt: string;
+    /**
+     * 2 Ara 2026, additive. Yesterday's row's close ("HH:MM") when it runs
+     * past midnight into today ("09:00 - 01:00" → "01:00"), by the same
+     * reading as the server's "open by hours" rule; "" when yesterday was
+     * closed or closed the same day. Constant for the whole day, unlike a
+     * "open now" flag (this document is cached for up to an hour):
+     * whether the cafe is open right now is `GET /live-status` `isOpen`.
+     */
+    yesterdayClosesAt: string;
+    /**
+     * 2 Ara 2026, additive. The Istanbul day ("YYYY-MM-DD") `opensAt`,
+     * `closesAt` and `yesterdayClosesAt` (and the branches' too) were
+     * written for. A cached document can be older than the app's today;
+     * the app compares this with its own Istanbul date.
+     */
+    hoursDay: string;
   };
   hoursLabel: string;
   courierFeeMinor: number;
@@ -630,30 +646,9 @@ export interface MobileBootstrap {
   branches: BootstrapBranch[];
 }
 
-const ISTANBUL_TIMEZONE = "Europe/Istanbul";
-
-const DAY_FROM_SHORT: Record<string, DayOfWeek> = {
-  Mon: "mon",
-  Tue: "tue",
-  Wed: "wed",
-  Thu: "thu",
-  Fri: "fri",
-  Sat: "sat",
-  Sun: "sun",
-};
-
-/**
- * Which weekday it is at the venue right now. A local twin of
- * `istanbulClock` in ./venue.ts: that module starts with "server-only" and
- * reaches the database, and this file must stay importable by unit tests
- * and pure callers.
- */
+/** Which weekday it is at the venue right now (rule 22; ./hours-core). */
 export function istanbulDay(now: Date): DayOfWeek {
-  const weekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: ISTANBUL_TIMEZONE,
-    weekday: "short",
-  }).format(now);
-  return DAY_FROM_SHORT[weekday] ?? "mon";
+  return istanbulClock(now).day;
 }
 
 /** The seven-row table the Visit screen renders; closed days say so. */
@@ -698,6 +693,12 @@ export interface BootstrapBranch {
   /** Today's row (Europe/Istanbul); both "" on a closed day or when unknown. */
   opensAt: string;
   closesAt: string;
+  /**
+   * 2 Ara 2026, additive; as `venue.yesterdayClosesAt`, for this branch's
+   * hours ("" when it does not run past midnight or the hours are not
+   * known). Written for the day `venue.hoursDay` names.
+   */
+  yesterdayClosesAt: string;
 }
 
 export interface BootstrapSite {
@@ -758,6 +759,8 @@ export function buildBootstrap(
       hours: weeklyHoursRows(settings.weeklyHours),
       opensAt: today.closed ? "" : today.open,
       closesAt: today.closed ? "" : today.close,
+      yesterdayClosesAt: yesterdayClosesAt(settings.weeklyHours, now),
+      hoursDay: istanbulClock(now).date,
     },
     hoursLabel: hoursLabel(settings.weeklyHours),
     courierFeeMinor: settings.courierFeeMinor,
@@ -815,6 +818,7 @@ export function buildBootstrapBranches(
     hoursLabel: hoursLabel(settings.weeklyHours),
     opensAt: today.closed ? "" : today.open,
     closesAt: today.closed ? "" : today.close,
+    yesterdayClosesAt: yesterdayClosesAt(settings.weeklyHours, now),
   };
   const others = OTHER_BRANCHES.filter(
     (b) => b.id !== HOME_BRANCH && branchIds.includes(b.id),
@@ -839,5 +843,6 @@ function toBootstrapBranch(b: SiteBranch, now: Date): BootstrapBranch {
     hoursLabel: b.hoursLabel.trim(),
     opensAt: today && !today.closed ? today.open : "",
     closesAt: today && !today.closed ? today.close : "",
+    yesterdayClosesAt: weekly ? yesterdayClosesAt(weekly, now) : "",
   };
 }

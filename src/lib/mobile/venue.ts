@@ -14,7 +14,18 @@ import { raiseDbError } from "@/lib/db/health";
 import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
 import { otherBranchById } from "@/lib/seo/branches";
 
+import {
+  DAY_BEFORE,
+  istanbulClock,
+  overnightTailEnd,
+  parseClock,
+  VENUE_TIMEZONE,
+} from "./hours-core";
 import { hoursLabelFor } from "./menu-mapper";
+
+// The clock and the overnight reading live in ./hours-core (pure, shared with
+// GET /bootstrap); callers keep importing them from here.
+export { istanbulClock, parseClock, VENUE_TIMEZONE };
 
 /**
  * Live venue status (docs/API-MOBILE.md §6).
@@ -31,8 +42,6 @@ import { hoursLabelFor } from "./menu-mapper";
  * the same page with a branch picker. A row nobody has written reads "auto",
  * i.e. the branch goes by its posted hours.
  */
-
-export const VENUE_TIMEZONE = "Europe/Istanbul";
 
 export type VenueManualOverride = "auto" | "open" | "closed";
 export type VenueWifi = "stable" | "slow" | "down";
@@ -105,64 +114,6 @@ export function defaultVenueStatus(): VenueStatus {
 
 // ─── Opening hours (pure) ──────────────────────────────────────────────────
 
-const DAY_FROM_SHORT: Record<string, DayOfWeek> = {
-  Mon: "mon",
-  Tue: "tue",
-  Wed: "wed",
-  Thu: "thu",
-  Fri: "fri",
-  Sat: "sat",
-  Sun: "sun",
-};
-
-const DAY_BEFORE: Record<DayOfWeek, DayOfWeek> = {
-  mon: "sun",
-  tue: "mon",
-  wed: "tue",
-  thu: "wed",
-  fri: "thu",
-  sat: "fri",
-  sun: "sat",
-};
-
-/** Wall-clock parts of an instant as seen in Tuzla. */
-export function istanbulClock(now: Date): {
-  day: DayOfWeek;
-  minutes: number;
-  date: string;
-} {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: VENUE_TIMEZONE,
-    weekday: "short",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  const day = DAY_FROM_SHORT[get("weekday")] ?? "mon";
-  const hour = parseInt(get("hour"), 10) || 0;
-  const minute = parseInt(get("minute"), 10) || 0;
-  return {
-    day,
-    minutes: hour * 60 + minute,
-    date: `${get("year")}-${get("month")}-${get("day")}`,
-  };
-}
-
-/** "HH:MM" → minutes since midnight; "24:00" is the end of the day. */
-export function parseClock(value: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!m) return null;
-  const h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (h < 0 || h > 24 || min < 0 || min > 59) return null;
-  return h * 60 + min;
-}
-
 /**
  * Is the cafe open at `now`, going only by the posted hours?
  *
@@ -189,14 +140,9 @@ export function isOpenByHours(hours: WeeklyHours, now: Date): boolean {
     }
   }
 
-  const yesterday = hours[DAY_BEFORE[day]];
-  if (yesterday && !yesterday.closed) {
-    const open = parseClock(yesterday.open);
-    const close = parseClock(yesterday.close);
-    if (open !== null && close !== null && close <= open && minutes < close) {
-      return true;
-    }
-  }
+  // Yesterday's row, when it runs past midnight, covers the start of today.
+  const tailEnd = overnightTailEnd(hours[DAY_BEFORE[day]]);
+  if (tailEnd !== null && minutes < tailEnd) return true;
 
   return false;
 }
