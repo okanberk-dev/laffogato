@@ -7,7 +7,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 
 ## 0.2.4 (2 Aralık 2026)
 
-- Yönetim panelinin olay kaydı 10 yıl, kaydın yapıldığı yılın sonundan itibaren saklanır (TTK m.82/6) (#N).
+- Yönetim panelinin olay kaydı 10 yıl, kaydın yapıldığı yılın sonundan itibaren saklanır (TTK m.82/6) (#329).
 
 ## 0.2.3 (2 Aralık 2026)
 
