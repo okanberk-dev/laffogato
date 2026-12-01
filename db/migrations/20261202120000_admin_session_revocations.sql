@@ -9,9 +9,10 @@
 -- session on the phone stays. The cookie's format is unchanged; nobody signs
 -- in again because of this table.
 --
---   "tokenHash"  HMAC-SHA256 (hex) of the cookie's value under the session
---                key (src/lib/admin/session-revocation-core.ts). The token
---                itself is never written.
+--   "tokenHash"  HMAC-SHA256 (hex) under the session key of the session's
+--                four signed fields, read from a cookie whose signature was
+--                checked (src/lib/admin/session-revocation-core.ts). The
+--                token itself is never written.
 --   email        the account the session belonged to (lower case)
 --   "expiresAt"  when the cookie itself expires (ISO); after it the row
 --                says nothing a signature check does not already say
