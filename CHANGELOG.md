@@ -7,7 +7,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 
 ## 0.2.3 (2 Aralık 2026)
 
-- Uygulamadan hesabını silen üyenin giriş kimliği, hesap kimliğe bağlı görünmese de silinir (#N).
+- Uygulamadan hesabını silen üyenin giriş kimliği, hesap kimliğe bağlı görünmese de silinir (#328).
 
 ## 0.2.2 (2 Aralık 2026)
 
