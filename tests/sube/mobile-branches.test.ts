@@ -208,6 +208,9 @@ describe("GET /api/mobile/v1/bootstrap: branches", () => {
         "opensAt",
         "phone",
         "shortName",
+        // LM-S3 (2 Ara 2026), yalnız ekleme.
+        "hoursDay",
+        "yesterdayClosesAt",
       ].sort(),
     );
     expect(body.courierFeeMinor).toBe(5500);
@@ -234,6 +237,8 @@ describe("GET /api/mobile/v1/bootstrap: branches", () => {
           "name",
           "opensAt",
           "phone",
+          // LM-S3 (2 Ara 2026), yalnız ekleme.
+          "yesterdayClosesAt",
         ].sort(),
       );
     }

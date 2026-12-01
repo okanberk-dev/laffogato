@@ -1660,7 +1660,9 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
     "mapsQuery": "L'Affogato, Atatürk Cad. …",   // config.venue.mapsQuery — "Yol tarifi al" bunu harita uygulamasına verir
     "phone": "+90 536 429 09 19", "email": "…", "lat": 40.8, "lng": 29.3,
     "hours": [ { "label": "Pazartesi", "value": "09:00 - 01:00" }, … ],   // 7 satır, pazartesiden pazara; kapalı gün → "Kapalı"; ardışık aynı saatler GRUPLANMAZ (uygulama gruplar)
-    "opensAt": "09:00", "closesAt": "01:00"      // bugünün (Europe/Istanbul) satırı; kapalıysa "" ""
+    "opensAt": "09:00", "closesAt": "01:00",     // bugünün (Europe/Istanbul) satırı; kapalıysa "" ""
+    "yesterdayClosesAt": "01:00",                // 2 Ara 2026, yalnız ekleme: DÜNÜN satırı gece yarısını aşıyorsa o satırın kapanışı ("09:00 - 01:00" → "01:00"); dün kapalıysa ya da aynı gün kapandıysa "". Alan yoksa (eski dağıtım) uygulama dünün satırını haftalık saatlerden kendisi türetir
+    "hoursDay": "2026-12-02"                     // 2 Ara 2026, yalnız ekleme: opensAt, closesAt ve yesterdayClosesAt'in (ve branches[]'in) hangi İstanbul gününe göre yazıldığı, "YYYY-MM-DD". Alan yoksa bugünün olduğu varsayılır
   },
   "hoursLabel": "Her gün 09:00 - 01:00",        // eski alan, korunur
   "courierFeeMinor": 5500,                        // eski alan (Ayarlar → Kargo → Kurye ücreti)
@@ -1726,7 +1728,8 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
       "lat": 40.8, "lng": 29.3,       // yakın şube seçimi için; bilinmiyorsa null
       "hours": [ { "label": "Pazartesi", "value": "09:00 - 01:00" }, … ],   // venue.hours ile aynı biçim; bilinmiyorsa []
       "hoursLabel": "Her gün 09:00 - 01:00",   // bilinmiyorsa ""
-      "opensAt": "09:00", "closesAt": "01:00"  // bugünün (Europe/Istanbul) satırı; kapalıysa ya da bilinmiyorsa "" ""
+      "opensAt": "09:00", "closesAt": "01:00", // bugünün (Europe/Istanbul) satırı; kapalıysa ya da bilinmiyorsa "" ""
+      "yesterdayClosesAt": "01:00"             // 2 Ara 2026, yalnız ekleme: venue.yesterdayClosesAt ile aynı kural, bu şubenin saatleri için; gece yarısını aşmıyorsa ya da saatler bilinmiyorsa ""
     },
     {
       "id": "marina", "name": "Marina", "fullName": "L'Affogato Marina", "isDefault": false,
@@ -1736,7 +1739,8 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
       "lat": null, "lng": null,       // bilinmiyor: null (uydurma konum yok)
       "hours": [ { "label": "Pazartesi", "value": "10:00 - 23:00" }, … ],
       "hoursLabel": "10:00 - 23:00",
-      "opensAt": "10:00", "closesAt": "23:00"
+      "opensAt": "10:00", "closesAt": "23:00",
+      "yesterdayClosesAt": ""         // 10:00 - 23:00 gece yarısını aşmaz
     }
   ]
   ```
@@ -1763,6 +1767,26 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
     sipariş verilebileceği anlamına **gelmez**.
   - Önbellek `venue` ile aynıdır; liste veritabanından okunmaz, bir yayınla
     değişir.
+- `venue.yesterdayClosesAt` · `venue.hoursDay` (2 Ara 2026, yalnız ekleme):
+  gece yarısından sonraki dilimin hangi güne yazıldığı. "09:00 - 01:00" saatinde
+  00:30 **dünün** satırına aittir (sunucunun "saatlere göre açık" kuralı da
+  böyle okur); uygulama onu bugünün satırına saymamalı. `yesterdayClosesAt`,
+  İstanbul takviminde dünün satırı gece yarısını aşıyorsa o satırın kapanışıdır
+  ("HH:MM"); dün kapalıysa, aynı gün kapandıysa ve "18:00 - 00:00" ya da
+  "18:00 - 24:00" gibi gece yarısından sonra açık dilimi olmayan satırda `""`.
+  `hoursDay` ("YYYY-MM-DD", İstanbul), `opensAt`, `closesAt` ve
+  `yesterdayClosesAt`'in (`branches[]`'inkiler dahil) hangi gün için yazıldığını
+  söyler: belge önbellekte gece yarısından sonra en çok ~65 dakika (5 dk +
+  1 saat bayat pencere) eski gelebilir; uygulama kendi İstanbul tarihini
+  `hoursDay` ile karşılaştırır, farklıysa bu üç alana güvenmez ve haftalık
+  `hours` satırlarından kendisi türetir.
+  **"Şu an açık mı" bu alanlarda yoktur**: o `GET /live-status` `isOpen`'dedir
+  (§6, 30 sn önbellek; elle Açık / Kapalı da orada). Bu iki alan gün boyu
+  sabittir, bu yüzden önbellekli belgede yanlışlanamaz. Eski sunucuda alan
+  yoksa uygulama bugünkü türetmeye (haftalık satırlardan dünün satırı) düşer.
+  `branches[]` için aynı `yesterdayClosesAt` her şubede vardır (Tuzla'nınki
+  `venue`'nünle aynı; Marina 10:00 - 23:00 gece yarısını aşmadığı için `""`);
+  `hoursDay` yalnız `venue`'dedir ve belgenin tamamı için geçerlidir.
 - `addressLines` **iki satırdır**: sokak, sonra ilçe. Ayarlar'daki adres tek bir
   dizedir ve sokak, çevre tarifi ve ilçeyi birlikte taşır, o yüzden sitenin
   footer'ıyla aynı ayırıcıdan geçer (`addressLines()`): parantez içi düşer,
