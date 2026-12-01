@@ -1026,20 +1026,20 @@ export type BadgeOrderLine = Pick<AdminOrderItem, "productName" | "menuItemId">;
 
 /**
  * Is this order line the signature affogato? The line's menu item id decides
- * when it is one of `BADGE_ITEM_IDS.signatureAffogato`, whatever name the line
- * carries (renamed since); otherwise the name rule decides, as it always did
- * (a shop line, or a line from before ids were kept, has no menu item id).
+ * when the line has one: it counts only if it is one of
+ * `BADGE_ITEM_IDS.signatureAffogato`, whatever name the line carries (renamed
+ * since), and a new item that merely gets the name does not count. The name
+ * rule decides only a line with no menu item id, as it always did (a shop
+ * line, or a line from before ids were kept).
  */
 export function isSignatureAffogatoLine(line: BadgeOrderLine): boolean {
-  if (line.menuItemId && SIGNATURE_AFFOGATO_IDS.has(line.menuItemId)) {
-    return true;
-  }
+  if (line.menuItemId) return SIGNATURE_AFFOGATO_IDS.has(line.menuItemId);
   return isSignatureAffogato(line.productName);
 }
 
 /** Is this order line a matcha? Same order as `isSignatureAffogatoLine`. */
 export function isMatchaLine(line: BadgeOrderLine): boolean {
-  if (line.menuItemId && MATCHA_IDS.has(line.menuItemId)) return true;
+  if (line.menuItemId) return MATCHA_IDS.has(line.menuItemId);
   return isMatcha(line.productName);
 }
 

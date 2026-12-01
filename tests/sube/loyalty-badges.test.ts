@@ -206,6 +206,24 @@ describe("matcha-fan by menu item id", () => {
   });
 });
 
+describe("a line with an id is decided by the id alone", () => {
+  it("a new item that merely carries the name does not count", () => {
+    // "Matcha Cookie" opened later (mnu-0104) is not one of the matcha items
+    expect(
+      badge([order([line("Matcha Cookie", "mnu-0104", 5)])], "matcha-fan"),
+    ).toBe(false);
+    // nor does an item named exactly "L'Affogato" with another id
+    expect(
+      badge([order([line("L'Affogato", "mnu-0104")])], "first-affogato"),
+    ).toBe(false);
+    // the same names with no id (old or shop line) still count by name
+    expect(
+      badge([order([line("Matcha Cookie", undefined, 5)])], "matcha-fan"),
+    ).toBe(true);
+    expect(badge([order([line("L'Affogato")])], "first-affogato")).toBe(true);
+  });
+});
+
 describe("an item taken off the menu (archived, S4) still counts", () => {
   it("the badges read ids from the order, never the menu's present state", () => {
     // computeBadges takes orders only: there is no menu to ask whether the
