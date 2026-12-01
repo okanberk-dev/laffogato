@@ -160,7 +160,7 @@ import { ADMIN_SESSION_COOKIE } from "@/lib/admin/session-cookie";
 
 const SECRET = "oturum-testi-icin-uzun-bir-sir-0123456789abcdef";
 const ENV_EMAIL = "sahip@ornek.com";
-const ENV_PASSWORD = "acil-durum-parolasi";
+const ENV_LOGIN = "acil-durum-girisi";
 const DB_EMAIL = "mudur@ornek.com";
 const DB_HASH = "$2a$10$bubirbcryptozetiyerinegecenmetin000000000000000000000";
 const REVOCATIONS = "admin_session_revocations";
@@ -191,7 +191,7 @@ const envToken = (offsetMs = 0) =>
   token(
     ENV_EMAIL,
     "owner",
-    fingerprint("env", ENV_PASSWORD),
+    fingerprint("env", ENV_LOGIN),
     Date.now() + 7 * DAY - offsetMs,
   );
 const dbToken = (offsetMs = 0) =>
@@ -210,7 +210,7 @@ async function signOutWith(value: string) {
 beforeEach(() => {
   process.env.ADMIN_SESSION_SECRET = SECRET;
   process.env.ADMIN_EMAIL = ENV_EMAIL;
-  process.env.ADMIN_PASSWORD = ENV_PASSWORD;
+  process.env.ADMIN_PASSWORD = ENV_LOGIN;
   delete process.env.ADMIN_USERS;
   fake.tables.clear();
   fake.failing.clear();
