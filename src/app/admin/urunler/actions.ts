@@ -31,6 +31,10 @@ import {
   type ShopCategoryId,
 } from "@/lib/admin/store";
 import { sceneColumns } from "@/lib/backdrop/scene";
+import {
+  alcoholRefusalMessage,
+  findAlcoholInChange,
+} from "@/lib/menu/alcohol-core";
 import type { MenuAllergen } from "@/lib/menu/allergens";
 import { discountRefusal, istanbulDayOf } from "@/lib/shop/discount";
 import { FOOD_LABEL_KEYS, SHOP_NUTS_TAG_ERROR } from "@/lib/shop/food-label";
@@ -196,6 +200,32 @@ const DISCOUNT_REFUSED_ERROR =
 const STOCK_REFUSED_ERROR =
   "Fiyat, stok ve varyantlar kaydedilmedi; diğer alanlar kaydedildi. Uyarıya bakıp yeniden kaydet.";
 
+/**
+ * The alcohol rule (LM-S4, `alcohol-core.ts`): a name, description or brand
+ * that names an alcoholic product is refused under its field. On an edit
+ * only a field this save changes is read, so an old product is never locked
+ * by another field's edit.
+ */
+function alcoholRefusal(
+  parsed: Pick<ParsedProduct, "name" | "desc" | "brand">,
+  previous: Pick<AdminProduct, "name" | "desc" | "brand"> | null,
+): ProductActionState | null {
+  const hit = findAlcoholInChange([
+    { field: "name", next: parsed.name, previous: previous?.name },
+    { field: "desc", next: parsed.desc, previous: previous?.desc },
+    {
+      field: "brand",
+      next: parsed.brand,
+      previous: previous ? (previous.brand ?? "") : undefined,
+    },
+  ]);
+  if (!hit) return null;
+  return {
+    error: "Lütfen formdaki uyarıları gidermeden devam et.",
+    fieldErrors: { [hit.field]: alcoholRefusalMessage("shop", hit.term) },
+  };
+}
+
 export async function createProductAction(
   _prev: ProductActionState,
   formData: FormData,
@@ -204,6 +234,8 @@ export async function createProductAction(
   const form = readProductForm(formData);
   if (!form.ok) return form.state;
   const parsed = { data: form.parsed };
+  const alcohol = alcoholRefusal(parsed.data, null);
+  if (alcohol) return alcohol;
   // A new product has no online price history, so a compare-at price has
   // nothing to be the lowest of (Ticari Reklam Yön. m.14/3): refused here,
   // under the field, with the reason.
@@ -258,6 +290,8 @@ export async function updateProductAction(
   // Deleted in another tab: say so instead of "kaydedildi" and an audit row
   // for a save that wrote nothing (admin audit CAT-28).
   if (!previous) return { error: PRODUCT_GONE_ERROR };
+  const alcohol = alcoholRefusal(parsed.data, previous);
+  if (alcohol) return alcohol;
   if (refusesNewDataImages(parsed.data.images, previous.images ?? [])) {
     return {
       error: NEW_DATA_IMAGE_REFUSAL,

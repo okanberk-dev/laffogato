@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.2.2 (2 Aralık 2026)
+
+- Alkollü bir ürün adı ya da açıklaması menüye ve mağazaya kaydedilmez; uygulama 4+ yaş derecesinde kalır (#327).
+
 ## 0.2.1 (2 Aralık 2026)
 
 - Yönetim panelinden çıkış yapınca o oturum sunucuda da kapanır; oturum çerezinin bir kopyası artık kullanılamaz,

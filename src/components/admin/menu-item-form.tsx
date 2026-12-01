@@ -119,6 +119,7 @@ export function MenuItemForm({
       <Field label="Açıklama">
         <Textarea name="desc" defaultValue={item?.desc} required />
       </Field>
+      <FormFieldError name="desc" />
     </>
   );
   const priceFields = (

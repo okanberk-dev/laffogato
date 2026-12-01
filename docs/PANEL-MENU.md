@@ -551,6 +551,58 @@ POST https://laffogato.net/api/panel/menu
 Testler `tests/sube/menu-rename-route.test.ts` (uç ve çekirdek, veri katmanı
 taklit).
 
+## Alkollü ad ve açıklama yazılamaz (LM-S4, 2 Aralık 2026)
+
+Uygulama App Store'da 4+ yaş derecesinde ve katalogda alkol yok (lafmobil karar
+24 Eyl 2026). `GET /api/mobile/v1/menu` ve `/shop` sitenin sakladığını süzgeçsiz
+yayınlar, kasa da menüsünü aynı herkese açık uçtan kurar; bu yüzden kural
+yazımdadır, okumada değil: alkollü bir ürünü anlatan ad ya da açıklama menüye ve
+mağazaya hiçbir yoldan yazılmaz (`src/lib/menu/alcohol-core.ts`).
+
+- **Kalem açma** (`POST /api/panel/menu/items`): `name` ya da `desc` alkollü bir
+  ürünü anlatıyorsa 400 `{"error":"invalid","field":"name"}` (ya da `"desc"`),
+  aynı yanıtta Türkçe `message`; hiçbir şey okunmaz ya da yazılır. Sıra: imza ve
+  anahtar (kasanın anahtarı yine 403), gövde, **alkol**, menü, aynı ad.
+- **Ad yazımı** (`POST /api/panel/menu` `name`): yeni ad alkollüyse 400
+  `{"error":"invalid","field":"name"}` + `message`, hiçbir şey yazılmaz. Yalnız
+  **değişen** ad okunur: panel adı fiyatla aynen gönderirse ya da yalnız fiyat ve
+  durum yazarsa alkollü adlı eski bir kalem kilitlenmez; adı temiz bir adla
+  düzeltmek serbesttir.
+- **Yeni hata kodu yok.** Panel ve kasa yeni bir kod bilmez: 400 `invalid` ve
+  `field` zaten tanınan biçimdir. Panelin bugünkü metni (lafmaliyet
+  `createFailureMessage` / `renameFailureMessage`) `field` adına göre sabit bir
+  cümle yazar ("Site değeri kabul etmedi (sitedeki ad…)", "Site adı kabul
+  etmedi (1–120 karakter)"); sitenin Türkçe `message` alanını okumaz. Panel
+  tarafında bu alanı göstermek ayrı, küçük bir iştir (sözleşmeyi bozmaz).
+- **Sitenin formları** (menü formu, mağaza sihirbazı, ürün CSV'si) aynı
+  kuralı alanın altında söyler: "Alkollü ürün menüye eklenemez: uygulama
+  App Store'da 4+ yaş derecesinde. ("viski")" (mağazada "mağazaya"). Menü
+  formunda `name` ve `desc`, mağazada `name`, `desc` ve `brand`. Var olan kayıt
+  yalnız bu alanlardan biri **değişirse** denetlenir.
+- **Liste dardır** (yanlış pozitif kasayı ve paneli kilitler): alkol, alkollü,
+  likör, liqueur, rom, rum, viski, whisky, whiskey, votka, vodka, gin, şarap,
+  wine, bira, beer, baileys, kahlua, rakı, tekila, tequila, şampanya,
+  champagne, prosecco, aperol, martini, konyak, cognac, brandy, "irish
+  coffee" (ve alcohol / alcoholic). Sözcük sınırlıdır ("Roma", "Ginger",
+  "Biraz", "Rumeli", "rakım" geçer; "viskili", "likörlü" yakalanır). Listede
+  **olmayanlar:** amaretto, irish cream, mojito, marsala, "cin" (şurup ve
+  alkolsüz içecek adları, "Çin", "cinnamon"). "Alkolsüz", "non-alcoholic",
+  "virgin", "0.0" ya da "%0" aynı ifadede eşleşmeden en çok üç sözcük önce
+  geliyorsa ve arada "ve", "ile", "and", "with" gibi bir bağlaç yoksa (ya da
+  "0.0" / "alkolsüz" hemen ardındansa), "alkol içermez" gibi bir inkârsa ve
+  aynı ifadede aroma, aromalı, flavour, şurup ya da syrup (kendisi ve ekleriyle;
+  "aromatik" değil) geçiyorsa eşleşme sayılmaz ("Alkolsüz bira", "Alkolsüz
+  kırmızı şarap", "Virgin Mojito", "Rom aromalı şurup"; "Alkolsüz kahve ve rom"
+  yakalanır). Dört harf ve kısa sözcükler yalnız "-lı/-lu", "-la/-yla", "-ya",
+  "-lar", "-da/-dan" gibi ekleri ve İngilizce çoğul "s"yi alır ("Romla",
+  "Birayla", "beers" yakalanır; "Roma", "Biraz" geçer); "şarapsı", "şarapsız" ve
+  "Martinik" geçer. Aksanlı harfler düzleşir ("Kahlúa" yakalanır).
+- **Değişmeyenler:** okuma uçları, sitenin sayfaları, `/api/mobile/v1` ve
+  `docs/API-MOBILE.md`; kasaya özel (sitede olmayan) ürünler.
+
+Testler `tests/alkol/` (`npm run test:alkol`; çekirdek tablosu, imzalı uçlar,
+formlar ve CSV; veri katmanı taklit).
+
 ## Kalemin kategorisi: panelden (1 Aralık 2026)
 
 S5'in kalanı. Panel kalemi açarken sitenin kategorisini seçebiliyordu
