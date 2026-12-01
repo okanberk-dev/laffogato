@@ -680,8 +680,9 @@ Kurallar:
     siparişin şubesinin saatidir: Marina 10:00 - 23:00 (her gün), Tuzla'nın saatleri ve
     elle Açık / Kapalı'sı (`live-status`) Marina'ya uygulanmaz. Her şubenin **kendi**
     elle Açık / Kapalı anahtarı vardır (1 Ara 2026, §6): Marina "Elle kapalı" iken
-    Marina masasından sipariş 409 `cafe_closed` alır ("Marina şu an sipariş almıyor.
-    Bir görevliye sorabilirsin."), "Elle açık" iken saat dışında da kabul eder;
+    Marina masasından sipariş 409 `cafe_closed` alır (sunucunun `message`'ı: "Marina şu
+    an sipariş almıyor. Bir görevliye sorabilirsin."; uygulama bugün bunu değil kendi
+    genel metnini gösterir, §6 lafmobil notu), "Elle açık" iken saat dışında da kabul eder;
     Tuzla'nın anahtarı Marina'yı, Marina'nınki Tuzla'yı etkilemez. Marina saati
     yüzünden kapalıysa mesaj şubenin adıyla ve açılışıyla: "Marina şu an kapalı;
     açılış 10:00." Ayrıntı `docs/PANEL-ORDERS.md` "Şubenin saati ve şubenin adı".
@@ -1146,8 +1147,13 @@ Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin sat�
 >   görevliye sorabilirsin."; Tuzla etkilenmez.
 > - **lafmobil eşitlemesi gerekir:** bu belgenin kopyası `lafmobil`'e alınır ve oradaki
 >   `RECONCILED` özeti güncellenir. Uygulama bir masa ekranında Marina masası için
->   `GET /live-status?branch=<table.branch>` ile "şu an kapalı" bilgisini gösterebilir;
->   göstermese de sunucu siparişi yukarıdaki mesajla reddeder.
+>   `GET /live-status?branch=<table.branch>` ile "şu an kapalı" bilgisini gösterebilir.
+>   Sunucu siparişi her durumda reddeder; ama uygulama bugün `cafe_closed` için kendi
+>   genel metnini gösterir ("Köşk şu an kapalı; sipariş alamıyoruz.",
+>   `src/i18n/screens/checkout.ts`) ve bu metin Tuzla köşkünü anlatır. Eşitlemede masa
+>   siparişindeki `cafe_closed` için sunucunun `message` alanı gösterilmeli (ya da şube
+>   adını kullanan bir metin yazılmalı). `live-status` istemcide `Partial` okunur; yeni
+>   `branch` alanı eski uygulamayı bozmaz.
 Cache: `public, s-maxage=30` — `stale-while-revalidate` **yok**: panel personele "uygulama
 30 saniyede görür" diyor, iki dakikalık SWR penceresi bunu yalan yapıyordu.
 
