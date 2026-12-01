@@ -3,7 +3,11 @@
 // comes out. Everything here is unit-tested directly; the database wiring
 // lives in `./loyalty.ts`.
 
-import type { AdminOrder, AdminOrderStatus } from "@/lib/admin/store";
+import type {
+  AdminOrder,
+  AdminOrderItem,
+  AdminOrderStatus,
+} from "@/lib/admin/store";
 import type { CustomerCoupon } from "@/lib/customer/coupon-utils";
 
 import type { MobileAppConfig } from "./app-config";
@@ -986,6 +990,59 @@ function isMatcha(name: string): boolean {
   return nameKey(name).includes("matcha");
 }
 
+/**
+ * The menu items the two product badges are about, by menu item id (`mnu-…`):
+ * an id survives a rename, a name does not (30 Kas 2026: the owner renamed the
+ * menu to its English, ModPOS names, and the panel can rename an item again).
+ * Same pattern as the milestone gifts (`MILESTONE_GIFTS`, karar 175): the id
+ * first, the name only as the fallback.
+ *
+ * These are exactly the items the name rules caught on 1 Ara 2026 (read from
+ * the live menu, 103 items, archived ones included):
+ * - `signatureAffogato`: mnu-0004 "L'Affogato". NOT mnu-0096 "L'Affogato
+ *   Pistachio" and NOT mnu-0003 "Matcha Affogato": the rule is the exact name
+ *   "L'Affogato", so a badge for "your first affogato" stays the signature
+ *   one.
+ * - `matcha`: mnu-0001 "Matcha Latte", mnu-0002 "Strawberry Matcha" (once
+ *   "Çilekli Matcha"), mnu-0003 "Matcha Affogato": every item with "matcha"
+ *   in its name.
+ *
+ * The lists hold ids, never the menu's present state: an order line keeps the
+ * item's id for good, so an item taken off the menu (archived, S4) or sold out
+ * still counts for the orders it was bought in.
+ */
+export const BADGE_ITEM_IDS = {
+  signatureAffogato: ["mnu-0004"],
+  matcha: ["mnu-0001", "mnu-0002", "mnu-0003"],
+} as const satisfies Record<string, readonly string[]>;
+
+const SIGNATURE_AFFOGATO_IDS: ReadonlySet<string> = new Set(
+  BADGE_ITEM_IDS.signatureAffogato,
+);
+const MATCHA_IDS: ReadonlySet<string> = new Set(BADGE_ITEM_IDS.matcha);
+
+/** The part of an order line the product badges read. */
+export type BadgeOrderLine = Pick<AdminOrderItem, "productName" | "menuItemId">;
+
+/**
+ * Is this order line the signature affogato? The line's menu item id decides
+ * when it is one of `BADGE_ITEM_IDS.signatureAffogato`, whatever name the line
+ * carries (renamed since); otherwise the name rule decides, as it always did
+ * (a shop line, or a line from before ids were kept, has no menu item id).
+ */
+export function isSignatureAffogatoLine(line: BadgeOrderLine): boolean {
+  if (line.menuItemId && SIGNATURE_AFFOGATO_IDS.has(line.menuItemId)) {
+    return true;
+  }
+  return isSignatureAffogato(line.productName);
+}
+
+/** Is this order line a matcha? Same order as `isSignatureAffogatoLine`. */
+export function isMatchaLine(line: BadgeOrderLine): boolean {
+  if (line.menuItemId && MATCHA_IDS.has(line.menuItemId)) return true;
+  return isMatcha(line.productName);
+}
+
 /** Longest run of consecutive calendar days with at least one counted order. */
 export function longestDailyStreak(
   orders: readonly Pick<AdminOrder, "status" | "createdAt">[],
@@ -1023,8 +1080,8 @@ export function computeBadges(
   for (const o of counted) {
     for (const it of o.items) {
       if (it.status === "cancelled") continue;
-      if (isSignatureAffogato(it.productName)) firstAffogato = true;
-      if (isMatcha(it.productName)) matchaQty += Math.max(0, it.qty);
+      if (isSignatureAffogatoLine(it)) firstAffogato = true;
+      if (isMatchaLine(it)) matchaQty += Math.max(0, it.qty);
     }
     const parts = istanbulParts(o.createdAt);
     if (parts && parts.hour < EARLY_BIRD_HOUR) earlyBird = true;
