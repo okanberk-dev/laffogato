@@ -25,6 +25,16 @@ import {
 import { MENU as SEED_MENU } from "@/components/laffogato/data";
 import { addressLines } from "@/lib/utils/format";
 import {
+  branchLabel,
+  DEFAULT_SITE_BRANCHES,
+  HOME_BRANCH,
+} from "@/lib/panel/branches";
+import {
+  branchAddressLines,
+  OTHER_BRANCHES,
+  type SiteBranch,
+} from "@/lib/seo/branches";
+import {
   normalizeMenuAllergens,
   type MenuAllergen,
 } from "@/lib/menu/allergens";
@@ -613,6 +623,11 @@ export interface MobileBootstrap {
   happyHour: HappyHour | null;
   /** The operator-editable app configuration (docs/API-MOBILE.md §10). */
   app: BootstrapApp;
+  /**
+   * The branches a customer can choose between (docs/API-MOBILE.md §10
+   * "branches"): the default (Tuzla) first, then the others in page order.
+   */
+  branches: BootstrapBranch[];
 }
 
 const ISTANBUL_TIMEZONE = "Europe/Istanbul";
@@ -652,6 +667,39 @@ export function weeklyHoursRows(weekly: WeeklyHours): BootstrapVenueHour[] {
   });
 }
 
+/**
+ * One branch as the app learns it from `GET /bootstrap` (S6, 1 Ara 2026;
+ * docs/API-MOBILE.md §10 "branches"). An explicit allow-list of public
+ * facts, like `venue`: what a branch's printed door sign says. A fact the
+ * site does not know yet is "" (`lat` / `lng`: null) and never guessed; the
+ * app prints what is there.
+ */
+export interface BootstrapBranch {
+  /** The id `GET /menu?branch=` and `GET /tables/{code}` use: "tuzla", "marina". */
+  id: string;
+  /** The short name staff and orders use: "Tuzla", "Marina". */
+  name: string;
+  /** The name on the door: "L'Affogato", "L'Affogato Marina". */
+  fullName: string;
+  /** True for the branch `GET /menu` serves when no `?branch=` is given. */
+  isDefault: boolean;
+  /** The known address lines, in print order; [] when none is known. */
+  addressLines: string[];
+  /** What a map search is given; "" until the address is known. */
+  mapsQuery: string;
+  /** Display phone; "" until known. */
+  phone: string;
+  lat: number | null;
+  lng: number | null;
+  /** Seven rows, Monday first, as `venue.hours`; [] when hours are not known. */
+  hours: BootstrapVenueHour[];
+  /** One line for the posted hours, "" when not known. */
+  hoursLabel: string;
+  /** Today's row (Europe/Istanbul); both "" on a closed day or when unknown. */
+  opensAt: string;
+  closesAt: string;
+}
+
 export interface BootstrapSite {
   name: string;
   phone: string;
@@ -689,6 +737,8 @@ export function buildBootstrap(
   now: Date = new Date(),
   /** Karar 177: fA'L's AI reading (`falAiEnabled`), always false since 27 Oct 2026. */
   falAi = false,
+  /** The branches this deployment knows (`siteBranches(env)`); see `buildBootstrapBranches`. */
+  branchIds: readonly string[] = DEFAULT_SITE_BRANCHES,
 ): MobileBootstrap {
   const a = site.address;
   const app = toBootstrapApp(settings.mobileApp, settings.isShopOpen, falAi);
@@ -717,5 +767,77 @@ export function buildBootstrap(
     // hand at the counter rather than by the order's pricing.
     happyHour: happyHourFor(settings.mobileApp.happyHour),
     app,
+    branches: buildBootstrapBranches(settings, site, now, branchIds),
+  };
+}
+
+/** A branch's own opening hours as a seven-day table (the same hours every day). */
+function dailyWeeklyHours(daily: { open: string; close: string }): WeeklyHours {
+  return Object.fromEntries(
+    DAYS_OF_WEEK.map((d) => [
+      d,
+      { open: daily.open, close: daily.close, closed: false },
+    ]),
+  ) as WeeklyHours;
+}
+
+/**
+ * The branches a customer may pick (S6). Tuzla is the köşk the site is built
+ * from: its facts are the same settings `venue` reads. Every other branch is
+ * a record of `src/lib/seo/branches.ts` (the one place the site keeps a
+ * branch's address and hours, which the web card and the table-order hours
+ * read too), listed only when this deployment knows its id (`SITE_BRANCHES`),
+ * so the list never offers a branch `GET /menu?branch=` would answer 400 to.
+ * A branch the site has no public record for (one that only uses the panel
+ * and the till) is not listed: there is no site or app for it. No database read: the list changes with a release, not a click.
+ */
+export function buildBootstrapBranches(
+  settings: Pick<
+    AdminSettings,
+    "phone" | "weeklyHours" | "mobileApp" | "address"
+  >,
+  site: BootstrapSite,
+  now: Date,
+  branchIds: readonly string[],
+): BootstrapBranch[] {
+  const today = settings.weeklyHours[istanbulDay(now)];
+  const home: BootstrapBranch = {
+    id: HOME_BRANCH,
+    name: branchLabel(HOME_BRANCH),
+    fullName: site.name,
+    isDefault: true,
+    addressLines: venueAddressLines(settings.address, site.address),
+    mapsQuery: settings.mobileApp.venue.mapsQuery,
+    phone: settings.phone.trim() || site.phone,
+    lat: site.geo.latitude,
+    lng: site.geo.longitude,
+    hours: weeklyHoursRows(settings.weeklyHours),
+    hoursLabel: hoursLabel(settings.weeklyHours),
+    opensAt: today.closed ? "" : today.open,
+    closesAt: today.closed ? "" : today.close,
+  };
+  const others = OTHER_BRANCHES.filter(
+    (b) => b.id !== HOME_BRANCH && branchIds.includes(b.id),
+  ).map((b) => toBootstrapBranch(b, now));
+  return [home, ...others];
+}
+
+function toBootstrapBranch(b: SiteBranch, now: Date): BootstrapBranch {
+  const weekly = b.dailyHours ? dailyWeeklyHours(b.dailyHours) : null;
+  const today = weekly ? weekly[istanbulDay(now)] : null;
+  return {
+    id: b.id,
+    name: branchLabel(b.id),
+    fullName: b.name,
+    isDefault: false,
+    addressLines: branchAddressLines(b),
+    mapsQuery: b.mapsQuery.trim(),
+    phone: b.phone.trim(),
+    lat: b.geo?.latitude ?? null,
+    lng: b.geo?.longitude ?? null,
+    hours: weekly ? weeklyHoursRows(weekly) : [],
+    hoursLabel: b.hoursLabel.trim(),
+    opensAt: today && !today.closed ? today.open : "",
+    closesAt: today && !today.closed ? today.close : "",
   };
 }

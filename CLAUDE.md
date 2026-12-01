@@ -697,6 +697,16 @@ sipariş ve çağrı Marina'nındır; aşağıda "Şubeler".) Hukuk metinlerinde
 der: düzeltilmesi onay sürümünü (`LEGAL_UPDATED`) taşır, ayrı bir hukuk
 revizyonudur ve operatörün onayını bekler.
 
+**Uygulama şubeleri nereden öğrenir (1 Ara 2026, S6):** `GET
+/api/mobile/v1/bootstrap` `branches` (Tuzla ilk ve `isDefault`, ardından
+`SITE_BRANCHES`'in tanıdığı ve `src/lib/seo/branches.ts`'te herkese açık kaydı
+olan şubeler; bilinmeyen alan `""` / `null`, tahmin yok) ve `GET
+/tables/{code}` `table.branch` + `branchName` (uygulama masa ekranında menüyü
+`?branch=` ile okur). İkisi de yalnız ekleme; Marina'nın telefonu ve koordinatı
+`seo/branches.ts`'e (`phone`, `geo`) operatör söyleyince yazılır. Gel-al, kurye
+ve kargo hâlâ yalnız Tuzla'nındır. Ayrıntı `docs/API-MOBILE.md` §10 ve §22,
+`tests/sube/mobile-branches.test.ts`.
+
 ## Kafede yalnız gel-al, kurye şimdilik kapalı (5 Kas 2026)
 
 Operatör: _"kahvelerde sadece gel al yap ayrıca kurye olmasın şimdilik"_.

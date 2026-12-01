@@ -14,7 +14,7 @@ import {
   priceAtBranch,
   type BranchPriceRow,
 } from "@/lib/panel/branch-prices-core";
-import { HOME_BRANCH } from "@/lib/panel/branches";
+import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
 import { notArchived } from "@/lib/panel/menu-archive-core";
 import {
   itemsSoldAtBranch,
@@ -150,5 +150,11 @@ export async function getBootstrap(): Promise<MobileBootstrap> {
   // `app.fal.ai`: false since 27 Oct 2026, whatever the environment says
   // (fA'L retired, App Review 4.3(b), lafmobil karar 330). The field stays
   // because v1 only grows.
-  return buildBootstrap(settings, SITE, new Date(), falAiEnabled());
+  return buildBootstrap(
+    settings,
+    SITE,
+    new Date(),
+    falAiEnabled(),
+    siteBranches(process.env),
+  );
 }

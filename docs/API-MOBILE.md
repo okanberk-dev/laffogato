@@ -265,9 +265,10 @@ bir masanın siparişi Marina'nın fiyatıyla. Uygulama menüyü şube söylemed
 okursa sepet Tuzla'nın fiyatını gösterir, sipariş Marina'nınkiyle
 hesaplanır: cüzdanla ödemede `expectedTotalMinor` tutmaz ve 409
 `total_changed` döner, kartla ödemede gerçek tutar ödeme adımında görünür.
-Uygulama masa ekranında menüyü masanın şubesiyle okumalı. `GET
-/tables/{code}` bugün şubeyi söylemez (yalnız `code` ve `name`, §22): o alan
-eklenene dek uygulamanın `?branch=`'i kullanacak bilgisi yok (açık iş).
+Uygulama masa ekranında menüyü masanın şubesiyle okumalı: `GET
+/tables/{code}` masanın şubesini `table.branch` ile söyler (§22, 1 Ara 2026),
+uygulama menüyü `?branch=<table.branch>` ile okur. Hangi şubelerin olduğunu
+ve adlarını `GET /bootstrap` `branches` söyler (§10).
 
 ### `backdrop` · `photoCutout` · `vessel` - sahne ailesi, dekupe ve kap biçimi (24 Eyl 2026, yalnız ekleme)
 
@@ -1629,6 +1630,7 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
   "courierFeeMinor": 5500,                        // eski alan (Ayarlar → Kargo → Kurye ücreti)
   "courierEtaMinutes": [25, 35],                  // = app.ordering.courierEtaMinutes (eski alan, korunur)
   "happyHour": null,                              // panelden açılana kadar null (Mobil Uygulama → Ayarlar → Mutlu saatler); indirim kasada elle uygulanır
+  "branches": [ { "id": "tuzla", "name": "Tuzla", … }, { "id": "marina", … } ],   // 1 Ara 2026, yalnız ekleme: müşterinin seçebileceği şubeler (aşağıda); alan yoksa (eski dağıtım) tek şube say
   "app": {                                        // MobileAppConfig'in uygulamaya açık kısmı
     "minSupportedAppVersion": "1.0.0",            // semver; uygulama kendi sürümünü karşılaştırır, küçükse zorunlu güncelleme
     "maintenance": { "enabled": false, "title": "Kısa bir mola", "message": "Uygulama bakımda. Birazdan yine buradayız." },
@@ -1669,6 +1671,62 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
 }
 ```
 
+- `branches` (1 Ara 2026, yalnız ekleme): müşterinin seçebileceği şubeler;
+  uygulama şubeleri ve `GET /menu?branch=` değerlerini buradan öğrenir.
+  **Her zaman en az bir öğe** (Tuzla) taşır; Tuzla ilk ve `isDefault: true`,
+  ardından öteki şubeler sitenin sayfa sırasıyla (bugün Marina). Alan yoksa
+  (eski dağıtım) uygulama tek şube (Tuzla) say ve `?branch=` göndermesin.
+
+  ```jsonc
+  "branches": [
+    {
+      "id": "tuzla",                  // GET /menu?branch= ve table.branch değeri (§1, §22)
+      "name": "Tuzla",                // kısa ad: siparişte ve personelde de böyle ("Tuzla · Masa 4")
+      "fullName": "L'Affogato",       // tabelada yazan ad
+      "isDefault": true,              // ?branch= söylenmezse sunulan şube (menü Tuzla'nın)
+      "addressLines": ["Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1", "34940 Tuzla / İstanbul"],
+      "mapsQuery": "L'Affogato, Atatürk Cad. …",
+      "phone": "+90 536 429 09 19",
+      "lat": 40.8, "lng": 29.3,       // yakın şube seçimi için; bilinmiyorsa null
+      "hours": [ { "label": "Pazartesi", "value": "09:00 - 01:00" }, … ],   // venue.hours ile aynı biçim; bilinmiyorsa []
+      "hoursLabel": "Her gün 09:00 - 01:00",   // bilinmiyorsa ""
+      "opensAt": "09:00", "closesAt": "01:00"  // bugünün (Europe/Istanbul) satırı; kapalıysa ya da bilinmiyorsa "" ""
+    },
+    {
+      "id": "marina", "name": "Marina", "fullName": "L'Affogato Marina", "isDefault": false,
+      "addressLines": ["Viaport Marina Tuzla, Cami Mah.", "34940 Tuzla / İstanbul"],
+      "mapsQuery": "Viaport Marina Tuzla, Tuzla, İstanbul",
+      "phone": "",                    // bilinmiyor: boş
+      "lat": null, "lng": null,       // bilinmiyor: null (uydurma konum yok)
+      "hours": [ { "label": "Pazartesi", "value": "10:00 - 23:00" }, … ],
+      "hoursLabel": "10:00 - 23:00",
+      "opensAt": "10:00", "closesAt": "23:00"
+    }
+  ]
+  ```
+
+  - **Hangi şubeler.** Sitenin tanıdığı (`SITE_BRANCHES`, varsayılan
+    `tuzla,marina`) **ve** sitenin herkese açık bir kaydı olan şubeler
+    (`src/lib/seo/branches.ts`): listedeki her `id` `GET /menu?branch=`'de 400
+    vermez. Yalnız panel ve kasayı kullanan bir şube (sitesi ve uygulaması
+    yoktur) listelenmez. Tuzla'nın alanları `venue` ile aynı ayarlardan
+    gelir (adres, telefon, saatler, koordinat); öteki şubenin alanları sitenin
+    `/ziyaret` kartıyla aynı kayıttandır.
+  - **Bilinmeyen alan boştur, tahmin edilmez:** `phone` `""`, `lat` / `lng`
+    `null`, `addressLines` `[]`, `hours` `[]`. Uygulama olanı basar. Marina'nın
+    telefonu ve koordinatı operatörün söylediği gün dolar; alan zaten
+    sözleşmede.
+  - **Şimdi açık mı, burada yok.** Önbellek 5 dakika (+ 1 saat bayat pencere)
+    olduğundan "şu an açık" değeri burada bayatlardı: şube açık / kapalıyı
+    uygulama `hours`, `opensAt` ve `closesAt`'tan (İstanbul saatiyle) bulur;
+    Tuzla'nın elle "Açık / Kapalı" geçersiz kılması `GET /live-status`'tadır
+    (§6). Marina masasına sipariş Marina'nın kendi saatinde alınır (§3).
+  - **Siparişte şube.** Bugün şube yalnız **masaya sipariş**te söylenir (§3,
+    §22: sipariş masanın şubesindedir). Gel-al, kurye ve kargo siparişi her
+    zaman Tuzla'nındır: `branches`'ta Marina'nın görünmesi Marina'dan gel-al
+    sipariş verilebileceği anlamına **gelmez**.
+  - Önbellek `venue` ile aynıdır; liste veritabanından okunmaz, bir yayınla
+    değişir.
 - `addressLines` **iki satırdır**: sokak, sonra ilçe. Ayarlar'daki adres tek bir
   dizedir ve sokak, çevre tarifi ve ilçeyi birlikte taşır, o yüzden sitenin
   footer'ıyla aynı ayırıcıdan geçer (`addressLines()`): parantez içi düşer,
@@ -1778,7 +1836,7 @@ alter table public.karaoke_reservations enable row level security;
 | 26 Karaoke                                 | `/karaoke/availability` (kurallar dahil) · `POST /karaoke/reservations`                                  |
 | 27 Ziyaret                                 | `/bootstrap.venue` (adres, yer tarifi, harita sorgusu, 7 günlük saat tablosu) — seed yedek               |
 | 28 Hikâye                                  | `/story` (§16) — seed yedek                                                                              |
-| Masa QR (`/masa/<kod>`, 15 Eki 2026)       | `GET /tables/{code}` (§22) · `POST /orders` `fulfillment: "table"` + `tableCode` (§3) · `/bootstrap.app.ordering.tableEnabled` |
+| Masa QR (`/masa/<kod>`, 15 Eki 2026)       | `GET /tables/{code}` (§22; `table.branch`) · `GET /menu?branch=` (§1) · `POST /orders` `fulfillment: "table"` + `tableCode` (§3) · `/bootstrap.app.ordering.tableEnabled` |
 | Kök yerleşim (bakım · zorunlu güncelleme)  | `/bootstrap.app.maintenance` · `/bootstrap.app.minSupportedAppVersion` — bootstrap gelmezse kapı açık    |
 | Hatırlatmalar (cihaz bildirimi)            | `/bootstrap.app.reminders` — `enabled=false` → anahtar gizli, planlananlar iptal                         |
 
@@ -2527,11 +2585,27 @@ almaz (16 Eki 2026'dan beri aynı). Masa silinmez, **pasifleştirilir**; basıl�
 
 ```jsonc
 // 200 · Cache-Control: private, no-store
-{ "table": { "code": "7K3M9QX2TA", "name": "Bahçe 3" } }
+{ "table": { "code": "7K3M9QX2TA", "name": "Bahçe 3", "branch": "tuzla", "branchName": "Tuzla" } }
+// bir Marina masası
+{ "table": { "code": "4MARN7B2CD", "name": "Masa 4", "branch": "marina", "branchName": "Marina" } }
 ```
 
-Yanıt masa hakkında **yalnız** `code` ve `name` taşır (kimlik, sıra, tarih,
-durum yok). `code` kanonik biçimdir: uygulama `POST /orders`'a bunu gönderir.
+Yanıt masa hakkında **yalnız** `code`, `name`, `branch` ve `branchName` taşır
+(kimlik, sıra, tarih, durum yok). `code` kanonik biçimdir: uygulama
+`POST /orders`'a bunu gönderir.
+
+**`branch` ve `branchName` (1 Ara 2026, yalnız ekleme).** `branch` masanın
+bulunduğu şubenin kimliğidir (`"tuzla"`, `"marina"`; kimlik biçimi
+`GET /bootstrap` `branches[].id` ile aynıdır), `branchName` kısa adıdır
+("Tuzla", "Marina"). **`branch` `branches` listesinde olmayabilir:** panel
+masayı `SITE_BRANCHES`'teki her şubeye açabilir, bootstrap ise yalnız sitenin
+kamusal kaydı olan şubeleri listeler. Uygulama o zaman listede aramaz,
+`branchName`'i gösterir; `?branch=` yine geçerlidir. Masaya sipariş o şubenin fiyatıyla hesaplanır (§3); uygulama masa
+ekranında menüyü **`GET /menu?branch=<branch>`** ile okur (§1) ki sepet,
+siparişin gerçekte ücretleneceği fiyatı göstersin. Şubeden önce açılmış masa
+(şubesiz kayıt) Tuzla'nındır. Eski uygulama iki alanı yok sayar. Hata
+yanıtları değişmedi: bilinmeyen kod 404, pasif masa 410, ikisi de şube
+söylemez.
 
 | Hata | Ne zaman |
 | --- | --- |
@@ -2549,7 +2623,8 @@ Kod biçimi gevşek okunur: boşluk ve tire atılır, küçük harf büyür, `O`
 > bağlantı, masa ekranıyla birlikte açılır) ya da kameranın okuduğu
 > aynı URL geldiğinde uygulama bu ucu çağırır; 200 ise masa ekranını
 > (`Masa: <name>`) açar ve kafe sepetini `fulfillment: "table"`, `tableCode:
-> <code>` ile sipariş eder (§3; adres ve planlı saat gönderilmez). Masa seçeneği
+> <code>` ile sipariş eder (§3; adres ve planlı saat gönderilmez). Menüyü
+> `table.branch` ile (`GET /menu?branch=`, §1) okur. Masa seçeneği
 > `bootstrap.app.ordering.tableEnabled === false` iken gizlenir. 404/410'da
 > sunucunun mesajını gösterir ve masa seçimini düşürür; 429'da kendiliğinden
 > tekrar denemez. Masa yalnız o ziyaret için tutulmalı: ertesi gün aynı masa
@@ -2563,7 +2638,8 @@ yazılmaz. Ödeme onayını beklemez ve bozamaz (ayrıntı `docs/EMAIL-RESEND.md
 
 - Site: `src/app/api/mobile/v1/tables/[code]/route.ts`, `src/lib/mobile/tables.ts`
   (sayaç), `src/lib/admin/cafe-tables{,-core}.ts`, panel `src/app/admin/masalar/`,
-  web sayfası `src/app/masa/[code]/page.tsx`; `tests/mobile-tables-route.test.ts`,
+  web sayfası `src/app/masa/[code]/page.tsx`; `tests/sube/mobile-branches.test.ts`
+  (`branch`, 1 Ara 2026), `tests/mobile-tables-route.test.ts`,
   `tests/cafe-tables-core.test.ts`, `tests/mobile-order-table*.test.ts` tutar.
 
 ### 22.1 Masadan garson çağırma - `POST /tables/{code}/calls` · `GET /tables/{code}/calls/{id}` (kimlik) (6 Kas 2026, yalnız ekleme)

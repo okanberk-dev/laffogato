@@ -41,6 +41,11 @@ export interface SiteBranch {
   dailyHours?: { open: string; close: string };
   /** What a map search is given: "" until the address is known. */
   mapsQuery: string;
+  /**
+   * The doorstep's coordinates (the app's "nearest branch"): absent until
+   * the operator gives them, and never guessed. `GET /bootstrap` sends null.
+   */
+  geo?: { latitude: number; longitude: number };
 }
 
 /**

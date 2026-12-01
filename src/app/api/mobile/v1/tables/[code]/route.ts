@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { clientIpFrom } from "@/lib/admin/rate-limit";
 import { optionalMobileCustomer, routeFailure } from "@/lib/mobile/http";
 import { apiError, apiJson } from "@/lib/mobile/respond";
+import { branchLabel } from "@/lib/panel/branches";
 import { lookupTableLimited, TABLE_MESSAGES } from "@/lib/mobile/tables";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export const maxDuration = 15;
  * (docs/API-MOBILE.md §22). Public: the app asks before it offers "Masaya
  * sipariş" for the table the member just scanned, signed in or not.
  *
- *   200 `{ table: { code, name } }`        an active table
+ *   200 `{ table: { code, name, branch, branchName } }`  an active table
  *   404 `{ error: "table_not_found" }`     the code names nothing
  *   410 `{ error: "table_inactive" }`      the table is out of service
  *   429 `{ error: "rate_limited" }`        too many misses from this address
@@ -41,7 +42,16 @@ export async function GET(
     );
     if (lookup.ok) {
       return apiJson(
-        { table: { code: lookup.table.code, name: lookup.table.name } },
+        {
+          table: {
+            code: lookup.table.code,
+            name: lookup.table.name,
+            // S6 (additive): the branch the table stands in, so the app reads
+            // the menu with `?branch=` and sees that branch's prices.
+            branch: lookup.table.branch,
+            branchName: branchLabel(lookup.table.branch),
+          },
+        },
         { private: true },
       );
     }
