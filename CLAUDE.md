@@ -1479,9 +1479,10 @@ durum bozulmaya uygundur.
     doğrula, sonra say" sırası paralel isteklerde tavanı aşar. Admin oturumu
     her istekte hesaptan yeniden okunur (`getAdminSession`); token'daki parmak
     izi parola ya da hesap değişince eski çerezleri geçersiz kılar. Çıkış
-    oturumu sunucuda da iptal eder (2 Ara 2026, SHE-27): çerez değerinin
-    özeti `admin_session_revocations`'a yazılır, o değerin her kopyası
-    reddedilir, aynı hesabın başka oturumu açık kalır
+    oturumu sunucuda da iptal eder (2 Ara 2026, SHE-27): oturumun imzalı
+    alanlarının özeti `admin_session_revocations`'a yazılır, o oturumun
+    her kopyası reddedilir, aynı hesabın başka oturumu açık kalır;
+    `verifyToken` yalnız `signToken`'ın yazımını kabul eder
 
 ## Çalışma Kuralları (Claude için)
 

@@ -847,8 +847,10 @@ kaydını tam da bunun için 3 yıl tutturur. Sipariş, fatura ve ödeme kayıtl
 da kapsam dışıdır (VUK/TTK saklama süreleri).
 
 `admin_session_revocations` (2 Ara 2026, SHE-27) panelden çıkış yapılmış
-oturumların listesidir: çerez değerinin oturum anahtarıyla HMAC-SHA256 özeti
-(`"tokenHash"`, birincil anahtar; ham belirteç hiçbir yere yazılmaz), hesabın
+oturumların listesidir: oturumun imzalı dört alanının (adres, rol, bitiş,
+parmak izi; çerezin metninin değil, kopya yeniden yazılarak kaçamasın)
+oturum anahtarıyla HMAC-SHA256 özeti (`"tokenHash"`, birincil anahtar; ham
+belirteç hiçbir yere yazılmaz), hesabın
 adresi, çerezin kendi bitişi (`"expiresAt"`) ve çıkış anı (`"revokedAt"`).
 `sessionFromToken` (`src/lib/admin/auth.ts`) her panel isteğinde listeyi
 hesapla yan yana okur; listedeki değer ve her kopyası çıkış yapmış sayılır,

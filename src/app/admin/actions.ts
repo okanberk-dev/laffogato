@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { safeAudit } from "@/lib/admin/audit";
 import { getAdminSession, signOutAdmin } from "@/lib/admin/auth";
@@ -22,21 +23,28 @@ export async function logoutAction() {
     email = null;
   }
   // The cookie goes, then the session is revoked on the server (SHE-27).
-  // Never throws for the database; a list it could not write is noted on
-  // the row, so the owner can see that a copy of that cookie would still
-  // pass until it expires.
-  const outcome = await signOutAdmin();
-  if (email) {
+  // Never throws for the database, and never holds the response (whose
+  // Set-Cookie deletes the cookie) past REVOCATION_WAIT_MS. A list it could
+  // not write is noted on the row, so the owner can see that a copy of that
+  // cookie would still pass until it expires. The row itself is written after
+  // the response (`after()`): a hanging database delays nobody's sign-out.
+  const writeRow = async (revoked: boolean) => {
+    if (!email) return;
     await safeAudit({
       action: "logout",
       entity: "auth",
       // Lower-case, as the sign-in's row: Kullanıcılar reads both by address.
       entityId: email.toLowerCase(),
       actor: email,
-      ...(outcome === "not-written"
-        ? { payload: { revoked: false, note: "oturum iptali yazılamadı" } }
-        : {}),
+      ...(revoked
+        ? {}
+        : { payload: { revoked: false, note: "oturum iptali yazılamadı" } }),
     });
+  };
+  const outcome = await signOutAdmin({ onLateOutcome: writeRow });
+  // "pending": the write finishes after the response and writeRow hears it.
+  if (outcome !== "pending") {
+    after(() => writeRow(outcome !== "not-written"));
   }
   redirect("/admin/giris");
 }

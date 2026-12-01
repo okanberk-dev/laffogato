@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cache } from "react";
 
@@ -199,6 +200,9 @@ function signToken(session: SignedSession): string {
   return `${payload}|${sig}`;
 }
 
+/** An HMAC-SHA256 signature as signToken writes it: 64 lower-case hex. */
+const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
+
 function verifyToken(token: string): SignedSession | null {
   const parts = token.split("|");
   // Five segments (email|role|exp|fingerprint|sig). The four-segment tokens
@@ -209,11 +213,20 @@ function verifyToken(token: string): SignedSession | null {
   const [email, roleRaw, expiresAtStr, fingerprint, sig] = parts;
   const role = roleRaw as AdminRole;
   const expiresAt = Number(expiresAtStr);
+  // Only the spelling signToken writes: an integer expiry with no leading
+  // zero, sign or exponent, and a lower-case hex signature. Number() and
+  // Buffer.from(hex) are lenient (" 0017…", "1.7e12", "ABCD…", a stray
+  // trailing character), so without this one session had endless cookie
+  // texts that all passed - and a sign-out could be dodged by re-spelling
+  // the copy (review of #326). Every cookie ever issued is already in this
+  // form: nobody signs in again.
   if (
     !email ||
     !fingerprint ||
     !VALID_ROLES.includes(role) ||
-    !Number.isFinite(expiresAt) ||
+    !Number.isSafeInteger(expiresAt) ||
+    String(expiresAt) !== expiresAtStr ||
+    !SIGNATURE_PATTERN.test(sig) ||
     expiresAt < Date.now()
   ) {
     return null;
@@ -724,22 +737,38 @@ export async function requireRole(
 /**
  * What a sign-out did on the server: `revoked` the session is on the
  * revocation list; `not-written` the list could not be written (the cookie
- * is gone all the same); `no-session` there was no validly signed session
- * cookie to revoke.
+ * is gone all the same); `pending` the database did not answer within
+ * `REVOCATION_WAIT_MS` and the write goes on after the response (`after()`;
+ * `onLateOutcome` hears how it ended); `no-session` there was no validly
+ * signed session cookie to revoke.
  */
-export type SignOutOutcome = "revoked" | "not-written" | "no-session";
+export type SignOutOutcome =
+  "revoked" | "not-written" | "pending" | "no-session";
+
+/**
+ * How long a sign-out waits for the revocation row before it answers. The
+ * cookie's deletion rides on the response, so a database that hangs (no
+ * refusal, a 15-second connection timeout) must not hold it: on a shared
+ * köşk device the person closes the tab and the cookie stays (SHE-M02).
+ * Past this the write finishes in `after()`.
+ */
+export const REVOCATION_WAIT_MS = 2_500;
 
 /**
  * Çıkış. The cookie goes first, unconditionally and with no database (SHE-M02:
  * with the database down the operator must still be able to sign out on a
  * shared köşk device). Then the session itself is revoked on the server
  * (SHE-27, 2 Ara 2026): its digest goes on `admin_session_revocations`, and
- * `sessionFromToken` refuses every copy of this cookie value from then on.
- * Only this session: the same account's other sessions stay open. A list
- * that cannot be written does not undo the sign-out; the caller notes it in
- * the logout's audit row.
+ * `sessionFromToken` refuses every copy of this cookie from then on. Only
+ * this session: the same account's other sessions stay open. A list that
+ * cannot be written does not undo the sign-out; the caller notes it in the
+ * logout's audit row. The response waits at most `REVOCATION_WAIT_MS` for
+ * the write; a slower one goes on in `after()` and reports to
+ * `onLateOutcome` (true: written).
  */
-export async function signOutAdmin(): Promise<SignOutOutcome> {
+export async function signOutAdmin(
+  options: { onLateOutcome?: (written: boolean) => unknown } = {},
+): Promise<SignOutOutcome> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   expireAdminCookie(cookieStore, COOKIE_NAME);
@@ -761,19 +790,45 @@ export async function signOutAdmin(): Promise<SignOutOutcome> {
   } catch {
     signed = null;
   }
-  if (!token || !signed || !key) return "no-session";
+  if (!signed || !key) return "no-session";
   const now = Date.now();
-  const written = await recordRevocation(
-    revocationRow({
-      token,
-      sessionKey: key,
-      email: signed.email,
-      expiresAtMs: signed.expiresAt,
-      nowMs: now,
-    }),
+  // recordRevocation never rejects.
+  const write = recordRevocation(
+    revocationRow({ session: signed, sessionKey: key, nowMs: now }),
     now,
   );
+  const written = await settleWithin(write, REVOCATION_WAIT_MS);
+  if (written === "late") {
+    after(async () => {
+      const ok = await write;
+      try {
+        await options.onLateOutcome?.(ok);
+      } catch (err) {
+        console.error(
+          "[admin-auth] çıkış: geç iptal bildirimi düştü",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    });
+    return "pending";
+  }
   return written ? "revoked" : "not-written";
+}
+
+/** The promise's value, or "late" when it has not settled within `ms`. */
+async function settleWithin<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T | "late"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -827,7 +882,7 @@ export async function sessionFromToken(
   // unhandled rejection behind.
   const [account, revocation] = await Promise.all([
     currentAccount(signed.email),
-    readRevocation(revocationKey(token, sessionKey())),
+    readRevocation(revocationKey(signed, sessionKey())),
   ]);
   if (!account) return null;
   const standing = sessionStanding({

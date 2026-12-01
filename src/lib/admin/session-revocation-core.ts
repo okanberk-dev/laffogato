@@ -5,16 +5,36 @@ import { createHmac } from "node:crypto";
 // session check reads the list. The record is session-revocation.ts; the
 // session check is sessionFromToken (auth.ts).
 
+/** The four signed fields of a session cookie (auth.ts `SignedSession`). */
+export interface RevocableSession {
+  email: string;
+  role: string;
+  /** Epoch milliseconds, an integer. */
+  expiresAt: number;
+  fingerprint: string;
+}
+
 /**
- * What `admin_session_revocations` stores for a cookie: an HMAC-SHA256 (hex)
- * of its whole value under the session key. A copy of the cookie is the
- * same value, so it has the same digest; another session of the same
- * account is another value. The digest says nothing about the cookie, and
- * without the key nobody holding the table can check a guess against it.
+ * What `admin_session_revocations` stores for a session: an HMAC-SHA256
+ * (hex) under the session key of the session's four signed fields, read
+ * back from a cookie whose signature has been checked, not of the cookie's
+ * text. Every text the signature check accepts for one session (a copy, or
+ * the same session spelt another way) has the same digest, so a sign-out
+ * cannot be dodged by re-spelling the copy (review of #326: an upper-case
+ * signature, a leading zero on the expiry). The signature check also
+ * refuses those spellings (auth.ts `verifyToken`); this keeps the list
+ * right even if it ever loosens. Another session of the same account has
+ * another expiry, so another digest. The digest says nothing about the
+ * cookie, and without the key nobody holding the table can check a guess.
  */
-export function revocationKey(token: string, sessionKey: Buffer): string {
+export function revocationKey(
+  session: RevocableSession,
+  sessionKey: Buffer,
+): string {
   return createHmac("sha256", sessionKey)
-    .update(`revoke|${token}`)
+    .update(
+      `revoke|${session.email}|${session.role}|${Math.trunc(session.expiresAt)}|${session.fingerprint}`,
+    )
     .digest("hex");
 }
 
@@ -64,17 +84,15 @@ export interface RevocationRow {
 }
 
 export function revocationRow(input: {
-  token: string;
+  /** The signed session, as the signature check read it. */
+  session: RevocableSession;
   sessionKey: Buffer;
-  email: string;
-  /** The cookie's own expiry, epoch milliseconds. */
-  expiresAtMs: number;
   nowMs: number;
 }): RevocationRow {
   return {
-    tokenHash: revocationKey(input.token, input.sessionKey),
-    email: input.email.trim().toLowerCase(),
-    expiresAt: new Date(input.expiresAtMs).toISOString(),
+    tokenHash: revocationKey(input.session, input.sessionKey),
+    email: input.session.email.trim().toLowerCase(),
+    expiresAt: new Date(input.session.expiresAt).toISOString(),
     revokedAt: new Date(input.nowMs).toISOString(),
   };
 }

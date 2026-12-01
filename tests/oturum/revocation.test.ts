@@ -14,6 +14,11 @@ const fake = vi.hoisted(() => {
   type Row = Record<string, unknown>;
   const tables = new Map<string, Row[]>();
   const failing = new Set<string>();
+  // Tables whose statements hang (a database that neither answers nor
+  // refuses) until `release` is called.
+  const hanging = new Set<string>();
+  const held: (() => void)[] = [];
+  const release = () => held.splice(0).forEach((go) => go());
   const writes: { table: string; op: string; payload: unknown }[] = [];
 
   function rows(table: string): Row[] {
@@ -99,13 +104,25 @@ const fake = vi.hoisted(() => {
         resolve: (v: ReturnType<typeof run>) => A,
         reject?: (e: unknown) => B,
       ) {
-        return Promise.resolve().then(run).then(resolve, reject);
+        const gate =
+          hanging.has(table) && op !== "select"
+            ? new Promise<void>((go) => held.push(go))
+            : Promise.resolve();
+        return gate.then(run).then(resolve, reject);
       },
     };
     return builder;
   }
 
-  return { tables, failing, writes, rows, getDb: () => ({ from }) };
+  return {
+    tables,
+    failing,
+    hanging,
+    release,
+    writes,
+    rows,
+    getDb: () => ({ from }),
+  };
 });
 
 const jar = vi.hoisted(() => {
@@ -126,6 +143,22 @@ const jar = vi.hoisted(() => {
   };
 });
 
+// after(): the callbacks queue here and a test runs them, as the response
+// would have finished.
+const later = vi.hoisted(() => ({ queue: [] as (() => unknown)[] }));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (fn: () => unknown) => {
+    later.queue.push(fn);
+  },
+}));
+
+async function runAfter() {
+  const queued = later.queue.splice(0);
+  for (const fn of queued) await fn();
+}
+
 vi.mock("next/headers", () => ({
   cookies: async () => jar,
   headers: async () => new Headers(),
@@ -143,6 +176,8 @@ vi.mock("@/lib/db", async () => {
 import {
   AdminSessionUnavailableError,
   isAdminSessionUnavailable,
+  readSessionFromCookieValue,
+  REVOCATION_WAIT_MS,
   sessionFromToken,
   signOutAdmin,
 } from "@/lib/admin/auth";
@@ -202,9 +237,18 @@ const dbToken = (offsetMs = 0) =>
     Date.now() + 7 * DAY - offsetMs,
   );
 
-async function signOutWith(value: string) {
+async function signOutWith(
+  value: string,
+  options?: Parameters<typeof signOutAdmin>[0],
+) {
   jar.values.set(ADMIN_SESSION_COOKIE, value);
-  return signOutAdmin();
+  return signOutAdmin(options);
+}
+
+/** The four signed fields of a cookie value, as verifyToken reads them. */
+function fields(value: string) {
+  const [email, role, exp, fingerprint] = value.split("|");
+  return { email, role, expiresAt: Number(exp), fingerprint };
 }
 
 beforeEach(() => {
@@ -214,7 +258,11 @@ beforeEach(() => {
   delete process.env.ADMIN_USERS;
   fake.tables.clear();
   fake.failing.clear();
+  fake.hanging.clear();
+  fake.release();
   fake.writes.length = 0;
+  later.queue.length = 0;
+  vi.useRealTimers();
   jar.values.clear();
   jar.deleted.length = 0;
   fake.rows("admin_users").push({
@@ -296,7 +344,9 @@ describe("iptal satırı", () => {
     expect(Object.keys(row).sort()).toEqual(
       ["email", "expiresAt", "revokedAt", "tokenHash"].sort(),
     );
-    expect(row.tokenHash).toBe(revocationKey(value, adminSessionKey(SECRET)));
+    expect(row.tokenHash).toBe(
+      revocationKey(fields(value), adminSessionKey(SECRET)),
+    );
     expect(row.tokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(row.email).toBe(DB_EMAIL);
     expect(row.expiresAt).toBe(new Date(Number(exp)).toISOString());
@@ -308,18 +358,23 @@ describe("iptal satırı", () => {
 
   it("özet anahtarlıdır: düz sha256 değil, başka anahtarla başka", () => {
     const value = dbToken();
-    const a = revocationKey(value, adminSessionKey(SECRET));
-    const b = revocationKey(value, adminSessionKey(`${SECRET}-baska`));
+    const a = revocationKey(fields(value), adminSessionKey(SECRET));
+    const b = revocationKey(fields(value), adminSessionKey(`${SECRET}-baska`));
     expect(a).not.toBe(b);
-    expect(revocationKey(dbToken(1), adminSessionKey(SECRET))).not.toBe(a);
+    expect(
+      revocationKey(fields(dbToken(60_000)), adminSessionKey(SECRET)),
+    ).not.toBe(a);
   });
 
   it("adres küçük harfe çevrilir", () => {
     const row = revocationRow({
-      token: "x",
+      session: {
+        email: " Mudur@Ornek.com ",
+        role: "manager",
+        expiresAt: 0,
+        fingerprint: "x",
+      },
       sessionKey: adminSessionKey(SECRET),
-      email: " Mudur@Ornek.com ",
-      expiresAtMs: 0,
       nowMs: 0,
     });
     expect(row.email).toBe(DB_EMAIL);
@@ -425,6 +480,148 @@ describe("veritabanı yanıt vermezse", () => {
     // Panel satırı okunamıyor (hesap ortam kaydından), liste okunuyor.
     fake.failing.add("admin_users");
     expect(await sessionFromToken(value)).toBeNull();
+  });
+});
+
+// ---------------------------------------- kopyanın yazımı değiştirilse de düşer
+
+describe("iptal edilen oturum başka yazımla geri gelmez (#326 incelemesi)", () => {
+  // Number() ve Buffer.from(hex) gevşek okur: aynı oturumun bu yazımları
+  // imza denetiminden geçiyordu ve her birinin iptal özeti ayrıydı.
+  const variants: [string, (v: string) => string][] = [
+    [
+      "imza büyük harfle",
+      (v) => {
+        const p = v.split("|");
+        p[4] = p[4].toUpperCase();
+        return p.join("|");
+      },
+    ],
+    [
+      "bitiş zamanının başında sıfır",
+      (v) => {
+        const p = v.split("|");
+        p[2] = `0${p[2]}`;
+        return p.join("|");
+      },
+    ],
+    ["sonuna fazladan karakter", (v) => `${v}0`],
+    ["sonuna geçersiz karakter", (v) => `${v}z`],
+    [
+      "bitiş zamanı üslü yazımla",
+      (v) => {
+        const p = v.split("|");
+        p[2] = Number(p[2]).toExponential();
+        return p.join("|");
+      },
+    ],
+    [
+      "bitiş zamanının önünde boşluk",
+      (v) => {
+        const p = v.split("|");
+        p[2] = ` ${p[2]}`;
+        return p.join("|");
+      },
+    ],
+  ];
+
+  for (const [label, make, email] of [
+    ["panel hesabı", dbToken, DB_EMAIL],
+    ["ortam hesabı", envToken, ENV_EMAIL],
+  ] as const) {
+    it(`${label}: çıkıştan sonra hiçbir yazım oturum açmaz`, async () => {
+      const value = make();
+      expect(await signOutWith(value)).toBe("revoked");
+      expect(await sessionFromToken(value)).toBeNull();
+      for (const [name, respell] of variants) {
+        const copy = respell(value);
+        expect(copy, name).not.toBe(value);
+        expect(await sessionFromToken(copy), name).toBeNull();
+        // Proxy de (yalnız imza) bu yazımları tanımaz.
+        expect(readSessionFromCookieValue(copy), name).toBeNull();
+      }
+      // Aynı hesabın öbür oturumu açık.
+      expect(await sessionFromToken(make(60_000))).toMatchObject({ email });
+    });
+  }
+
+  it("başka yazımla çıkış tabloya satır eklemez", async () => {
+    const value = dbToken();
+    expect(await signOutWith(value)).toBe("revoked");
+    for (const [, respell] of variants) {
+      expect(await signOutWith(respell(value))).toBe("no-session");
+    }
+    expect(fake.rows(REVOCATIONS)).toHaveLength(1);
+  });
+
+  it("özet çerezin metninden değil imzalı alanlardan: aynı oturum, aynı özet", () => {
+    const value = dbToken();
+    const key = adminSessionKey(SECRET);
+    const f = fields(value);
+    expect(revocationKey({ ...f, expiresAt: f.expiresAt + 0.4 }, key)).toBe(
+      revocationKey(f, key),
+    );
+    expect(revocationKey({ ...f, role: "owner" }, key)).not.toBe(
+      revocationKey(f, key),
+    );
+  });
+
+  it("bugün verilen (kanonik) belirteç geçerli kalır: kimse yeniden giriş yapmaz", async () => {
+    expect(await sessionFromToken(dbToken())).toMatchObject({
+      email: DB_EMAIL,
+    });
+    expect(readSessionFromCookieValue(envToken())).toMatchObject({
+      email: ENV_EMAIL,
+    });
+  });
+});
+
+// ------------------------------------- askıda kalan veritabanı çıkışı bekletmez
+
+describe("veritabanı askıda kalırsa çıkış yanıtı bekletilmez", () => {
+  it("yazım süresi dolunca 'pending', yazım after() içinde biter", async () => {
+    vi.useFakeTimers();
+    fake.hanging.add(REVOCATIONS);
+    const value = dbToken();
+    const heard: boolean[] = [];
+    const out = signOutWith(value, { onLateOutcome: (w) => heard.push(w) });
+    await vi.advanceTimersByTimeAsync(REVOCATION_WAIT_MS);
+    expect(await out).toBe("pending");
+    // Çerez yanıtla birlikte gider: yanıt veritabanını beklemedi.
+    expect(jar.has(ADMIN_SESSION_COOKIE)).toBe(false);
+    expect(later.queue).toHaveLength(1);
+    vi.useRealTimers();
+
+    // Veritabanı sonunda yanıt verir; after() yazımı tamamlar.
+    fake.hanging.clear();
+    const done = runAfter();
+    fake.release();
+    await done;
+    expect(heard).toEqual([true]);
+    expect(fake.rows(REVOCATIONS)).toHaveLength(1);
+    expect(await sessionFromToken(value)).toBeNull();
+  });
+
+  it("geç yazım da düşerse bildirim 'yazılamadı' der", async () => {
+    vi.useFakeTimers();
+    fake.hanging.add(REVOCATIONS);
+    fake.failing.add(REVOCATIONS);
+    const heard: boolean[] = [];
+    const out = signOutWith(dbToken(), {
+      onLateOutcome: (w) => heard.push(w),
+    });
+    await vi.advanceTimersByTimeAsync(REVOCATION_WAIT_MS);
+    expect(await out).toBe("pending");
+    vi.useRealTimers();
+    const done = runAfter();
+    fake.release();
+    await done;
+    expect(heard).toEqual([false]);
+  });
+
+  it("süre içinde yanıt veren veritabanında after() kuyruğu boş", async () => {
+    expect(await signOutWith(dbToken())).toBe("revoked");
+    expect(later.queue).toHaveLength(0);
   });
 });
 
