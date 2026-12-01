@@ -9,8 +9,9 @@ export const SITE_VERSION: string = pkg.version;
 
 /**
  * The commit this deploy was built from, shortened to seven characters, or
- * "" when the host does not say. Vercel sets VERCEL_GIT_COMMIT_SHA; the
- * self-hosted Coolify move (docs/COOLIFY-GECIS.md) sets SOURCE_COMMIT.
+ * "" when the host does not say. Vercel sets VERCEL_GIT_COMMIT_SHA; Coolify
+ * sets SOURCE_COMMIT (docs/ADMIN.md > Sürüm). If neither is present at run
+ * time the line shows the version alone.
  */
 export function siteCommit(env: NodeJS.ProcessEnv = process.env): string {
   const sha = (env.VERCEL_GIT_COMMIT_SHA || env.SOURCE_COMMIT || "").trim();

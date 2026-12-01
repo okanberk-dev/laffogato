@@ -8,7 +8,8 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 ## 0.2.0 (1 Aralık 2026)
 
 - Menüden kaldırılan ürünler artık menüde görünmez; yönetim panelinde "Kaldırılanlar" listesinden geri getirilir (#317).
-- Kurumsal fatura: ödeme sayfasında vergi numarası girilen alıcıya e-Fatura, diğerlerine e-Arşiv kesilir (#318).
+- Kurumsal fatura: ödeme sayfasında kurumsal fatura isteyen alıcı vergi numarasını girer (şahıs şirketi TCKN'sini
+  de girebilir); GİB'de e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv kesilir (#318).
 - Marina'daki masa siparişleri Marina'nın kendi saatlerine göre alınır; personel e-postalarında ve yönetim panelinde
   siparişin hangi şubeye ait olduğu yazar (#320).
 - Sadakat rozetleri ve hediye ürünler ürünün adına değil kimliğine bağlandı; ürünün adı değişse de rozet kaybolmaz

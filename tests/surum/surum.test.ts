@@ -38,13 +38,26 @@ describe("site version", () => {
     );
   });
 
+  it("CHANGELOG states the e-Fatura rule as the code has it (#318)", () => {
+    const log = readFileSync(`${root}CHANGELOG.md`, "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    expect(log).toMatch(/e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv/);
+  });
+
   it("no customer-facing source imports the version file", () => {
-    // Only the admin settings page may read it.
-    const out = execSync(`grep -rl "lib/version" src || true`, { cwd: root })
+    // Only the admin settings page may read it. Covers "@/lib/version" and
+    // relative forms such as "./version" or "../lib/version".
+    const out = execSync(
+      `grep -rlE "from [\\"'](@/lib/|(\\.{1,2}/)+(lib/)?)version[\\"']" src || true`,
+      { cwd: root },
+    )
       .toString()
       .trim()
       .split("\n")
-      .filter(Boolean);
+      .filter(Boolean)
+      .filter((f) => f !== "src/lib/version.ts");
     expect(out.every((f) => f.startsWith("src/app/admin/"))).toBe(true);
   });
 });
