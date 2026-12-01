@@ -1481,6 +1481,16 @@ durum bozulmaya uygundur.
 ## Çalışma Kuralları (Claude için)
 
 - **Dil:** Kullanıcı ile **Türkçe** konuş. Kod ve commit mesajı **İngilizce**.
+- **Sürüm ve sürüm notu:** kullanıcıya dönük her PR `package.json`'daki
+  `version`'ı artırır (`package-lock.json`'ın ilk iki `version` satırı da) ve
+  `CHANGELOG.md`'nin en üstündeki bölüme bir satır ekler; yeni sürümse yeni
+  bölüm açar ("## 0.3.0 (gün Ay yıl)"). CHANGELOG **Türkçe** ve kullanıcıya
+  dönüktür, commit iletileri İngilizce kalır. Sürüm yalnız yönetim panelinde
+  (Ayarlar'ın altı, `src/lib/version.ts`) görünür; müşteri sayfalarına
+  eklenmez. CI'daki "sürüm uyarısı" işi, PR'da `src/` değişip sürüm
+  main'dekinden büyük değilse uyarır; iş düşürmez. Yalnız belge, test ya da CI
+  değişen PR sürümü artırmak zorunda değildir. `npm run test:surum` sürümle
+  CHANGELOG'un uyuşmasını denetler
 - **PR akışı:** Her özellik için ayrı PR, draft aç. CI yeşil olmadan merge etme.
 - **Yapay zekâ izi yok:** commit iletisinde ve PR açıklamasında `Co-Authored-By`
   ya da "Generated with" satırı olmaz. "iz denetimi" işi bu kuralı CI'da

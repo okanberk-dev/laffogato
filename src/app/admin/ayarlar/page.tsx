@@ -17,6 +17,7 @@ import { dbHealth } from "@/lib/db";
 import { emailHealth } from "@/lib/email/health";
 import { panelLinkUrl } from "@/lib/panel/link-status";
 import { hasServiceRole } from "@/lib/supabase/admin";
+import { formatSiteVersion, SITE_VERSION, siteCommit } from "@/lib/version";
 
 import { DatabaseSchemaStatus, NeonUsageStatus } from "./database-status";
 import { IdentityKeyStatus } from "./identity-status";
@@ -91,6 +92,14 @@ export default async function AdminSettingsPage({
         mail={mail}
         initialTab={parseSettingsTab(params[SETTINGS_TAB_PARAM])}
       />
+      {/* The deployed version (package.json, CHANGELOG.md) and its commit:
+          admin only, never on a customer page. */}
+      <p
+        data-testid="site-version"
+        className="mt-6 text-center text-xs text-[var(--admin-text-mute)]"
+      >
+        {formatSiteVersion(SITE_VERSION, siteCommit())}
+      </p>
     </PageShell>
   );
 }

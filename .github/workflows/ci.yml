@@ -71,6 +71,11 @@ jobs:
           npm run test:efatura
           npm run test:parasut
 
+      # The version file and the changelog agree (SUR1): package.json's
+      # version is CHANGELOG.md's newest section; no database, no network.
+      - name: Version tests
+        run: npm run test:surum
+
       # A ratchet, not a free pass: the cap is today's count and only ever
       # goes down. The six warnings are eslint-config-next 16.3's new
       # no-location-assign-relative-destination rule on the hard
@@ -129,3 +134,51 @@ jobs:
             exit 1
           fi
           echo "No trace."
+
+  # Owner's rule (CLAUDE.md > Çalışma Kuralları): a user-facing PR raises the
+  # version in package.json and adds a line to CHANGELOG.md. A light check,
+  # not a gate: it only ever warns (an annotation and a step summary) and the
+  # job always passes. It compares package.json's version with the base
+  # branch's when anything under src/ changed.
+  surum-uyarisi:
+    name: surum uyarisi
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Warn when src/ changed without a version bump
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -uo pipefail
+          base="origin/$BASE_REF"
+          if ! git diff --quiet "$base...HEAD" -- src/; then
+            src_changed=1
+          else
+            src_changed=0
+          fi
+          if [ "$src_changed" = 0 ]; then
+            echo "src/ unchanged: no version bump needed."
+            exit 0
+          fi
+          old=$(git show "$base:package.json" | jq -r .version 2>/dev/null || true)
+          new=$(jq -r .version package.json 2>/dev/null || true)
+          echo "package.json version: base $old, this PR $new"
+          if [ -z "$old" ] || [ -z "$new" ]; then
+            echo "::warning title=surum uyarisi::Could not read the version on the base or on this PR; skipping the comparison."
+            exit 0
+          fi
+          top=$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -n1)
+          if [ "$new" = "$old" ] || [ "$top" != "$new" ]; then
+            msg="src/ changed but package.json version ($new) is not greater than $BASE_REF's ($old). A user-facing PR raises the version and adds a line to CHANGELOG.md (CLAUDE.md > Çalışma Kuralları). Ignore if this change is not user-facing."
+            echo "::warning title=surum uyarisi::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Version raised: $old -> $new."
+          fi
+          exit 0

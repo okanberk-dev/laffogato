@@ -987,3 +987,14 @@ alanlık bir formu adımlara bölmek yavaşlatır.
 
 Testler: `tests/admin-wizards.test.ts` (hangi sayfa sihirbaz, her alan
 formda mı, ilk adımda gönder düğmesi yok, düzenleme tek sayfa).
+
+## Sürüm (1 Ara 2026)
+
+Ayarlar sayfasının en altında sitenin sürümü ve yayına giren commit görünür
+("Site 0.2.0 (c6027ab)"). Sürüm `package.json`'daki `version`'dır
+(`src/lib/version.ts` onu okur; başka sürüm sabiti yok), commit Vercel'de
+`VERCEL_GIT_COMMIT_SHA`, Coolify'da `SOURCE_COMMIT`'tir; ikisi de yoksa yalnız
+sürüm yazılır. Yalnız yönetim panelinde görünür (Ayarlar'ı açabilen roller);
+müşteri sayfalarına eklenmez. Sürüm notları `CHANGELOG.md`'de, Türkçe.
+Kullanıcıya dönük her PR sürümü artırır ve oraya satır ekler; CI'daki "surum
+uyarisi" işi `src/` değişip sürüm artmadıysa uyarır, işi düşürmez.

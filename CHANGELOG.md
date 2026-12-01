@@ -1,0 +1,22 @@
+# Sürüm notları
+
+Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıcıya dönük değişiklikler. En yeni sürüm
+üstte. Sürüm numarası `package.json`'daki `version` alanıdır; yönetim panelinde Ayarlar sayfasının altında görünür,
+müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
+Çalışma Kuralları).
+
+## 0.2.0 (1 Aralık 2026)
+
+- Menüden kaldırılan ürünler artık menüde görünmez; yönetim panelinde "Kaldırılanlar" listesinden geri getirilir (#317).
+- Kurumsal fatura: ödeme sayfasında vergi numarası girilen alıcıya e-Fatura, diğerlerine e-Arşiv kesilir (#318).
+- Marina'daki masa siparişleri Marina'nın kendi saatlerine göre alınır; personel e-postalarında ve yönetim panelinde
+  siparişin hangi şubeye ait olduğu yazar (#320).
+- Sadakat rozetleri ve hediye ürünler ürünün adına değil kimliğine bağlandı; ürünün adı değişse de rozet kaybolmaz
+  (#316, #321).
+- Asil yönetim panelinden bir menü ürünü başka bir kategoriye taşınabilir (#322).
+- Uygulama şubeleri ve bir masanın hangi şubeye ait olduğunu sunucudan öğrenir (#323).
+- Yönetim panelinde Ayarlar sayfasının altında sitenin sürümü ve yayına giren sürüm kodu görünür.
+
+## 0.1.0
+
+İlk sürüm numarası; ayrı sürüm notu tutulmadı.
