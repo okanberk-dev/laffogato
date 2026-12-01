@@ -5,6 +5,11 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.2.1 (2 Aralık 2026)
+
+- Yönetim panelinden çıkış yapınca o oturum sunucuda da kapanır; oturum çerezinin bir kopyası artık kullanılamaz,
+  aynı hesabın başka cihazdaki oturumu açık kalır (#326).
+
 ## 0.2.0 (1 Aralık 2026)
 
 - Menüden kaldırılan ürünler artık menüde görünmez; yönetim panelinde "Kaldırılanlar" listesinden geri getirilir (#317).

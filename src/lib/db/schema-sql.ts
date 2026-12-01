@@ -475,6 +475,10 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     "name": "20261130220000_order_invoice_buyer.sql",
     "sql": "-- The corporate invoice a customer asks for at checkout (EF1, 30 Nov 2026;\n-- docs/EARSIV.md §10, src/lib/invoice/corporate.ts). The web checkout and\n-- the app's `POST /orders` (`corporateInvoice`, optional) may now name the\n-- buyer of the order's invoice: legal title, 10-digit VKN or 11-digit\n-- TCKN, tax office and billing address. The invoice run cuts the order's\n-- invoice to that buyer: an e-Fatura when the number is a GİB e-Fatura\n-- user (Paraşüt `e_invoice_inboxes`), an e-Arşiv otherwise.\n--\n--   \"invoiceBuyer\"  {title, taxNumber, taxOffice, city, district, address}\n--                   or '{}' (no corporate invoice; every existing row)\n--\n-- Schema only: one added column with a default. No existing row is\n-- changed (they all read '{}', invoiced to the final consumer as before).\n-- Re-runnable (`add column if not exists`); a replay of the bundle changes\n-- nothing. Rollback:\n--   alter table public.orders drop column if exists \"invoiceBuyer\";\n\nalter table public.orders\n  add column if not exists \"invoiceBuyer\" jsonb not null default '{}'::jsonb;\n"
+  },
+  {
+    "name": "20261202120000_admin_session_revocations.sql",
+    "sql": "-- Signing out of the panel revokes that session on the server (SHE-27,\n-- decision D33 revisited, 2 Ara 2026; docs/AUDIT.md). \"Çıkış\" used to\n-- delete only this browser's cookie: a copy of the same\n-- `laffogato_panel_session` value stayed good for the rest of its seven\n-- days while its signature and credential fingerprint held.\n--\n-- One row per signed-out session, not one per account: signing out on the\n-- köşk computer kills that session and every copy of it, the owner's open\n-- session on the phone stays. The cookie's format is unchanged; nobody signs\n-- in again because of this table.\n--\n--   \"tokenHash\"  HMAC-SHA256 (hex) under the session key of the session's\n--                four signed fields, read from a cookie whose signature was\n--                checked (src/lib/admin/session-revocation-core.ts). The\n--                token itself is never written.\n--   email        the account the session belonged to (lower case)\n--   \"expiresAt\"  when the cookie itself expires (ISO); after it the row\n--                says nothing a signature check does not already say\n--   \"revokedAt\"  when it was signed out (ISO)\n--\n-- Destruction: no retention.ts rule (that file mirrors the published\n-- policy). Expired rows are deleted on every sign-out and by the daily cron\n-- (`admin-session-revocations`); a row lives at most until its cookie would\n-- have expired, seven days after sign-in, plus a day (docs/DATABASE.md).\n--\n-- Schema only: a new, empty table. Re-runnable (`if not exists`); a replay\n-- of the bundle changes nothing. Rollback (signed-out copies work again\n-- until they expire):\n--   drop table if exists public.admin_session_revocations;\n\ncreate table if not exists public.admin_session_revocations (\n  \"tokenHash\" text primary key,\n  email       text not null,\n  \"expiresAt\" text not null,\n  \"revokedAt\" text not null\n);\n\ncreate index if not exists admin_session_revocations_expires_idx\n  on public.admin_session_revocations (\"expiresAt\");\n\nalter table public.admin_session_revocations enable row level security;\n"
   }
 ];
 
@@ -598,5 +602,6 @@ export const MIGRATION_NAMES = [
   "20261124150000_menu_studio_photos.sql",
   "20261130140000_menu_item_listed.sql",
   "20261130213000_menu_item_archived.sql",
-  "20261130220000_order_invoice_buyer.sql"
+  "20261130220000_order_invoice_buyer.sql",
+  "20261202120000_admin_session_revocations.sql"
 ];

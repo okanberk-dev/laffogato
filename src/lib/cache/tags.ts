@@ -132,6 +132,11 @@ export const TABLE_TAGS: Record<TableName, readonly CacheTag[]> = {
   karaoke_reservations: KARAOKE,
   // Who may still read the panel: the change markers (change-marker.ts).
   admin_users: [TAG_ACCESS],
+  // Signed-out sessions (SHE-27, 2 Ara 2026): a sign-out moves the markers
+  // too, so a poll cursor handed to that cookie (and to its copies) is
+  // re-read against the list on its next ask instead of answering
+  // "nothing changed". Sign-outs and the daily sweep are rare writes.
+  admin_session_revocations: [TAG_ACCESS],
   // Who is in the panel now (20261023090000): written once a minute per
   // signed-in address, read live by Kullanıcılar only. Never TAG_ACCESS:
   // every write would expire the badges' markers for nothing.

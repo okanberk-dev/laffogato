@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cache } from "react";
 
@@ -32,6 +33,12 @@ import {
   type AdminSection,
 } from "./roles";
 import { adminSessionKey } from "./session-key";
+import { readRevocation, recordRevocation } from "./session-revocation";
+import {
+  revocationKey,
+  revocationRow,
+  sessionStanding,
+} from "./session-revocation-core";
 import { has2FA, verifyToken as verify2FAToken } from "./twofa";
 import {
   anyAdminUserExists,
@@ -193,6 +200,9 @@ function signToken(session: SignedSession): string {
   return `${payload}|${sig}`;
 }
 
+/** An HMAC-SHA256 signature as signToken writes it: 64 lower-case hex. */
+const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
+
 function verifyToken(token: string): SignedSession | null {
   const parts = token.split("|");
   // Five segments (email|role|exp|fingerprint|sig). The four-segment tokens
@@ -203,11 +213,20 @@ function verifyToken(token: string): SignedSession | null {
   const [email, roleRaw, expiresAtStr, fingerprint, sig] = parts;
   const role = roleRaw as AdminRole;
   const expiresAt = Number(expiresAtStr);
+  // Only the spelling signToken writes: an integer expiry with no leading
+  // zero, sign or exponent, and a lower-case hex signature. Number() and
+  // Buffer.from(hex) are lenient (" 0017…", "1.7e12", "ABCD…", a stray
+  // trailing character), so without this one session had endless cookie
+  // texts that all passed - and a sign-out could be dodged by re-spelling
+  // the copy (review of #326). Every cookie ever issued is already in this
+  // form: nobody signs in again.
   if (
     !email ||
     !fingerprint ||
     !VALID_ROLES.includes(role) ||
-    !Number.isFinite(expiresAt) ||
+    !Number.isSafeInteger(expiresAt) ||
+    String(expiresAt) !== expiresAtStr ||
+    !SIGNATURE_PATTERN.test(sig) ||
     expiresAt < Date.now()
   ) {
     return null;
@@ -715,8 +734,43 @@ export async function requireRole(
   return session;
 }
 
-export async function signOutAdmin(): Promise<void> {
+/**
+ * What a sign-out did on the server: `revoked` the session is on the
+ * revocation list; `not-written` the list could not be written (the cookie
+ * is gone all the same); `pending` the database did not answer within
+ * `REVOCATION_WAIT_MS` and the write goes on after the response (`after()`;
+ * `onLateOutcome` hears how it ended); `no-session` there was no validly
+ * signed session cookie to revoke.
+ */
+export type SignOutOutcome =
+  "revoked" | "not-written" | "pending" | "no-session";
+
+/**
+ * How long a sign-out waits for the revocation row before it answers. The
+ * cookie's deletion rides on the response, so a database that hangs (no
+ * refusal, a 15-second connection timeout) must not hold it: on a shared
+ * köşk device the person closes the tab and the cookie stays (SHE-M02).
+ * Past this the write finishes in `after()`.
+ */
+export const REVOCATION_WAIT_MS = 2_500;
+
+/**
+ * Çıkış. The cookie goes first, unconditionally and with no database (SHE-M02:
+ * with the database down the operator must still be able to sign out on a
+ * shared köşk device). Then the session itself is revoked on the server
+ * (SHE-27, 2 Ara 2026): its digest goes on `admin_session_revocations`, and
+ * `sessionFromToken` refuses every copy of this cookie from then on. Only
+ * this session: the same account's other sessions stay open. A list that
+ * cannot be written does not undo the sign-out; the caller notes it in the
+ * logout's audit row. The response waits at most `REVOCATION_WAIT_MS` for
+ * the write; a slower one goes on in `after()` and reports to
+ * `onLateOutcome` (true: written).
+ */
+export async function signOutAdmin(
+  options: { onLateOutcome?: (written: boolean) => unknown } = {},
+): Promise<SignOutOutcome> {
   const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
   expireAdminCookie(cookieStore, COOKIE_NAME);
   // A session from before the panel path still rides with this POST (the
   // proxy moves it on page views only): it goes too, or the next page view
@@ -725,6 +779,56 @@ export async function signOutAdmin(): Promise<void> {
   // The lists' remembered search texts go with the session: the next person
   // on a shared device does not find them under the box.
   forgetListSearches(cookieStore);
+
+  // A value that is not a valid, unexpired session is refused by the
+  // signature check on its own: nothing to record.
+  let signed: SignedSession | null = null;
+  let key: Buffer | null = null;
+  try {
+    signed = token ? verifyToken(token) : null;
+    key = signed ? sessionKey() : null;
+  } catch {
+    signed = null;
+  }
+  if (!signed || !key) return "no-session";
+  const now = Date.now();
+  // recordRevocation never rejects.
+  const write = recordRevocation(
+    revocationRow({ session: signed, sessionKey: key, nowMs: now }),
+    now,
+  );
+  const written = await settleWithin(write, REVOCATION_WAIT_MS);
+  if (written === "late") {
+    after(async () => {
+      const ok = await write;
+      try {
+        await options.onLateOutcome?.(ok);
+      } catch (err) {
+        console.error(
+          "[admin-auth] çıkış: geç iptal bildirimi düştü",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    });
+    return "pending";
+  }
+  return written ? "revoked" : "not-written";
+}
+
+/** The promise's value, or "late" when it has not settled within `ms`. */
+async function settleWithin<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T | "late"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -758,25 +862,51 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   }
 });
 
-/** Exported for tests: signature first, then the account as it stands. */
+/**
+ * Exported for tests: signature first, then the account as it stands and
+ * the revocation list (read side by side), then the verdict
+ * (`sessionStanding`, session-revocation-core.ts):
+ * - fingerprint no longer matches: signed out (unavailable when only the
+ *   env record could stand in for an unreadable panel row);
+ * - this cookie value was signed out (SHE-27): signed out;
+ * - the list unreadable: a panel account throws AdminSessionUnavailableError
+ *   (not "signed out", the cookie stays), an env break-glass account's
+ *   session stands, as through any outage.
+ */
 export async function sessionFromToken(
   token: string,
 ): Promise<AdminSession | null> {
   const signed = verifyToken(token);
   if (!signed) return null;
-  const account = await currentAccount(signed.email);
+  // readRevocation never rejects, so a throwing account read leaves no
+  // unhandled rejection behind.
+  const [account, revocation] = await Promise.all([
+    currentAccount(signed.email),
+    readRevocation(revocationKey(signed, sessionKey())),
+  ]);
   if (!account) return null;
-  if (!constantTimeEqual(account.fingerprint, signed.fingerprint)) {
-    // Issued for the panel row of an address that is also an env account,
-    // read while that row could not be: the env record cannot vouch for it,
-    // and nothing says it was revoked either.
-    if (account.outage) {
-      throw new AdminSessionUnavailableError(
-        new Error("panel row unreadable; env record cannot vouch"),
-      );
-    }
-    return null;
+  const standing = sessionStanding({
+    source: account.source,
+    outage: account.outage === true,
+    fingerprintMatches: constantTimeEqual(
+      account.fingerprint,
+      signed.fingerprint,
+    ),
+    revocation,
+  });
+  if (standing === "unavailable") {
+    // A fingerprint the env record cannot vouch for (the panel row was
+    // unreadable), or a panel account whose sign-outs cannot be read:
+    // nothing says it was revoked, nothing says it was not.
+    throw new AdminSessionUnavailableError(
+      new Error(
+        account.outage
+          ? "panel row unreadable; env record cannot vouch"
+          : "session revocation list unreadable",
+      ),
+    );
   }
+  if (standing === "signed-out") return null;
   return {
     email: account.email,
     role: account.role,
@@ -791,6 +921,11 @@ export async function sessionFromToken(
  * use it only to answer "nothing changed" with no data in it.
  * Authorisation - every page, every server action and every answer that
  * carries data - goes through getAdminSession / requireRole.
+ *
+ * It does not read the revocation list: a signed-out copy passes here and
+ * is refused by the page (requireRole sends it to /admin/giris, which the
+ * proxy lets through and which renders the form, since getAdminSession is
+ * null there too), the same path as a session whose fingerprint fell.
  */
 export function readSessionFromCookieValue(
   value: string | undefined,
