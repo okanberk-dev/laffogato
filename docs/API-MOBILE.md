@@ -2595,9 +2595,12 @@ Yanıt masa hakkında **yalnız** `code`, `name`, `branch` ve `branchName` taş�
 `POST /orders`'a bunu gönderir.
 
 **`branch` ve `branchName` (1 Ara 2026, yalnız ekleme).** `branch` masanın
-bulunduğu şubenin kimliğidir (`"tuzla"`, `"marina"`; `GET /bootstrap`
-`branches[].id` ile aynı kimlikler), `branchName` kısa adıdır ("Tuzla",
-"Marina"). Masaya sipariş o şubenin fiyatıyla hesaplanır (§3); uygulama masa
+bulunduğu şubenin kimliğidir (`"tuzla"`, `"marina"`; kimlik biçimi
+`GET /bootstrap` `branches[].id` ile aynıdır), `branchName` kısa adıdır
+("Tuzla", "Marina"). **`branch` `branches` listesinde olmayabilir:** panel
+masayı `SITE_BRANCHES`'teki her şubeye açabilir, bootstrap ise yalnız sitenin
+kamusal kaydı olan şubeleri listeler. Uygulama o zaman listede aramaz,
+`branchName`'i gösterir; `?branch=` yine geçerlidir. Masaya sipariş o şubenin fiyatıyla hesaplanır (§3); uygulama masa
 ekranında menüyü **`GET /menu?branch=<branch>`** ile okur (§1) ki sepet,
 siparişin gerçekte ücretleneceği fiyatı göstersin. Şubeden önce açılmış masa
 (şubesiz kayıt) Tuzla'nındır. Eski uygulama iki alanı yok sayar. Hata

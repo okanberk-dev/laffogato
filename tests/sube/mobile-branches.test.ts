@@ -306,6 +306,23 @@ describe("GET /api/mobile/v1/tables/{code}: branch", () => {
     }
   });
 
+  it("kamusal kaydı olmayan şubenin masası: branch söylenir, bootstrap listesinde yok (§22)", async () => {
+    vi.stubEnv("SITE_BRANCHES", "tuzla,marina,ankara");
+    tableDb.rows.set("5ANKR7B2CD", {
+      code: "5ANKR7B2CD",
+      name: "Masa 5",
+      branch: "ankara",
+      active: true,
+    });
+    const { body } = await bootstrap();
+    const { body: t } = await table("5ANKR7B2CD");
+    expect(t.table.branch).toBe("ankara");
+    expect(typeof t.table.branchName).toBe("string");
+    expect(body.branches.map((b: { id: string }) => b.id)).not.toContain(
+      "ankara",
+    );
+  });
+
   it("bilinmeyen masa 404 table_not_found, şube bilgisi sızmaz; sayaç eskisi gibi", async () => {
     const res = await table("ZZZZZZZZZZ");
     expect(res.status).toBe(404);
