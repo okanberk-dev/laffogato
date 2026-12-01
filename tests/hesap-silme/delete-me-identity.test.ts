@@ -31,6 +31,9 @@ const fake = vi.hoisted(() => {
       const match = (r: Row) => filters.every((f) => f(r));
       const list = rows(table);
       if (op === "select") {
+        if (fake_failSelect.table === table) {
+          return { data: null, error: { message: "boom" } };
+        }
         const found = list.filter(match).map((r) => ({ ...r }));
         return { data: single ? (found[0] ?? null) : found, error: null };
       }
@@ -96,12 +99,21 @@ const fake = vi.hoisted(() => {
     return builder;
   }
 
+  const fake_failSelect = { table: "" };
   const identity = {
     outcome: "deleted" as "deleted" | "skipped" | "failed",
     calls: [] as string[],
   };
 
-  return { tables, writes, warnings, rows, from, identity };
+  return {
+    tables,
+    writes,
+    warnings,
+    rows,
+    from,
+    identity,
+    failSelect: fake_failSelect,
+  };
 });
 
 vi.mock("@/lib/db", () => ({
@@ -217,6 +229,7 @@ beforeEach(() => {
   fake.writes.length = 0;
   fake.identity.calls.length = 0;
   fake.identity.outcome = "deleted";
+  fake.failSelect.table = "";
   logged = "";
   const grab = (...args: unknown[]) => {
     logged += `${args.map(String).join(" ")}\n`;
@@ -268,8 +281,10 @@ describe("deleteMe: which Supabase identity goes", () => {
     const result = await deleteMe(member(), { bearerIdentityId: CARRIER });
     expect(result).toEqual({ ok: true, identity: "deleted" });
     expect(fake.identity.calls).toEqual([CARRIER]);
-    // Deleted: the column ends as it was before the closure.
-    expect(customerRow().supabaseUserId).toBe("");
+    // Deleted, and the closed row keeps the id like a linked row does: a
+    // deleted user's id refuses nothing that could sign in, and taking it
+    // back would open a window in which the closed row refuses nothing.
+    expect(customerRow().supabaseUserId).toBe(CARRIER);
     expect(customerRow().isActive).toBe(false);
     expect(logged).not.toContain(CARRIER);
   });
@@ -355,6 +370,42 @@ describe("deleteMe: which Supabase identity goes", () => {
     const result = await deleteMe(member(), { by: "admin" });
     expect(result).toEqual({ ok: true, identity: "deleted" });
     expect(fake.identity.calls).toEqual([LINKED]);
+  });
+
+  it("(e) a second DELETE on the same token (the row is gone by its address): names no identity, deletes and writes nothing", async () => {
+    seed("");
+    await deleteMe(member(), { bearerIdentityId: CARRIER });
+    expect(fake.identity.calls).toEqual([CARRIER]);
+    expect(customerRow().supabaseUserId).toBe(CARRIER);
+    fake.writes.length = 0;
+    logged = "";
+    const second = await deleteMe(member(), { bearerIdentityId: CARRIER });
+    expect(second).toEqual({ ok: true, identity: "skipped" });
+    // Only an empty id reached the delete: the identity the first closure
+    // left on the closed row is not named again, and the row keeps it.
+    expect(fake.identity.calls).toEqual([CARRIER, ""]);
+    expect(customerRow().supabaseUserId).toBe(CARRIER);
+    expect(
+      fake.writes.some(
+        (w) =>
+          w.table === "customers" && "supabaseUserId" in (w.payload as object),
+      ),
+    ).toBe(false);
+    expect(logged).toMatch(/no member row was found/);
+    expect(logged).not.toContain(CARRIER);
+    expect(logged).not.toContain(EMAIL);
+  });
+
+  it("(e2) a row that cannot be read is not an unlinked one: no identity named, the log says why", async () => {
+    seed("");
+    fake.failSelect.table = "customers";
+    const result = await deleteMe(member(), { bearerIdentityId: CARRIER });
+    expect(result).toEqual({ ok: true, identity: "skipped" });
+    expect(fake.identity.calls).toEqual([""]);
+    expect(customerRow().supabaseUserId).toBe("");
+    expect(logged).toMatch(/could not be read/);
+    expect(logged).not.toMatch(/never linked/);
+    expect(logged).not.toContain(CARRIER);
   });
 
   it("a blank bearer id counts as none", async () => {

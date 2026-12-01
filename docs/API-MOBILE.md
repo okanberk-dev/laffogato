@@ -1066,7 +1066,7 @@ kurar (O28).
 | `identity` | Ne oldu | Uygulamanın cümlesi |
 | --- | --- | --- |
 | `deleted` | Supabase kullanıcısı silindi. | "Hesabın kapatıldı; kişisel bilgilerin silindi." |
-| `skipped` | Silme denenmedi: sunucuda `SUPABASE_SERVICE_ROLE_KEY` yok. Giriş kimliği Supabase'de durur. (Satırda kimlik bağı yoksa isteğin kendi Supabase kimliği silinir; 2 Ara 2026.) | "Hesabın kapatıldı." |
+| `skipped` | Silme denenmedi: sunucuda `SUPABASE_SERVICE_ROLE_KEY` yok ya da hangi kimliğin silineceği belli değil (satır bulunamadı ya da bağı okunamadı). Giriş kimliği Supabase'de durur. (Satırda kimlik bağı yoksa isteğin kendi Supabase kimliği silinir; 2 Ara 2026.) | "Hesabın kapatıldı." |
 | `failed` | Silme denendi, Supabase reddetti ya da ulaşılamadı (sunucu günlüğüne yazılır). Giriş kimliği Supabase'de durur. | "Hesabın kapatıldı." |
 
 - Alan **yoksa** (bu eklemeden önceki sunucu) ya da bilinmeyen bir değer

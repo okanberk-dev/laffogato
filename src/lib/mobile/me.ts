@@ -42,8 +42,8 @@ import {
 import {
   identitySkipReason,
   planIdentityClosure,
-  shouldClearRecordedId,
   type IdentityClosurePlan,
+  type RowIdentity,
 } from "./identity-closure-core";
 import { getInviteSummary } from "./invite";
 import { getLoyalty } from "./loyalty";
@@ -588,11 +588,11 @@ async function deleteSavedCardsAtPos(email: string): Promise<void> {
 }
 
 /**
- * The Supabase user this row is linked to: "" when it never was, null when the
- * row could not be read (an unreadable row is not an unlinked one, see
+ * The Supabase user this row is linked to ("" when it never was), or why the
+ * row said nothing: missing, or unreadable. Neither is an unlinked row (see
  * `planIdentityClosure`).
  */
-async function linkedIdentityId(email: string): Promise<string | null> {
+async function linkedIdentityId(email: string): Promise<RowIdentity> {
   const { data, error } = await getDb()
     .from(TABLES.customers)
     .select("supabaseUserId")
@@ -600,11 +600,15 @@ async function linkedIdentityId(email: string): Promise<string | null> {
     .maybeSingle();
   if (error) {
     console.error(`[deleteMe] identity lookup failed: ${error.message}`);
-    return null;
+    return { state: "unreadable" };
   }
-  return ((data as { supabaseUserId?: string } | null)?.supabaseUserId ?? "")
-    .toString()
-    .trim();
+  if (!data) return { state: "missing" };
+  return {
+    state: "read",
+    id: ((data as { supabaseUserId?: string }).supabaseUserId ?? "")
+      .toString()
+      .trim(),
+  };
 }
 
 export type DeleteMeResult =
@@ -679,8 +683,11 @@ export interface DeleteMeOptions {
  * even where the row never recorded it. Such a row gets that id written in the
  * statement that closes it, so the closed row refuses the identity from the
  * first instant (a later write would leave a window in which the same token
- * could open a new membership), and the id goes back to "" only when the
- * identity was actually deleted. Rules: `./identity-closure-core`.
+ * could open a new membership), and it stays there whether or not the
+ * identity is then deleted, as a linked row's does. A row that was not found
+ * or could not be read names no identity (a second DELETE on the same token
+ * must not delete what the first left on the closed row). Rules:
+ * `./identity-closure-core`.
  */
 export async function deleteMe(
   customer: PublicCustomer,
@@ -732,7 +739,7 @@ export async function deleteMe(
   }
 
   const identityPlan = planIdentityClosure({
-    rowId: await linkedIdentityId(customer.email),
+    row: await linkedIdentityId(customer.email),
     bearerId: bearerIdentityId,
   });
   if (identityPlan.differs) {
@@ -786,8 +793,8 @@ export async function deleteMe(
       // supabaseUserId is NOT cleared - see the note above: it is the record
       // that this identity belongs to a closed account. A row that had no
       // link gets the signed-in identity here, in the closing statement
-      // itself (`recordOnRow`), and loses it again below only if that
-      // identity is deleted.
+      // itself (`recordOnRow`), and keeps it whether or not that identity is
+      // deleted, like a linked row does.
       ...(identityPlan.recordOnRow
         ? { supabaseUserId: identityPlan.recordOnRow }
         : {}),
@@ -875,40 +882,7 @@ export async function deleteMe(
 
   const identity = await deleteSupabaseIdentity(identityPlan.target);
   if (identity === "skipped") logIdentitySkip(identityPlan);
-  await forgetRecordedIdentity(customer.id, identityPlan, identity);
   return { ok: true, identity };
-}
-
-/**
- * Takes the signed-in identity's id back off a row that was never linked once
- * that identity has been deleted: the column ends as it was (""). Conditional
- * on the id still being the one written here. Never fatal and never logs an
- * id: a failure leaves the id of a user that no longer exists on a closed
- * row, which refuses nothing that could sign in.
- */
-async function forgetRecordedIdentity(
-  customerId: string,
-  plan: IdentityClosurePlan,
-  outcome: IdentityDeletion,
-): Promise<void> {
-  if (!shouldClearRecordedId(plan, outcome)) return;
-  try {
-    const { error } = await getDb()
-      .from(TABLES.customers)
-      .update({ supabaseUserId: "" })
-      .eq("id", customerId)
-      .eq("supabaseUserId", plan.recordOnRow);
-    if (error) {
-      console.error(
-        `[deleteMe] recorded identity not cleared: ${error.message}`,
-      );
-    }
-  } catch (err) {
-    console.error(
-      "[deleteMe] recorded identity not cleared:",
-      err instanceof Error ? err.message : "unknown error",
-    );
-  }
 }
 
 /**

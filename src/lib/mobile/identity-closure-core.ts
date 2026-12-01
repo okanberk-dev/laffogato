@@ -1,5 +1,3 @@
-import type { IdentityDeletion } from "@/lib/supabase/admin";
-
 /**
  * Which Supabase identity an account closure deletes, and what the closed row
  * records about it. Pure rules, no database: `deleteMe` (`./me`) applies them.
@@ -24,6 +22,12 @@ export interface IdentityClosurePlan {
   /** Where `target` came from. */
   source: "row" | "bearer" | "none";
   /**
+   * Why there is no `target` (`source: "none"`), for the log: the row was
+   * never linked and the request named no identity, the row was not there to
+   * read, or reading it failed.
+   */
+  none: "unlinked" | "missing" | "unreadable" | null;
+  /**
    * The row is linked to one identity and the request came from another. Only
    * the row's is deleted: it is the one the account is recorded against, the
    * bridge re-links a row to the bearer on every request (so a difference is a
@@ -34,63 +38,71 @@ export interface IdentityClosurePlan {
   differs: boolean;
   /**
    * The id to write on the closed row in the same statement that closes it;
-   * "" leaves the column alone. Set only for a row with no link and a bearer:
-   * if the identity then survives (no service-role key, a failed delete) the
-   * closed row is what makes `ensureCustomerForSupabaseUser` refuse that
-   * identity (`identityRevoked`) instead of opening a new membership, welcome
-   * coupon included, for whoever still knows the password.
+   * "" leaves the column alone. Set only for a row that was read and has no
+   * link, with a bearer: the closed row is what makes
+   * `ensureCustomerForSupabaseUser` refuse that identity (`identityRevoked`)
+   * instead of opening a new membership, welcome coupon included, for whoever
+   * still knows the password, whether the identity survives (no service-role
+   * key, a failed delete) or not. The id is never taken back off the row, as
+   * on a linked row today: a deleted user's id refuses nothing that could
+   * sign in, while taking it back would open a window (a second DELETE on
+   * the same token, a request still in flight on the 60 s token cache) in
+   * which the closed row no longer refuses it.
    */
   recordOnRow: string;
 }
 
+/** What reading the member row's identity link found. */
+export type RowIdentity =
+  | { state: "read"; id: string }
+  /** No row answered to the address (a closure already ran, or a race). */
+  | { state: "missing" }
+  | { state: "unreadable" };
+
 export interface IdentityClosureInput {
-  /** The row's `supabaseUserId`; null when it could not be read. */
-  rowId: string | null;
+  row: RowIdentity;
   /** The signed-in identity of the request; absent on the panel's closure. */
   bearerId?: string | undefined;
 }
 
+const NO_TARGET = {
+  target: "",
+  source: "none",
+  differs: false,
+  recordOnRow: "",
+} as const;
+
 export function planIdentityClosure({
-  rowId,
+  row,
   bearerId,
 }: IdentityClosureInput): IdentityClosurePlan {
   const bearer = (bearerId ?? "").trim();
-  // An unreadable row is not an unlinked one: guessing "never linked" would
-  // delete the bearer's identity and overwrite a link we could not see.
-  if (rowId === null) {
-    return { target: "", source: "none", differs: false, recordOnRow: "" };
-  }
-  const row = rowId.trim();
-  if (row) {
+  // Neither a missing nor an unreadable row is an unlinked one: guessing
+  // "never linked" would delete the bearer's identity on the strength of a
+  // row nobody saw (a second DELETE after the first anonymised it would then
+  // be a delete of the identity the first left on the closed row).
+  if (row.state === "unreadable") return { ...NO_TARGET, none: "unreadable" };
+  if (row.state === "missing") return { ...NO_TARGET, none: "missing" };
+  const linked = row.id.trim();
+  if (linked) {
     return {
-      target: row,
+      ...NO_TARGET,
+      target: linked,
       source: "row",
-      differs: bearer !== "" && bearer !== row,
-      recordOnRow: "",
+      none: null,
+      differs: bearer !== "" && bearer !== linked,
     };
   }
   if (bearer) {
     return {
+      ...NO_TARGET,
       target: bearer,
       source: "bearer",
-      differs: false,
+      none: null,
       recordOnRow: bearer,
     };
   }
-  return { target: "", source: "none", differs: false, recordOnRow: "" };
-}
-
-/**
- * Whether the id written on the closed row up front goes back to "" because
- * the identity it names is gone. A row that was never linked stays as it was
- * when its identity is deleted, as before; the id stays only while the
- * identity does.
- */
-export function shouldClearRecordedId(
-  plan: IdentityClosurePlan,
-  outcome: IdentityDeletion,
-): boolean {
-  return plan.recordOnRow !== "" && outcome === "deleted";
+  return { ...NO_TARGET, none: "unlinked" };
 }
 
 /**
@@ -98,7 +110,14 @@ export function shouldClearRecordedId(
  * address nor an id, only the reason.
  */
 export function identitySkipReason(plan: IdentityClosurePlan): string {
-  return plan.target
-    ? "neither SUPABASE_SECRET_KEY nor SUPABASE_SERVICE_ROLE_KEY is set, the identity stays in Supabase"
-    : "the row was never linked to a Supabase identity and the request named none";
+  if (plan.target) {
+    return "neither SUPABASE_SECRET_KEY nor SUPABASE_SERVICE_ROLE_KEY is set, the identity stays in Supabase";
+  }
+  if (plan.none === "unreadable") {
+    return "the row's identity link could not be read, so no identity was named";
+  }
+  if (plan.none === "missing") {
+    return "no member row was found at the closure, so no identity was named";
+  }
+  return "the row was never linked to a Supabase identity and the request named none";
 }
