@@ -31,6 +31,7 @@ import {
 } from "@/lib/admin/menu-item-schema";
 import {
   MENU_ITEM_CHANGED_MEANWHILE,
+  readLoadedPlace,
   readLoadedSale,
   touchedSaleFields,
 } from "@/lib/admin/menu-sale-guard";
@@ -343,7 +344,13 @@ export async function updateMenuItemAction(
   // is not written back over the panel's or another tab's change, a touched
   // one only if nobody moved it meanwhile (menu-sale-guard.ts).
   const loaded = readLoadedSale(formData);
-  const saved = await updateMenuItem(id, { ...input, ...scene }, loaded);
+  const loadedPlace = readLoadedPlace(formData);
+  const saved = await updateMenuItem(
+    id,
+    { ...input, ...scene },
+    loaded,
+    loadedPlace,
+  );
   if (saved === "stale") return actionError(MENU_ITEM_CHANGED_MEANWHILE);
   if (saved === null) return actionError("Bu kalem silinmiş; listeye dön.");
   // A price this save wrote, different from the stored one: the price

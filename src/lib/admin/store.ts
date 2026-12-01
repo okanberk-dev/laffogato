@@ -130,7 +130,9 @@ import type { MoveOutcome } from "./list-order";
 import { compareMenuRows } from "./menu-panel";
 import {
   MENU_SALE_KEYS,
+  placeTouched,
   touchedSaleFields,
+  type MenuPlaceValues,
   type MenuSaleValues,
 } from "./menu-sale-guard";
 import {
@@ -7434,6 +7436,7 @@ export async function updateMenuItem(
   id: string,
   input: MenuItemInput,
   loaded?: MenuSaleValues | null,
+  loadedPlace?: MenuPlaceValues | null,
 ): Promise<AdminMenuItem | null | "stale"> {
   await ensureSeed();
   const sb = getDb();
@@ -7457,11 +7460,22 @@ export async function updateMenuItem(
   }
   const touched = touchedSaleFields(loaded, input);
   const write: Partial<AdminMenuItem> = { ...row };
+  // The category and its Sıra (the panel moves them too, S5): untouched, the
+  // pair stays out of the UPDATE; touched, it is written only while the row
+  // still holds the loaded category.
+  const placeMoved = !!loadedPlace && placeTouched(loadedPlace, input);
+  if (loadedPlace && !placeMoved) {
+    delete write.categoryKey;
+    delete write.sortOrder;
+  }
   for (const key of MENU_SALE_KEYS) {
     if (!touched.includes(key)) delete write[key];
   }
   let update = sb.from(TABLES.menuItems).update(write).eq("id", id);
   for (const key of touched) update = update.eq(key, loaded[key]);
+  if (loadedPlace && placeMoved) {
+    update = update.eq("categoryKey", loadedPlace.categoryKey);
+  }
   const done = rows<{ id: string }>(
     await update.select("id"),
     "updateMenuItem",

@@ -321,6 +321,14 @@ Kaydederken (`updateMenuItem`):
   "Fiyat değişti" işareti (`menuPricesChangedAt`) yalnız bu kayıt bir fiyatı
   gerçekten yazdıysa düşer.
 
+- **Kategori ve Sıra** (1 Ara 2026, S5): panel kategoriyi de yazdığı için
+  form kalemin kategorisini ve Sırasını da yüklediği değerle taşır (gizli
+  `loadedCategoryKey`, `loadedSortOrder`). İkisine de dokunulmamışsa çift
+  UPDATE'e girmez: form açıkken panelin yaptığı taşıma, formun eski
+  görüntüsüyle geri alınmaz. Dokunulmuşsa yalnız satır hâlâ yüklenen
+  kategorideyse yazılır; değilse kayıt aynı "Bu kalem bu arada değişti"
+  uyarısıyla reddedilir. (Ad için aynı açık sürüyor: form adı koşulsuz yazar.)
+
 Bu değişiklik yayına çıkmadan önce açılmış bir sekme gizli alanları
 göndermez; onun kaydı eskisi gibi bütün satırı yazar. Kurallar `tests/menu-sale-guard.test.ts`,
 gerçek Postgres'e karşı `tests/db-integration-panel-menu.test.ts`.

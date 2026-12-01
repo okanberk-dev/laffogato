@@ -65,7 +65,11 @@ async function execute(query: CompiledQuery): Promise<ExecutorResult> {
     return { rows: [{ count: 1 }], rowCount: 1 };
   }
   if (/^SELECT .* FROM "menu_items"/.test(text)) {
-    const rows = fake.menu.map((r) => ({ ...r }));
+    // A read by id (`getMenuItem`) answers that row; any other read, all.
+    const byId = /WHERE "id" = \$1/.test(text);
+    const rows = fake.menu
+      .filter((r) => !byId || r.id === params[0])
+      .map((r) => ({ ...r }));
     return { rows, rowCount: rows.length };
   }
   if (text.startsWith('UPDATE "menu_items"')) {
@@ -328,6 +332,111 @@ describe("UYARI: ürüne özel seçenek grupları kategoriye bağlıdır (davran
     // Ama özelleştirilemeyen kategoriye taşınırsa seçenekler tamamen kalkar.
     expect(optionGroupsFor("dessert", "Iced Americano", "mnu-0022")).toEqual(
       [],
+    );
+  });
+});
+
+// Sitenin kendi formu da kategoriyi yazar (updateMenuItem); panelin taşıması
+// formun eski görüntüsüyle geri alınmasın diye form kategoriyi ve Sırayı
+// yüklediği değerle taşır (loadedCategoryKey, loadedSortOrder).
+describe("sitenin formu: kategori ve Sıra çifti panelin taşımasını geri almaz", () => {
+  const loaded = { priceMinor: 13000, priceMinorL: 0, isActive: true };
+  const input = (over: Row = {}) => ({
+    categoryKey: "espresso",
+    name: "Latte",
+    desc: "yeni açıklama",
+    priceMinor: 13000,
+    priceMinorL: 0,
+    hue: "cream",
+    image: "",
+    tags: [] as string[],
+    isActive: true,
+    sortOrder: 1,
+    ...over,
+  });
+  const moved = () =>
+    (fake.menu = fake.menu.map((r) =>
+      r.id === "mnu-0007" ? { ...r, categoryKey: "cold", sortOrder: 6 } : r,
+    ));
+
+  it("dokunulmayan çift UPDATE'e girmez: panelin taşıması yerinde kalır", async () => {
+    const { updateMenuItem } = await import("@/lib/admin/store");
+    moved();
+    const done = await updateMenuItem("mnu-0007", input() as never, loaded, {
+      categoryKey: "espresso",
+      sortOrder: 1,
+    });
+    expect(done).not.toBe("stale");
+    expect(fake.updates[0]!.text).not.toContain('"categoryKey"');
+    expect(fake.updates[0]!.text).not.toContain('"sortOrder"');
+    expect(fake.menu.find((r) => r.id === "mnu-0007")).toMatchObject({
+      categoryKey: "cold",
+      sortOrder: 6,
+      desc: "yeni açıklama",
+    });
+  });
+
+  it("formda kategori değiştirilmişse yalnız satır hâlâ yüklenen kategorideyse yazılır; değilse stale", async () => {
+    const { updateMenuItem } = await import("@/lib/admin/store");
+    moved();
+    const stale = await updateMenuItem(
+      "mnu-0007",
+      input({ categoryKey: "hot" }) as never,
+      loaded,
+      { categoryKey: "espresso", sortOrder: 1 },
+    );
+    expect(stale).toBe("stale");
+    expect(fake.menu.find((r) => r.id === "mnu-0007")).toMatchObject({
+      categoryKey: "cold",
+    });
+    expect(fake.updates[0]!.text).toContain('"categoryKey" = $');
+  });
+
+  it("taşıma yokken formun kategori değişikliği yazılır", async () => {
+    const { updateMenuItem } = await import("@/lib/admin/store");
+    const done = await updateMenuItem(
+      "mnu-0007",
+      input({ categoryKey: "hot", sortOrder: 3 }) as never,
+      loaded,
+      { categoryKey: "espresso", sortOrder: 1 },
+    );
+    expect(done).not.toBe("stale");
+    expect(fake.menu.find((r) => r.id === "mnu-0007")).toMatchObject({
+      categoryKey: "hot",
+      sortOrder: 3,
+    });
+  });
+
+  it("eski sekme (yüklenen yer yok) bugünkü gibi çifti yazar", async () => {
+    const { updateMenuItem } = await import("@/lib/admin/store");
+    moved();
+    await updateMenuItem("mnu-0007", input() as never, loaded);
+    expect(fake.menu.find((r) => r.id === "mnu-0007")).toMatchObject({
+      categoryKey: "espresso",
+      sortOrder: 1,
+    });
+  });
+
+  it("form alanları: okuma ve dokunma kuralı", async () => {
+    const g = await import("@/lib/admin/menu-sale-guard");
+    const fd = new FormData();
+    fd.set("loadedCategoryKey", "cold");
+    fd.set("loadedSortOrder", "5");
+    expect(g.readLoadedPlace(fd)).toEqual({
+      categoryKey: "cold",
+      sortOrder: 5,
+    });
+    fd.set("loadedSortOrder", "x");
+    expect(g.readLoadedPlace(fd)).toBeNull();
+    expect(
+      g
+        .loadedSaleInputs({ ...loaded, categoryKey: "cold", sortOrder: 5 })
+        .map((f) => f.name),
+    ).toEqual(
+      expect.arrayContaining(["loadedCategoryKey", "loadedSortOrder"]),
+    );
+    expect(g.loadedSaleInputs(loaded).map((f) => f.name)).not.toContain(
+      "loadedCategoryKey",
     );
   });
 });
