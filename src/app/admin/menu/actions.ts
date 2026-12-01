@@ -52,6 +52,10 @@ import {
   type BulkMenuOp,
   type MenuCategoryKey,
 } from "@/lib/admin/store";
+import {
+  alcoholRefusalMessage,
+  findAlcoholInChange,
+} from "@/lib/menu/alcohol-core";
 import { sameMenuAllergens, type MenuAllergen } from "@/lib/menu/allergens";
 import {
   isArchived,
@@ -277,6 +281,25 @@ function revalidateMenu() {
   revalidatePath("/");
 }
 
+/**
+ * The alcohol rule (LM-S4, `alcohol-core.ts`): a name or description that
+ * names an alcoholic product is refused under its field. On an edit only a
+ * field this save changes is read, so an old row is never locked by another
+ * field's edit.
+ */
+function alcoholRefusal(
+  input: Pick<ParsedMenuInput, "name" | "desc">,
+  previous: Pick<AdminMenuItem, "name" | "desc"> | null,
+): ActionResult | null {
+  const hit = findAlcoholInChange([
+    { field: "name", next: input.name, previous: previous?.name },
+    { field: "desc", next: input.desc, previous: previous?.desc },
+  ]);
+  if (!hit) return null;
+  const message = alcoholRefusalMessage("menu", hit.term);
+  return actionError(message, { [hit.field]: message });
+}
+
 export async function createMenuItemAction(
   _prev: ActionResult | null,
   formData: FormData,
@@ -285,6 +308,8 @@ export async function createMenuItemAction(
   const form = readMenuForm(formData);
   if (!form.ok) return form.result;
   const { input } = form;
+  const alcohol = alcoholRefusal(input, null);
+  if (alcohol) return alcohol;
   if (refusesNewDataImages([input.image], [])) {
     return actionError(NEW_DATA_IMAGE_REFUSAL, {
       image: NEW_DATA_IMAGE_REFUSAL,
@@ -334,6 +359,8 @@ export async function updateMenuItemAction(
   if (isArchived(previous) && input.isActive) {
     return actionError(ARCHIVED_REOPEN, { isActive: ARCHIVED_REOPEN });
   }
+  const alcohol = alcoholRefusal(input, previous);
+  if (alcohol) return alcohol;
   if (refusesNewDataImages([input.image], [previous.image])) {
     return actionError(NEW_DATA_IMAGE_REFUSAL, {
       image: NEW_DATA_IMAGE_REFUSAL,

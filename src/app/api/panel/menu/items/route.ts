@@ -46,6 +46,10 @@ import {
   signedKeyHeader,
   type SignedBy,
 } from "@/lib/panel/signed-callers";
+import {
+  alcoholRefusalMessage,
+  findAlcoholInChange,
+} from "@/lib/menu/alcohol-core";
 import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
 
 /**
@@ -56,7 +60,8 @@ import { isTaxRate, menuItemTaxRate } from "@/lib/utils/kdv";
  * `{requestId, actor, name, categoryKey, priceMinor, priceMinorL?,
  * taxRatePct?, onMenu?, desc?, branches?}`. In this order: the panel's key (LafPOS's
  * key: 403 once its signature is checked, the body never parsed, nothing
- * read), the body, the menu's items, the same name. An item with the same
+ * read), the body (an alcoholic name or description: 400 `invalid`,
+ * `field` `name` / `desc`, LM-S4), the menu's items, the same name. An item with the same
  * name (one taken off the menu, S4, does not count): 409 `{error:
  * "duplicate_name", item}`, or, when that item's
  * `create` audit row carries this `requestId`, 200 `{item, created: false}`
@@ -175,6 +180,20 @@ export async function POST(request: Request) {
   );
   if (!parsed.ok) return deny(400, "invalid", { field: parsed.field });
   const { create } = parsed;
+  // The app is rated 4+: an item named for alcohol is not opened (LM-S4,
+  // alcohol-core.ts). The same 400 `invalid` as any field the site refuses,
+  // under `name` or `desc` (the panel and the till know no new code); the
+  // `message` is the Turkish line the menu form shows. Before anything is read.
+  const alcohol = findAlcoholInChange([
+    { field: "name", next: create.name },
+    { field: "desc", next: create.desc },
+  ]);
+  if (alcohol) {
+    return deny(400, "invalid", {
+      field: alcohol.field,
+      message: alcoholRefusalMessage("menu", alcohol.term),
+    });
+  }
 
   let items: MenuItemPanelView[];
   try {

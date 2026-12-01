@@ -3,6 +3,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { sceneColumns } from "@/lib/backdrop/scene";
+import {
+  alcoholRefusalMessage,
+  findAlcoholInChange,
+} from "@/lib/menu/alcohol-core";
 import { menuAllergenWords, normalizeMenuAllergens } from "@/lib/menu/allergens";
 import {
   FOOD_LABEL_FIELDS,
@@ -534,6 +538,28 @@ function planRow(
     return refuse(messages, nameCell || existing?.name);
   }
   const d = checked.data;
+  // The alcohol rule (LM-S4, alcohol-core.ts): a name, description or brand
+  // the file sets to an alcoholic product's is refused for its row. The
+  // record is the stored product with the cells over it, so a field the
+  // file leaves alone equals the stored one and is not read: an old row is
+  // not locked by another column's change.
+  const alcohol = findAlcoholInChange([
+    { field: "name", next: d.name, previous: existing?.name },
+    { field: "desc", next: d.desc, previous: existing?.desc },
+    {
+      field: "brand",
+      next: d.brand,
+      previous: existing ? (existing.brand ?? "") : undefined,
+    },
+  ]);
+  if (alcohol) {
+    return refuse(
+      [
+        `${FIELD_LABEL[alcohol.field] ?? alcohol.field}: ${alcoholRefusalMessage("shop", alcohol.term)}`,
+      ],
+      d.name,
+    );
+  }
   const storedRate =
     existing && typeof existing.taxRatePct === "number"
       ? existing.taxRatePct

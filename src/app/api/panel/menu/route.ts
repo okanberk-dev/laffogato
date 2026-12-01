@@ -89,6 +89,10 @@ import {
 } from "@/lib/panel/menu-archive-core";
 import { findSameName, sortOrderAtEnd } from "@/lib/panel/menu-create-core";
 import { OPTION_MENU_ITEM_IDS } from "@/lib/mobile/customization";
+import {
+  alcoholRefusalMessage,
+  findAlcoholInChange,
+} from "@/lib/menu/alcohol-core";
 import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
 
 /**
@@ -115,7 +119,8 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  *
  * The name (29 Kas 2026): `name` renames the item, the panel's key only
  * (LafPOS 403 `{field:"name"}`), by the menu form's rule (trimmed, 1-120
- * characters) and the panel's open's same-name rule (menu-create-core
+ * characters), the alcohol rule (a new name that names an alcoholic product:
+ * 400 `{field:"name"}`, LM-S4) and the panel's open's same-name rule (menu-create-core
  * `findSameName`): another item already named so, 409 `{error:
  * "duplicate_name", item, same: {id, name}}`, nothing written. `expect.name`
  * guards it like the prices. The audit row carries the old name
@@ -487,6 +492,23 @@ export async function POST(request: Request) {
         { item: shape(view, branch, read.prices, read.content) },
         { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
       );
+    }
+    // A new name that names an alcoholic product: the app is rated 4+
+    // (LM-S4, alcohol-core.ts). Only a name this write changes is read, so
+    // a panel sending the stored name along with a price is not refused for
+    // an old item. The same 400 `invalid` `field: "name"` the name's own
+    // rule answers with; `message` is the Turkish line.
+    const alcohol =
+      fields.name === undefined
+        ? null
+        : findAlcoholInChange([
+            { field: "name", next: fields.name, previous: view.name },
+          ]);
+    if (alcohol) {
+      return deny(400, "invalid", {
+        field: "name",
+        message: alcoholRefusalMessage("menu", alcohol.term),
+      });
     }
     // An item taken off the menu (S4) opens only by "Menüye geri koy"
     // (`archived: false`): the panel's reopen is refused as such, LafPOS's
