@@ -33,6 +33,7 @@ const ALCOHOL_TERMS: readonly (readonly string[])[] = [
   ["viski"],
   ["whisky"],
   ["whiskey"],
+  ["whiskies"],
   ["votka"],
   ["vodka"],
   ["gin"],
@@ -66,9 +67,29 @@ const FOLD: Record<string, string> = {
   "â": "a",
   "î": "i",
   "û": "u",
+  // Accented Latin letters of brand and loan words ("Kahlúa", "Café"). Only
+  // the letters a menu realistically spells; anything else stays as it is.
+  "á": "a",
+  "à": "a",
+  "ä": "a",
+  "ã": "a",
+  "å": "a",
   "é": "e",
   "è": "e",
   "ê": "e",
+  "ë": "e",
+  "í": "i",
+  "ì": "i",
+  "ï": "i",
+  "ó": "o",
+  "ò": "o",
+  "ô": "o",
+  "õ": "o",
+  "ú": "u",
+  "ù": "u",
+  "ñ": "n",
+  "ý": "y",
+  "ÿ": "y",
 };
 
 /**
@@ -83,7 +104,7 @@ function foldForAlcohol(text: string): string {
   return text
     .normalize("NFC")
     .toLocaleLowerCase("tr")
-    .replace(/[ışçğöüâîûéèê]/g, (c) => FOLD[c] ?? c)
+    .replace(/[^\u0000-\u007f]/g, (c) => FOLD[c] ?? c)
     .replace(/(?<![0-9a-z])0[.,]0(?![0-9a-z])/g, "0x0");
 }
 
@@ -96,6 +117,8 @@ interface Word {
   start: number;
   end: number;
   phrase: number;
+  /** A bare "0" next to a percent sign ("%0 alkol", "0% alcohol"). */
+  zeroPct: boolean;
 }
 
 function wordsOf(folded: string): Word[] {
@@ -110,16 +133,37 @@ function wordsOf(folded: string): Word[] {
       phrase += 1;
       next += 1;
     }
-    out.push({ w: m[0], start, end: start + m[0].length, phrase });
+    const end = start + m[0].length;
+    const zeroPct =
+      m[0] === "0" && (folded[start - 1] === "%" || folded[end] === "%");
+    out.push({ w: m[0], start, end, phrase, zeroPct });
   }
   return out;
 }
 
-/** A word that says the product has no alcohol, right in front of the match. */
+/** A word that says the product has no alcohol, in front of the match. */
 const NEGATES_BEFORE = new Set(["alkolsuz", "virgin", "nonalcoholic", "0x0"]);
 
 /** The same, right after: "Bira 0.0", "Bira (alkolsüz)". */
 const NEGATES_AFTER = new Set(["alkolsuz", "0x0"]);
+
+/**
+ * How many words in front of the match a denial still reaches ("Alkolsüz
+ * kırmızı şarap", "Non-alcoholic Ginger Beer"): the denial and the match are
+ * one noun phrase. A conjunction between them ends it ("Alkolsüz kahve ve
+ * rom" still names rom).
+ */
+const NEGATES_REACH = 3;
+const PHRASE_JOINERS = new Set([
+  "ve",
+  "ile",
+  "veya",
+  "ama",
+  "and",
+  "with",
+  "or",
+  "but",
+]);
 
 /** "Alkol içermez", "alcohol free": the word is being denied, not offered. */
 const DENIED_AFTER = new Set([
@@ -132,58 +176,82 @@ const DENIED_AFTER = new Set([
   "free",
 ]);
 
-/** A syrup or flavouring in the same phrase ("Rom aromalı", "rum syrup"). */
-const FLAVOUR_PREFIXES = ["aroma", "flavo", "surup", "surub", "syrup"];
+/**
+ * A syrup or flavouring in the same phrase ("Rom aromalı", "rum syrup"). The
+ * words are listed with their suffixes, not matched by prefix: "aromatik" and
+ * "aromatic" describe a drink that really holds the spirit.
+ */
+const FLAVOUR_WORD =
+  /^(aroma(li|si|lar|lari|yla|ya)?|flavou?r(s|ed|ing)?|surup(lu|lar|lari|la)?|surub(u|a|un|unu|uyla|unda|undan)|syrups?)$/;
+
+/**
+ * What a listed word of four letters or fewer may carry: the Turkish suffixes
+ * a menu text puts on a product ("romlu", "romla", "birayla", "biraya",
+ * "biralar", "rakıyı", "birada") and, for the English words, the plural.
+ * Never a bare vowel, so "rom" is not "Roma" (the city), "bira" is not
+ * "biraz", "rum" is not "Rumeli", "gin" is not "ginger".
+ */
+const SHORT_SUFFIX =
+  /^(li|lu|la|le|yla|yle|ya|ye|yi|lar|ler|lari|leri|da|de|dan|den)$/;
+const ENGLISH_PLURAL = new Set(["rum", "gin", "wine", "beer"]);
+
+/** Listed words that take the short suffixes even though they are long. */
+const SUFFIXES_ONLY = new Set(["martini"]); // "Martinik" is not a martini.
+
+/**
+ * Words that start with the listed one but are not the product: "şarapsı"
+ * (winey) and "şarapsız" (without wine), tasting-note words of the coffee
+ * trade.
+ */
+const NOT_THE_PRODUCT: Record<string, RegExp> = {
+  sarap: /^(si|imsi|msi|siz)/,
+};
 
 /**
  * Whether a word of the text is the listed (last) word. A word of five
  * letters or more also takes a Turkish suffix ("viskili", "likörlü": the
- * rest of the word is anything); a shorter one only "-li" / "-lu" ("rom" is
- * not "Roma", "gin" is not "ginger", "bira" is not "biraz", "rum" is not
- * "Rumeli"). "alkolsüz" starts with "alkol" and is the negation itself.
+ * rest of the word is anything); a shorter one only the suffixes of
+ * `SHORT_SUFFIX`. "alkolsüz" starts with "alkol" and is the negation itself.
  */
 function matchesWord(word: string, term: string): boolean {
   if (word === term) return true;
   if (term === "alkol" && word.startsWith("alkolsuz")) return false;
-  if (term.length >= 5) return word.startsWith(term);
-  return word === `${term}li` || word === `${term}lu`;
+  if (!word.startsWith(term)) return false;
+  const rest = word.slice(term.length);
+  if (term.length >= 5 && !SUFFIXES_ONLY.has(term)) {
+    return !NOT_THE_PRODUCT[term]?.test(rest);
+  }
+  if (rest === "s" && ENGLISH_PLURAL.has(term)) return true;
+  return SHORT_SUFFIX.test(rest);
+}
+
+/** Whether word `k` says the product has no alcohol. */
+function negatesAt(words: readonly Word[], k: number): boolean {
+  const w = words[k];
+  if (NEGATES_BEFORE.has(w.w) || w.zeroPct) return true;
+  const prev = words[k - 1];
+  if (!prev || prev.phrase !== w.phrase) return false;
+  // "Non-alcoholic", "non alkollü": the word after "non" is the denial.
+  if (
+    prev.w === "non" &&
+    (w.w.startsWith("alcohol") || w.w.startsWith("alkol"))
+  ) {
+    return true;
+  }
+  // "Alcohol-free", "alkol free".
+  return w.w === "free" && (prev.w === "alcohol" || prev.w === "alkol");
 }
 
 /** Whether the match words[i..j] are said to be alcohol-free or a flavour. */
 function isDenied(words: readonly Word[], i: number, j: number): boolean {
-  const before = words[i - 1];
-  const before2 = words[i - 2];
   const after = words[j + 1];
   const phrase = words[i].phrase;
-  const sameBefore = before && before.phrase === phrase;
-  if (sameBefore && NEGATES_BEFORE.has(before.w)) return true;
-  // "Non-alcoholic" and "non alkollü" themselves: the word is the denial.
-  if (
-    sameBefore &&
-    before.w === "non" &&
-    (words[i].w.startsWith("alcohol") || words[i].w.startsWith("alkol"))
-  ) {
-    return true;
-  }
-  // "Non-alcoholic beer", "non alkollü bira".
-  if (
-    sameBefore &&
-    before2 &&
-    before2.phrase === phrase &&
-    before2.w === "non" &&
-    (before.w === "alcoholic" || before.w.startsWith("alkol"))
-  ) {
-    return true;
-  }
-  // "Alcohol-free beer".
-  if (
-    sameBefore &&
-    before.w === "free" &&
-    before2 &&
-    before2.phrase === phrase &&
-    (before2.w === "alcohol" || before2.w === "alkol")
-  ) {
-    return true;
+  // "Non-alcoholic" and "non alkollü" themselves: the match is the denial.
+  if (negatesAt(words, i)) return true;
+  // A denial in front, within reach and not past a conjunction.
+  for (let k = i - 1; k >= 0 && k >= i - NEGATES_REACH; k -= 1) {
+    if (words[k].phrase !== phrase || PHRASE_JOINERS.has(words[k].w)) break;
+    if (negatesAt(words, k)) return true;
   }
   if (after && after.phrase === phrase && NEGATES_AFTER.has(after.w)) {
     return true;
@@ -197,10 +265,7 @@ function isDenied(words: readonly Word[], i: number, j: number): boolean {
   ) {
     return true;
   }
-  return words.some(
-    (w) =>
-      w.phrase === phrase && FLAVOUR_PREFIXES.some((p) => w.w.startsWith(p)),
-  );
+  return words.some((w) => w.phrase === phrase && FLAVOUR_WORD.test(w.w));
 }
 
 /** The first alcohol word in one text, as the text spells it, or null. */
@@ -234,8 +299,9 @@ function termIn(text: string): string | null {
 /**
  * The first alcohol word among `texts` as it is written there ("Viskili",
  * "RUM"), or null when none names an alcoholic product. A word is not
- * counted when "alkolsüz", "non-alcoholic", "virgin" or "0.0" stands right in
- * front of it (or "0.0" / "alkolsüz" right after), when "alkol" is followed
+ * counted when "alkolsüz", "non-alcoholic", "virgin", "0.0" or "%0" stands
+ * in front of it in the same phrase, up to three words back and not past a
+ * conjunction (or "0.0" / "alkolsüz" right after), when "alkol" is followed
  * by "içermez" and the like, or when a flavouring word ("aroma", "aromalı",
  * "flavour", "şurup", "syrup") is in the same phrase.
  */

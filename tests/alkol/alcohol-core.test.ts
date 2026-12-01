@@ -51,6 +51,30 @@ describe("findAlcoholTerm: reddedilenler (eşleşen sözcük yazıldığı gibi 
     ["Irish Coffee", "Irish Coffee"],
     ["IRISH COFFEE", "IRISH COFFEE"],
     ["Alcoholic Ginger Beer", "Alcoholic"],
+    // "aromatik" / "aromatic" bir aroma ya da şurup sözü değildir
+    ["Aromatik Rom Latte", "Rom"],
+    ["Viskili aromatik kahve", "Viskili"],
+    ["Aromatic rum latte", "rum"],
+    ["Aromatik espresso ve votka", "votka"],
+    // Markanın kendi yazımı (aksanlı harf)
+    ["Kahlúa Latte", "Kahlúa"],
+    ["KAHLÚA", "KAHLÚA"],
+    // Kısa sözcüklerde araç, yönelme, çoğul ve bulunma ekleri
+    ["Romla tatlandırılmış", "Romla"],
+    ["Romla zenginleştirilmiş tiramisu", "Romla"],
+    ["Rakıyla", "Rakıyla"],
+    ["Birayla", "Birayla"],
+    ["Biraya", "Biraya"],
+    ["Biralar", "Biralar"],
+    ["Birada pişmiş", "Birada"],
+    ["beers", "beers"],
+    ["wines", "wines"],
+    ["Whiskies", "Whiskies"],
+    // Olumsuzlama bir bağlaçla kesilir
+    ["Alkolsüz kahve ve rom", "rom"],
+    ["Virgin latte with rum", "rum"],
+    // "alkolsüz" terimden çok uzakta
+    ["Alkolsüz bir akşam için bir kadeh şarap", "şarap"],
   ])("%s -> %s", (text, term) => {
     expect(findAlcoholTerm([text])).toBe(term);
   });
@@ -101,6 +125,11 @@ describe("findAlcoholTerm: geçenler", () => {
     "Alkolsüz Bira",
     "ALKOLSÜZ BİRA",
     "Alkolsüz şarap",
+    "Alkolsüz kırmızı şarap",
+    "Alkolsüz Ginger Beer",
+    "Non-alcoholic Ginger Beer",
+    "%0 alkol",
+    "0% alcohol beer",
     "Virgin Mojito",
     "Virgin Rum Punch",
     "Non-alcoholic Beer",
@@ -117,6 +146,14 @@ describe("findAlcoholTerm: geçenler", () => {
     "Whiskey flavored syrup",
     "Baileys şurubu",
     "Şarap aroması",
+    // Benzerlik ekleri ve komşu sözcükler
+    "Şarapsı asidite",
+    "Şarapımsı bir tat",
+    "Martinik",
+    "Martinique Roast",
+    "Romantik Latte",
+    "Rumba Rolls",
+    "Ginseng Latte",
     // Alkol yok diyen açıklama
     "Alkol içermez.",
     "Alkol içermeyen bir içecek",

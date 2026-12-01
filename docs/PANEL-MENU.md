@@ -587,10 +587,16 @@ mağazaya hiçbir yoldan yazılmaz (`src/lib/menu/alcohol-core.ts`).
   "Biraz", "Rumeli", "rakım" geçer; "viskili", "likörlü" yakalanır). Listede
   **olmayanlar:** amaretto, irish cream, mojito, marsala, "cin" (şurup ve
   alkolsüz içecek adları, "Çin", "cinnamon"). "Alkolsüz", "non-alcoholic",
-  "virgin" ya da "0.0" hemen önündeyse (ya da "0.0" / "alkolsüz" hemen
-  ardındansa), "alkol içermez" gibi bir inkârsa ve aynı ifadede aroma, aromalı,
-  flavour, şurup ya da syrup geçiyorsa eşleşme sayılmaz ("Alkolsüz bira",
-  "Virgin Mojito", "Rom aromalı şurup").
+  "virgin", "0.0" ya da "%0" aynı ifadede eşleşmeden en çok üç sözcük önce
+  geliyorsa ve arada "ve", "ile", "and", "with" gibi bir bağlaç yoksa (ya da
+  "0.0" / "alkolsüz" hemen ardındansa), "alkol içermez" gibi bir inkârsa ve
+  aynı ifadede aroma, aromalı, flavour, şurup ya da syrup (kendisi ve ekleriyle;
+  "aromatik" değil) geçiyorsa eşleşme sayılmaz ("Alkolsüz bira", "Alkolsüz
+  kırmızı şarap", "Virgin Mojito", "Rom aromalı şurup"; "Alkolsüz kahve ve rom"
+  yakalanır). Dört harf ve kısa sözcükler yalnız "-lı/-lu", "-la/-yla", "-ya",
+  "-lar", "-da/-dan" gibi ekleri ve İngilizce çoğul "s"yi alır ("Romla",
+  "Birayla", "beers" yakalanır; "Roma", "Biraz" geçer); "şarapsı", "şarapsız" ve
+  "Martinik" geçer. Aksanlı harfler düzleşir ("Kahlúa" yakalanır).
 - **Değişmeyenler:** okuma uçları, sitenin sayfaları, `/api/mobile/v1` ve
   `docs/API-MOBILE.md`; kasaya özel (sitede olmayan) ürünler.
 
