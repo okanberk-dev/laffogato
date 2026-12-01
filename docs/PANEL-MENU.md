@@ -31,8 +31,9 @@ değişince diğer yerlerden de değişsin"_.
   fire panelde kalır: **eşitlenmez** (iki tarafın adları bilerek farklı:
   site müşteriye Türkçe yazar, panel tedarik ve kasa adlarını kullanır).
   29 Kasım 2026'dan beri panel kalemin **adını** siteye yazabilir (aşağıda
-  "Kalemin adı"); kendiliğinden eşitleme yine yoktur, her ad değişikliği
-  paneldeki bir yöneticinin onayıyla gider. 30 Kasım 2026'dan beri okuma
+  "Kalemin adı"); 1 Aralık 2026'dan beri **kategoriyi** de (aşağıda
+  "Kalemin kategorisi"). Kendiliğinden eşitleme yine yoktur, her ad ya da
+  kategori değişikliği paneldeki bir yöneticinin onayıyla gider. 30 Kasım 2026'dan beri okuma
   açıklamayı, görselin adresini, alerjenleri, etiketleri ve etkin KDV
   oranını da verir (aşağıda "İçerik alanları"); panel bunları yazmaz.
 
@@ -145,7 +146,8 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
        { "key": "espresso", "label": "Espresso" }
      ],
      "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true,
-                 "name": true, "listed": true, "createBranches": true, "archive": true }
+                 "name": true, "listed": true, "createBranches": true, "archive": true,
+                 "category": true }
    }
    ```
 
@@ -183,6 +185,10 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    okunur, bayrağı ne derse desin (eski okuyucu onu sitenin menüden
    kaldırdığı kalem sayar). `writes.archive`: yazım `archived`'ı kabul eder.
    Aşağıda "Menüden kaldır".
+
+   1 Aralık 2026'dan beri (S5) `writes.category`: yazım var olan kalemin
+   `categoryKey`'ini de kabul eder (ve `expect.categoryKey`'i). Kalem
+   biçimi aynıdır; yalnız bayrak eklendi. Aşağıda "Kalemin kategorisi".
 
    Bütün kalemler, satışta olmayanlar da (panel bağlıyı gizlemek için onu da
    görmeli). `writes` yazma ucunun ilk sürümden sonra kabul ettiği isteğe
@@ -226,7 +232,7 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    | 400   | `{"error":"invalid","field"}`    | Alan kurala uymuyor ya da hiçbiri yok (`expect` bozuksa `field: "expect"`) |
    | 401   | `{"error":"unauthorized"}`       | İmza yok, yanlış ya da 5 dakikadan eski                                    |
    | 400   | `{"error":"invalid","field":"branch"}` | `branch` bozuk ya da sitenin bilmediği bir şube                      |
-   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL`, `branchPrice`, `name`, `listed` ya da `archived`); `field: "branch"`: anahtarın şubesi değil |
+   | 403   | `{"error":"forbidden","field"}`  | LafPOS'un anahtarıyla fiyat yazımı (`docs/LAFPOS.md`; `field`: `priceMinor`, `priceMinorL`, `branchPrice`, `name`, `categoryKey`, `listed` ya da `archived`); `field: "branch"`: anahtarın şubesi değil |
    | 404   | `{"error":"not_found"}`          | Kalem sitede yok (silinmiş)                                                |
    | 409   | `{"error":"single_size"}`        | Kalem tek boy, istek L fiyatı veriyor                                      |
    | 409   | `{"error":"stale","item":{...}}` | `expect` tutmuyor: alan sitede bu arada değişti; `item` güncel             |
@@ -235,6 +241,7 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    | 409   | `{"error":"archived","item":{...}}` | Panel menüden kaldırılmış kalemi `isActive: true` ile açmak istedi: önce `archived: false` (aşağıda "Menüden kaldır"); hiçbir şey yazılmadı |
    | 400 / 409 | `listed` hataları | Aşağıda "Kalemin şubeleri" › Yazım |
    | 400 / 409 | `archived` hataları | Aşağıda "Menüden kaldır" (geri koymada aynı ad: 409 `duplicate_name`) |
+   | 400 / 403 / 409 | `categoryKey` hataları | Aşağıda "Kalemin kategorisi" (bozuk ya da sitenin bilmediği anahtar: 400; kasanın anahtarı: 403; `expect` tutmuyor: 409 `stale`) |
    | 400 / 409 | `branchPrice` hataları | Aşağıda "Şube fiyatı" |
    | 413   | `{"error":"too_large"}`          | Gövde 4 KB'tan büyük                                                       |
    | 503   | `{"error":"not_configured"}`     | Anahtar yok                                                                |
@@ -535,6 +542,95 @@ POST https://laffogato.net/api/panel/menu
 
 Testler `tests/sube/menu-rename-route.test.ts` (uç ve çekirdek, veri katmanı
 taklit).
+
+## Kalemin kategorisi: panelden (1 Aralık 2026)
+
+S5'in kalanı. Panel kalemi açarken sitenin kategorisini seçebiliyordu
+("Kalem açma"), açılmış kalemin kategorisini ise değiştiremiyordu: yalnız
+sitenin kendi formu ya da toplu "Kategoriye taşı" taşırdı. Artık panel de
+taşır (panel tarafı, P10 kalanı ve M-E1 kategori, ayrı PR). Panel bu yolu
+yalnız okumada `writes.category` gördüyse önerir; bayrağı bilmeyen eski panel
+için hiçbir şey değişmez.
+
+```
+POST https://laffogato.net/api/panel/menu
+{"id":"mnu-0022","categoryKey":"ice-coffee","actor":"Selin","expect":{"categoryKey":"cold"}}
+```
+
+- **Aynı uç, yeni alan.** `categoryKey` öteki satış alanları gibi isteğe
+  bağlıdır; fiyat, durum ve adla aynı istekte de gelebilir (tek `UPDATE`).
+  Değer sitenin kategorilerinden biridir (okumadaki `categories`, sitenin
+  `MENU_CATEGORY_KEYS`'i; kırpılır). Bozuksa, boşsa, metin değilse ya da
+  sitenin bilmediği bir anahtarsa 400 `{"error":"invalid","field":
+  "categoryKey"}`. `branchPrice`, `listed` ya da `archived` ile birlikte
+  gelmez (ad kuralı: 400, `field` o alanın adı).
+- **Yalnız panelin anahtarı.** Kasanın anahtarı 403
+  `{"error":"forbidden","field":"categoryKey"}`; kalem okunmaz. Kategori her
+  şubenindir: site, uygulama ve bütün kasalar okur.
+- **Yalnız farklı kategori yazılır.** Kalem zaten o kategorideyse 200 ve
+  kalem olduğu gibi, hiçbir şey yazılmaz, olay kaydı yok (`expect`'e bakılmaz).
+- **`expect.categoryKey`** fiyatlardaki ve addaki gibi: sitedeki kategori
+  panelin gördüğünden başkaysa 409 `stale` (güncel kalemle); yazım eski
+  kategoriye koşulludur, arada başka biri taşıdıysa taşıma geri alınmaz
+  (yine 409 `stale`). Eski panel `expect` göndermezse yazım koşulsuzdur.
+- **Kalem kategorinin sonuna düşer.** Kategori içi sıra Sıra'dır
+  (`sortOrder`, menüde artan çizilir). Taşınan kalemin Sırası yeni
+  kategorideki en büyük Sıra + 1'dir (boş kategoride 0), yeni kalem açmadaki
+  kural (`sortOrderAtEnd`); menüden kaldırılmış kalemler de sayılır, geri
+  konan kalem bir başkasıyla çakışmasın diye. Kategori ve Sıra aynı
+  `UPDATE`'tedir: kalem hiçbir an yeni kategoride eski Sırayla durmaz. Eski
+  kategorinin sırasında boşluk kalır; menü Sıra'ya göre dizdiği için kimse
+  yeniden numaralanmaz.
+- **Menüden kaldırılmış kalem de taşınır** (ad yazımı gibi: "Menüden kaldır"
+  bölümünde fiyat ve ad yazımı kaldırılmış kalemde de geçer). Kalem
+  kaldırılmış kalır, menünün bayrağına dokunulmaz; "Menüye geri koy"unca yeni
+  kategoride döner. Aynı istekte `isActive: true` gelirse yine 409
+  `archived` ve hiçbir şey yazılmaz.
+- **Fiyat değildir:** kategori değişince fiyat listesi işareti
+  (`menuPricesChangedAt`) düşmez; fiyatla birlikte gelen istekte fiyatın
+  kuralı geçerlidir. Yazım `pub:menu`'yu düşürür (veri katmanında, ad yazımı
+  gibi): site ve `/masa` QR menüsü kalemi yeni kategoride hemen gösterir,
+  uygulamanın yanıtı CDN'de en çok 2 dakika eski kalır (yukarıda), panele
+  ping gider, kasaların menü işareti oynar ve kasalar menüyü yeniden
+  çeker (işaret kategoriyi de özetler). Olay kaydı `update`, `panel:<ad>`,
+  verisinde `categoryKey` ve `previousCategoryKey`.
+- **Uygulama sözleşmesi değişmez:** `/api/mobile/v1` aynı biçimde, yalnız
+  değer değişir (kalemin `categoryKey`'i, kalemin hangi kategorinin
+  listesinde durduğu, `optionGroups`). Geçmiş siparişler yeniden
+  hesaplanmaz: satırları yazıldıkları gibi durur. `docs/API-MOBILE.md`
+  değişmedi.
+
+**Uyarı: kategori kalemin seçeneklerini değiştirebilir.** Kod davranışı
+bugünkü gibi bırakıldı (bu iş onu değiştirmez), ama panelin onay penceresi
+bunu söylemelidir. Nedeni (`src/lib/mobile/customization.ts`
+`optionGroupsFor(categoryKey, name, id)`, uygulamanın menüsündeki
+`optionGroups`):
+
+| Kalem | Seçenek grupları |
+| --- | --- |
+| Kimliği ya da adı özel kuralı olan (`ITEM_OPTION_GROUPS_BY_ID`, `ITEM_OPTION_GROUPS`: Espresso, Americano, Türk kahvesi, Filtre kahve, Cold Brew, Buzlu Chai, Çay) | Kendi kuralı; özelleştirilebilir bir kategoriden ötekine taşınınca **değişmez** |
+| Başka her kalem (panelden açılanlar dahil) | **Kategorinin grupları:** `espresso` ve `ice-coffee` beşi (süt, kavurma, şeker, şurup, ekstra shot); `matcha` ve `frappe` süt, şeker, şurup; `hot` süt, şeker; `ice-tea` şeker; `smoothie`, `frozen`, `cold` hiçbiri; tabloda olmayan kategori her grubu korur |
+| Hangi kuralı olursa olsun, `dessert`, `snack` ya da `extras` kategorisine taşınan | **Seçenek yok:** uygulama özelleştirme ekranını çizmez, siparişte gelen seçenekler yok sayılır (sepetteki eski satır sade fiyatla satılır, `order-pricing.ts`) |
+
+Yani `smoothie`'ye taşınan bir süt latte'si uygulamada süt seçtirmeyi bırakır;
+`espresso`'ya taşınan bir smoothie beş grubu birden alır. Aynı kategoriden
+türeyen bir başka etki: kilometre taşının rastgele hediyesi yalnız içecek
+kategorilerinden ve `dessert`'ten çıkar (`GIFT_CATEGORIES`); `snack` ya da
+`extras`'a taşınan kalem hediye olamaz, oradan içeceğe taşınan olabilir. Seçenek
+kalemleri (Syrup, Extra Shot, Alternatif Süt; `OPTION_MENU_ITEM_IDS`) seçenek
+fiyatını kimliğiyle verir, kategorisine bakılmaz; taşınmaları seçenek
+fiyatlarını bozmaz. Bu davranışlar `tests/sube/menu-category-store.test.ts`'te
+kayıtlıdır.
+
+**Göç yok.** Yazılan `menu_items` sütunları zaten vardı (`categoryKey`,
+`sortOrder`). **Geri alma:** kodu geri almak yeter; yazılmış kategoriler
+kalır, panel aynı yazımla kalemi eski kategorisine geri taşır.
+
+Testler `tests/sube/menu-category-route.test.ts` (çekirdek, uç; veri katmanı
+taklit) ve `tests/sube/menu-category-store.test.ts` (store'un gerçek kodu
+bellekte bir tabloyla: tek `UPDATE`, koşullu yazım, `pub:menu`, web ve QR
+menüsünde yeni kategorinin sonu, uygulamanın menüsünün biçimi, seçenek
+grupları).
 
 ## Menüden kaldır (30 Kas 2026)
 
@@ -1035,9 +1131,11 @@ günceller; Kafe menüsü sayfası, son değişiklik girilen günden yeniyse
   kopyadır; iki depo da ona ulaşamaz. Fiyat değişince kasada elle
   güncellenir. Panelin aylık POS raporu ürünleri POS adıyla eşler
   (`pos_mappings`), bu bağlantıdan etkilenmez.
-- **Kalem silmek ve kategori.** Bilerek elle (yukarıda). Kalem açmak
+- **Kalem silmek.** Bilerek elle (yukarıda). Kalem açmak
   29 Kasım 2026'dan beri panelden de (yukarıda "Kalem açma"); ad da
-  (yukarıda "Kalemin adı").
+  (yukarıda "Kalemin adı"); 1 Aralık 2026'dan beri kategori de (yukarıda
+  "Kalemin kategorisi"). Kategorinin kendisini (yeni kategori, etiket,
+  sıra) panel yazmaz.
 - **Boy boy satış durumu.** Sitede yok; eklenmesi uygulama sözleşmesini
   (`docs/API-MOBILE.md`) değiştirir. Şubeye göre Satışta / Tükendi
   (yukarıda "Şube") ve şubeye göre fiyat (yukarıda "Şube fiyatı") var.

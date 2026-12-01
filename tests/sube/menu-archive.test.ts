@@ -306,6 +306,7 @@ describe("yazımın ayrıştırması ve okumanın biçimi", () => {
       listed: true,
       createBranches: true,
       archive: true,
+      category: true,
     });
   });
 

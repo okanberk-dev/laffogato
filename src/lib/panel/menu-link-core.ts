@@ -88,7 +88,10 @@ export const PANEL_MENU_NAME_MAX = 120;
  * after a read that carried them. `archive` (S4, M-C1, 30 Kas 2026): the
  * panel may take an item off the menu at every branch or put it back
  * (`{id, archived, actor}`, menu-archive-core.ts); P10 offers "Menüden
- * kaldır" only after a read that carried it.
+ * kaldır" only after a read that carried it. `category` (S5, 1 Ara 2026):
+ * the panel may move an existing item to another of the site's categories
+ * (`categoryKey`, `expect.categoryKey`); it offers that only after a read
+ * that carried it.
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
@@ -99,6 +102,7 @@ export const PANEL_MENU_WRITES = {
   listed: true,
   createBranches: true,
   archive: true,
+  category: true,
 } as const;
 
 /**
@@ -361,6 +365,9 @@ const expectSchema = z
     name: z.string().max(500).optional(),
     // S3b: whether the branch listed the item when the writer read it.
     listed: z.boolean().optional(),
+    // S5: the category the writer read; any key it held, so one the site
+    // dropped since is a 409 `stale`, not a 400.
+    categoryKey: z.string().max(200).optional(),
   })
   .strict();
 
@@ -369,8 +376,8 @@ const nameSchema = z.string().trim().min(1).max(PANEL_MENU_NAME_MAX);
 
 /**
  * A write from the panel. Every field but `id` and `actor` is optional and
- * at least one of the four sale fields (the two prices, the state, the
- * name) must be there; what is absent is
+ * at least one of the five sale fields (the two prices, the state, the
+ * name, the category) must be there; what is absent is
  * left as it is. The rules are the menu form's
  * (src/lib/admin/menu-item-schema.ts): whole kuruş, an M price above zero
  * (0 ₺ is a free cup, CAT-05), an L price of 0 for a single-size item, the
@@ -388,6 +395,10 @@ const nameSchema = z.string().trim().min(1).max(PANEL_MENU_NAME_MAX);
  * Or, alone too (S4, M-C1, 30 Kas 2026), `archived`: the item off the menu
  * at every branch (true) or back on it (false; menu-archive-core.ts). An
  * `expect` beside it is read by nothing: the write is "make it so".
+ *
+ * `categoryKey` (S5, 1 Ara 2026) is a sale field like the name: it comes
+ * with the prices and the state in one write, `expect.categoryKey` guards
+ * it, and not with `branchPrice`, `listed` or `archived`.
  */
 export const panelMenuChangeSchema = z
   .object({
@@ -396,6 +407,9 @@ export const panelMenuChangeSchema = z
     priceMinorL: money(0).optional(),
     isActive: z.boolean().optional(),
     name: nameSchema.optional(),
+    // S5: the shape here; that it is one of the site's categories is
+    // `parsePanelMenuChange`'s, which gets the site's keys.
+    categoryKey: z.string().trim().min(1).max(64).optional(),
     actor: z.string().trim().min(1).max(PANEL_MENU_ACTOR_MAX),
     expect: expectSchema.optional(),
     branchPrice: z.unknown().optional(),
@@ -418,19 +432,25 @@ export type PanelMenuChange = Omit<
  * till; LafPOS takes it from the menu as before).
  */
 export type PanelMenuSaleFields = Partial<
-  Pick<PanelMenuItem, "priceMinor" | "priceMinorL" | "isActive" | "name">
+  Pick<
+    PanelMenuItem,
+    "priceMinor" | "priceMinorL" | "isActive" | "name" | "categoryKey"
+  >
 >;
 
 /** The stored item's fields a change is compared with. */
 type SaleView = Pick<
   PanelMenuItem,
-  "priceMinor" | "priceMinorL" | "isActive" | "name"
+  "priceMinor" | "priceMinorL" | "isActive" | "name" | "categoryKey"
 >;
 
 /**
  * Parses a write's raw JSON. On a refusal, the first field that broke a
  * rule (or "body" for a body that is not an object, "fields" when none of
- * the four is there): the panel shows which one. A `branchPrice` comes
+ * the five is there): the panel shows which one. `categoryKeys`, the
+ * site's categories (S5): a `categoryKey` outside them is "categoryKey"
+ * (checked before anything else is: the field itself is broken); without
+ * them only its shape is. A `branchPrice` comes
  * alone: with a sale field "branchPrice" (a branch's price is not the
  * item's), with `expect` "expect" (it guards the item's own fields; the
  * panel then tries once without it); a broken one names its key
@@ -441,6 +461,7 @@ type SaleView = Pick<
  */
 export function parsePanelMenuChange(
   raw: unknown,
+  categoryKeys?: readonly string[],
 ): { ok: true; change: PanelMenuChange } | { ok: false; field: string } {
   const parsed = panelMenuChangeSchema.safeParse(raw);
   if (!parsed.success) {
@@ -448,6 +469,13 @@ export function parsePanelMenuChange(
     return { ok: false, field: typeof path === "string" ? path : "body" };
   }
   const { branchPrice, ...c } = parsed.data;
+  if (
+    c.categoryKey !== undefined &&
+    categoryKeys !== undefined &&
+    !categoryKeys.includes(c.categoryKey)
+  ) {
+    return { ok: false, field: "categoryKey" };
+  }
   if (c.archived !== undefined) {
     if (
       branchPrice !== undefined ||
@@ -455,7 +483,8 @@ export function parsePanelMenuChange(
       c.priceMinor !== undefined ||
       c.priceMinorL !== undefined ||
       c.isActive !== undefined ||
-      c.name !== undefined
+      c.name !== undefined ||
+      c.categoryKey !== undefined
     ) {
       return { ok: false, field: "archived" };
     }
@@ -467,7 +496,8 @@ export function parsePanelMenuChange(
       c.priceMinor !== undefined ||
       c.priceMinorL !== undefined ||
       c.isActive !== undefined ||
-      c.name !== undefined
+      c.name !== undefined ||
+      c.categoryKey !== undefined
     ) {
       return { ok: false, field: "listed" };
     }
@@ -478,7 +508,8 @@ export function parsePanelMenuChange(
       c.priceMinor !== undefined ||
       c.priceMinorL !== undefined ||
       c.isActive !== undefined ||
-      c.name !== undefined
+      c.name !== undefined ||
+      c.categoryKey !== undefined
     ) {
       return { ok: false, field: "branchPrice" };
     }
@@ -491,7 +522,8 @@ export function parsePanelMenuChange(
     c.priceMinor === undefined &&
     c.priceMinorL === undefined &&
     c.isActive === undefined &&
-    c.name === undefined
+    c.name === undefined &&
+    c.categoryKey === undefined
   ) {
     return { ok: false, field: "fields" };
   }
@@ -505,6 +537,7 @@ export function saleFieldsOf(change: PanelMenuChange): PanelMenuSaleFields {
   if (change.priceMinorL !== undefined) out.priceMinorL = change.priceMinorL;
   if (change.isActive !== undefined) out.isActive = change.isActive;
   if (change.name !== undefined) out.name = change.name;
+  if (change.categoryKey !== undefined) out.categoryKey = change.categoryKey;
   return out;
 }
 
@@ -536,6 +569,13 @@ export function changedSaleFields(
   // Exactly as typed (trimmed): "Iced latte" → "Iced Latte" is a change.
   if (wanted.name !== undefined && wanted.name !== current.name) {
     out.name = wanted.name;
+  }
+  // S5: a key as the site stores it; the same key is no move.
+  if (
+    wanted.categoryKey !== undefined &&
+    wanted.categoryKey !== current.categoryKey
+  ) {
+    out.categoryKey = wanted.categoryKey;
   }
   return out;
 }
@@ -583,6 +623,13 @@ export function staleSaleFields(
   ) {
     out.push("name");
   }
+  if (
+    fields.categoryKey !== undefined &&
+    expected.categoryKey !== undefined &&
+    expected.categoryKey !== current.categoryKey
+  ) {
+    out.push("categoryKey");
+  }
   return out;
 }
 
@@ -613,6 +660,9 @@ export function saleWriteGuard(
   }
   if (fields.name !== undefined && expected.name !== undefined) {
     out.name = current.name;
+  }
+  if (fields.categoryKey !== undefined && expected.categoryKey !== undefined) {
+    out.categoryKey = current.categoryKey;
   }
   return Object.keys(out).length > 0 ? out : null;
 }

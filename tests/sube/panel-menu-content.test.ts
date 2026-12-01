@@ -357,6 +357,8 @@ describe("POST /api/panel/menu: yazım yeni alan almaz", () => {
       createBranches: true,
       // Menüden kaldır (S4, tests/sube/menu-archive.test.ts).
       archive: true,
+      // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
+      category: true,
     });
     for (const field of ["taxRatePct", "image", "desc", "allergens", "tags"]) {
       expect(PANEL_MENU_WRITES).not.toHaveProperty(field);
