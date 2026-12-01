@@ -422,6 +422,7 @@ hariç - belge onları "henüz yok, 404 beklenir" diye yazıyor, uygulama 404'ü
 | 🟡 | `ensureSchemaFresh` başarısız kontrolü örnek ömrü boyunca hatırlıyordu: soğuk başlangıçtaki tek bağlantı hatası, o deploy'un migration'larını uygulatmıyordu | 30 sn sonra yeniden dener (her sorguda değil) | `db-schema-freshness-retry` |
 | 🟢 | lafmobil: RN 0.86 Jest preset'i native animasyon sürücüsünü taklit etmiyordu; bildirim (toast) bekleyen her test ekranı çökertiyordu (temiz kurulumda en az 21 test) | Testlerde JS sürücüsü; Reduce Motion'da yükleme noktaları ilk karede donmuş pozda | lafmobil `feedback.test` |
 | 🟡 | Uygulamadan hesap silmede giriş kimliği yalnız satırdaki `customers."supabaseUserId"`'dan okunuyordu; sütun boşsa `deleteSupabaseIdentity('')` 'skipped' dönüyor ve üyenin e-postası ile adı Supabase'de kalıyordu (KVKK), oysa istek kimliği doğrulanmış bir taşıyıcıdan geliyordu (LM-S5) | **Kapandı (2 Ara 2026):** `deleteMe` `bearerIdentityId` alır (yalnız `DELETE /me` verir: `requireMobileCustomer` → `supabaseUserId`). Satırda bağ doluysa satırınki silinir (eskisi gibi; taşıyıcınınkinden farklıysa yalnız o, adressiz ve kimliksiz bir uyarıyla: ikisini birden silmek geri alınamaz ve kaydı olmayan kimliği kapanan satır reddedemez); boşsa taşıyıcınınki silinir. Satır bağsızken kimlik silinemezse (anahtar yok ya da Supabase reddetti) kapanan satır taşıyıcının kimliğini `supabaseUserId` olarak taşır: yazım satırı anonimleştiren aynı `UPDATE`'tedir (sonradan yazmak, aynı belirteçle yeni üyelik ve hoş geldin kuponu açılabilen bir pencere bırakırdı) ve `ensureCustomerForSupabaseUser` kimliği `identityRevoked` ile reddeder; kimlik silinse de kapanan satırda kalır (bağlı satırdaki gibi; silinmiş kullanıcının kimliği hiçbir girişi reddetmez, geri almak ise aynı belirteçle ikinci bir `DELETE` ya da 60 sn'lik belirteç önbelleğindeki uçuşta bir istek için kapanan satırın kimliği reddetmediği bir pencere açardı; inceleme bulgusu). Okunamayan ya da bulunamayan satır (ilk silme satırı anonimleştirdikten sonra gelen ikinci istek) bağsız sayılmaz: kimlik adlandırılmaz, silinmez, satıra yazılmaz (tahmin yok) Yanıt biçimi ve `identity` değerleri aynı, bazı `skipped` artık `deleted`; panelin "Hesabı sil"i taşıyıcı vermez, değişmedi. Panel yolu için açık iş "Açık"ta | `tests/hesap-silme/delete-me-identity.test.ts` (`npm run test:hesap-silme`, CI'da değil) |
+| 🟢 | `audit-logs` imha kuralı 10 × 366 günü `createdAt`'ten sayıyordu, takvim yılının bitişinden değil (TTK m.82/6, VUK m.253; PR #196 incelemesinden). Bugün hiçbir satıra değmiyordu (en eski satır 2026; kural ilk kez 2036'da işler) | Kural `years: 10` + `fromYearEnd`: kesim, şimdiki İstanbul yılının 10 yıl öncesinin 1 Ocak 00:00'ı (İstanbul; UTC'de önceki günün 21:00'ı). Y yılında yazılan satır Y+10 yılının sonuna dek tutulur, Y+11'in 1 Ocak 00:00'ından (İstanbul) itibaren imhaya uygundur: en az 10, en çok yaklaşık 11 yıl. Saf hesap `src/lib/retention-core.ts`; rapor, imha ve diğer kurallar (`days`) aynı `cutoffFor`'dan geçer, değişmedi. Göç yok: tetikleyici (`20261019170000`) yalnız on yıldan genç satırı reddeder, yeni kesim ondan hep sonradır. `basis` cümlesi ve hukuk metni değişmedi (aşağıda "Açık") | `tests/imha/imha.test.ts` (`npm run test:imha`; CI'da değil) |
 
 ### Açık
 
@@ -442,9 +443,11 @@ davranış.
 PR #196'nın incelemesinde bulunan, önceden var olan ve orada düzeltilmeyenler
 (21 Eki 2026):
 
-- 🟢 `audit-logs` imha kuralı 10 × 366 günü `createdAt`'ten sayıyor, takvim
-  yılının bitişinden değil (TTK m.82/6). Bugün hiçbir satıra değmiyor (en eski
-  satır 2026); kural ilk kez 2036'da işler.
+- 🟢 Yayımlanmış Veri Saklama ve İmha Politikası olay kaydı için "İşlemin gerçekleştiği tarihten itibaren 10 yıl" der; kural ise TTK m.82/6'ya
+  göre kaydın yapıldığı takvim yılının bitiminden sayar (kayıt en az 10, en çok yaklaşık 11 yıl tutulur; hiçbir kayıt 10 yıldan önce gitmez, yani
+  söz bozulmaz). Cümleyi "takvim yılının bitiminden itibaren 10 yıl" diye düzeltmek bir hukuk revizyonudur (`LEGAL_UPDATED`'ı taşır, avukat
+  okuması gerekir) ve **operatörün kararıdır**; kod bunu beklemeden doğru sayar, `basis` cümlesi ve hukuk metni bu PR'da değişmedi. (Olay kaydı
+  imhası 2037'den önce hiçbir satıra değmez.)
 - ~~🟢 Hukuk metinleri damga hareketlerinin bildirimler ekranında göründüğünü
   söylüyor~~ **Düzeltildi (22 Eki 2026):** KVKK §12, §20 ve Açık Rıza §13
   ekranın gösterdiğini söylüyor (sipariş durumu, ödülün hazır olması,

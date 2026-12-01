@@ -615,7 +615,7 @@ minimizasyonu ihlaliydi (KVKK m.4/2-d).
 | `campaign_email_sends` | `createdAt` | **3 yıl**  | Ticari İletişim Yönetmeliği - gönderim kaydı için **asgari** süre                                                          |
 | `customer_consents`    | (fonksiyon) | **3 yıl**  | "onayın geçerliliğinin sona erdiği tarihten itibaren 3 yıl; ... ret kaydı ... bu süre boyunca" - aşağıya bak               |
 | `email_suppressions`   | `updatedAt` | **3 yıl**  | Ticari ileti gönderim kaydı ("kayıt tarihinden itibaren 3 yıl"); son bounce/şikâyetten sayılır                            |
-| `audit_logs`           | `createdAt` | **10 yıl** | "İşlemin gerçekleştiği tarihten itibaren 10 yıl… (append-only)" - **asgari**                                               |
+| `audit_logs`           | `createdAt` | **10 yıl, yıl sonundan** | "İşlemin gerçekleştiği tarihten itibaren 10 yıl… (append-only)" - **asgari**; TTK m.82/6: süre kaydın takvim yılının bitiminden başlar, Y yılı satırı Y+11'in 1 Ocak 00:00'ından (İstanbul) itibaren imhaya uygundur (en az 10, en çok ~11 yıl) |
 | `legal_override_history` | `archivedAt` | **11 yıl** | "Sözleşmenin ifasından itibaren 10 yıl…" (Mesafeli satış onay kaydı); ifa arşivden sonra gelir, fazladan yıl onu karşılar |
 | `legal_doc_versions`   | (fonksiyon) | **11 yıl** | Aynı dayanak; metne atıf yapan en yeni onaydan sayılır, belgenin en yeni metni hiç silinmez - aşağıya bak                  |
 | `counter_tokens`       | `expiresAt` | **1 gün**  | Jeton süresinin dolmasına bağlı otomatik imha; kalıcı kayıt `loyalty_stamps`'tir                                           |
@@ -627,13 +627,21 @@ Süreler **politikadan okunur, uydurulmaz**: `src/lib/retention.ts` içindeki
 her kural, geldiği cümleyi `basis` alanında taşır ve
 `tests/mobile-retention.test.ts` o cümle `src/lib/legal/content.ts`'ten
 kaybolduğunda kırılır. Asgari (zorunlu) sürelerde yıl **366 gün** sayılır -
-10 yıllık bir kayıt artık yıllar yüzünden bir gün erken imha edilemez.
+10 yıllık bir kayıt artık yıllar yüzünden bir gün erken imha edilemez. İstisna
+`audit-logs`: süre TTK m.82/6 gibi **takvim yılının bitiminden** sayılır
+(`fromYearEnd`; `src/lib/retention-core.ts`). Kesim, şimdiki İstanbul yılının
+10 yıl öncesinin 1 Ocak 00:00'ıdır (İstanbul saati; `createdAt` UTC metnidir,
+yani önceki günün 21:00Z'si); örnek: 2026'da yazılan satır 31 Aralık 2036
+23:59:59'a (İstanbul) dek tutulur, 1 Ocak 2037 00:00'dan itibaren uygundur.
+Testi `npm run test:imha`. Yayımlanmış cümle ("İşlemin gerçekleştiği tarihten
+itibaren 10 yıl") günden sayar; "takvim yılının bitiminden" diye düzeltmek
+bir hukuk revizyonudur ve operatörün kararıdır (`docs/AUDIT.md` §8 "Açık").
 
 `audit_logs` veritabanında da append-only'dir
 (`20261019170000_audit_logs_append_only.sql`): UPDATE ve TRUNCATE P0001 ile
 reddedilir, DELETE yalnız `createdAt`'i yazılı ve on yıldan eski satırda
-geçer. İmha 10 × 366 gün bekler, yani her zaman tetikleyicinin sınırından
-sonra keser. Olay kaydından elle satır silmek ya da düzeltmek artık hata
+geçer. İmha takvim yılının bitiminden 10 yıl bekler (yukarıda), yani her
+zaman tetikleyicinin sınırından sonra keser (kesim hiçbir an tetikleyicinin "şimdi eksi 10 yıl" sınırından ileride değildir; `tests/imha`). Olay kaydından elle satır silmek ya da düzeltmek artık hata
 verir; tetikleyici uygulamayı ve kazaları durdurur, tablo sahibini değil
 (`alter table ... disable trigger` sahibin elindedir).
 

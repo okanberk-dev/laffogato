@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.2.4 (2 Aralık 2026)
+
+- Yönetim panelinin olay kaydı 10 yıl, kaydın yapıldığı yılın sonundan itibaren saklanır (TTK m.82/6) (#329).
+
 ## 0.2.3 (2 Aralık 2026)
 
 - Uygulamadan hesabını silen üyenin giriş kimliği, hesap kimliğe bağlı görünmese de silinir (#328).

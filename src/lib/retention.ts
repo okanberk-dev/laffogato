@@ -2,6 +2,7 @@ import "server-only";
 
 import { safeAudit } from "@/lib/admin/audit";
 import { getDb, TABLES } from "@/lib/db";
+import { retentionCutoff, type RetentionPeriod } from "@/lib/retention-core";
 
 /**
  * Periodic destruction (KVKK m.7 / Silme, Yok Etme veya Anonim Hale Getirme
@@ -22,9 +23,10 @@ import { getDb, TABLES } from "@/lib/db";
  *      carries the sentence it comes from, and `tests/mobile-retention.test.ts`
  *      fails if that sentence is no longer in `src/lib/legal/content.ts`.
  *   2. **Never destroy early.** Where the policy sets a MANDATORY minimum
- *      (10 years of audit log, 3 years of commercial-mail send records) the
- *      year is counted as 366 days, so a decade of leap years cannot round a
- *      record out of existence a day before it is allowed to go.
+ *      (3 years of commercial-mail send records) the year is counted as 366
+ *      days, so leap years cannot round a record out of existence a day
+ *      before it is allowed to go. The 10 years of audit log are counted the
+ *      way TTK m.82/6 does, from the end of the record's calendar year.
  *
  * Where the policy states a CEILING rather than a minimum, the sweep may be
  * shorter - minimisation requires it. `auth_attempts` is the case: the policy
@@ -41,12 +43,12 @@ import { getDb, TABLES } from "@/lib/db";
 /** A mandatory-minimum year, rounded up so leap days can never shorten it. */
 const YEAR_DAYS = 366;
 
-const DAY_MS = 86_400_000;
-
-/** The köşk's clock: Türkiye keeps UTC+3 all year (CLAUDE.md rule 22). */
-const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
-
-export interface RetentionRule {
+/**
+ * A rule's period is either `days` (`now - days`) or, for a record the law
+ * counts from the end of its calendar year, `years` + `fromYearEnd`
+ * (src/lib/retention-core.ts; used by `audit-logs`).
+ */
+export type RetentionRule = RetentionPeriod & {
   /** Stable id - used by the report and by the test that locks the periods. */
   id: string;
   table: string;
@@ -54,8 +56,6 @@ export interface RetentionRule {
   column: string;
   /** Primary key, so a destruction can be counted without reading the row. */
   idColumn: string;
-  /** How long a row may live. */
-  days: number;
   /**
    * The published sentence this period comes from. Must still appear in
    * `src/lib/legal/content.ts`, verbatim.
@@ -91,7 +91,7 @@ export interface RetentionRule {
    * it; the destruction record names the method (`destructionRecord`).
    */
   clears?: true;
-}
+};
 
 export const RETENTION_RULES: readonly RetentionRule[] = [
   {
@@ -177,13 +177,27 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     table: TABLES.auditLogs,
     column: "createdAt",
     idColumn: "id",
-    days: 10 * YEAR_DAYS,
+    years: 10,
+    fromYearEnd: true,
     basis:
       "İşlemin gerçekleştiği tarihten itibaren 10 yıl. Kayıtlar değiştirilemez (append-only) olarak tutulur.",
     note:
       "A MINIMUM, and the table is append-only: this rule exists so the " +
-      "decade eventually ends, not so the log can be trimmed. Today it " +
-      "matches nothing - the oldest row is months old - and that is correct.",
+      "decade eventually ends, not so the log can be trimmed. TTK m.82/6 " +
+      "(and VUK m.253) start a bookkeeping retention period at the END of " +
+      "the calendar year the record was made in, so a row made in year Y is " +
+      "kept through 31 December of Y + 10 and may go from 1 January of " +
+      "Y + 11, 00:00 on the köşk's clock (`fromYearEnd`; the cutoff is that " +
+      "1 January ten years back, not now minus 3660 days). A row is " +
+      "therefore kept between ten and eleven years, never less than ten. " +
+      "The published sentence says 'İşlemin gerçekleştiği tarihten itibaren " +
+      "10 yıl', which counts from the day: saying 'takvim yılının " +
+      "bitiminden itibaren' there is a legal revision (LEGAL_UPDATED), the " +
+      "operator's call (docs/AUDIT.md), so the sentence is untouched. The " +
+      "database trigger (20261019170000) refuses a row younger than ten " +
+      "years and so never stands in this cutoff's way. Today it matches " +
+      "nothing - the oldest row is from 2026, the rule first bites on " +
+      "1 January 2037 - and that is correct.",
   },
   {
     id: "legal-override-history",
@@ -422,16 +436,9 @@ export interface RetentionReport {
   recorded: boolean;
 }
 
-/** An instant on the köşk's clock: "2026-10-21T01:30:00.000+03:00". */
-function istanbulIso(ms: number): string {
-  return new Date(ms + ISTANBUL_OFFSET_MS)
-    .toISOString()
-    .replace(/Z$/, "+03:00");
-}
-
-function cutoffFor(rule: RetentionRule, now: Date): string {
-  const at = now.getTime() - rule.days * DAY_MS;
-  return rule.istanbulDay ? istanbulIso(at) : new Date(at).toISOString();
+/** The cutoff a rule runs with (report, rpc and plain paths alike). */
+export function cutoffFor(rule: RetentionRule, now: Date): string {
+  return retentionCutoff(rule, now);
 }
 
 /**
