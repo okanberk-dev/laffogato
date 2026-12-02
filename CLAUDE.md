@@ -421,6 +421,34 @@ ve `franchise.concept`).
   Politika franchise başvurusunu henüz adıyla anmaz: anılması bir hukuk
   revizyonudur (`LEGAL_UPDATED`), operatörün kararı.
 
+## Uygulama karşılama sayfası (2 Aralık 2026, LM-S1)
+
+**`/uygulama`** (`src/app/uygulama/page.tsx`, gövdesi `app-landing.tsx`,
+kopyala düğmesi `invite-code-copy.tsx`, stili `src/styles/pages.css` "The app
+page"): sayfa açılışı ve mağaza düğmeleri (`AppStoreLinks`; Play adresi yoksa
+Play düğmesi çizilmez), altında anasayfanın uygulama bölümü (`app-block.tsx`;
+anasayfadan çıkarıldı, ikisi aynı bileşeni çizer: masadan sipariş ve kurye
+satırları panel anahtarlarına, damga hedefi ve gel-al süresi panele uyar).
+Uygulamanın davet ekranı bağlantıyı **`/uygulama?davet=<KOD>`** olarak
+paylaşacak (uygulama tarafı ayrı PR).
+
+- **`?davet=`** sunucuda `normalizeInviteCode` + `isInviteCodeShape` ile
+  okunur (`inviteCodeFromParam`; `laf-abc12` `LAF-ABC12` olur). Geçerliyse
+  sayfanın başında kod, kopyala düğmesi ve üç adım (indir, üye ol, kodu
+  uygulamada gir: Profil › "Arkadaşını davet et" › "Davet kodun mu var?" ›
+  "Kodu kullan"); geçersiz ya da boşsa blok çizilmez, hata gösterilmez. Kod
+  hiçbir yerde aranmaz, yazılmaz, loglanmaz; başlığa, metadata'ya, OG
+  kartına, kanonik adrese girmez (`referrer: no-referrer` kodu mağaza
+  tıklamasıyla taşınmaz).
+- **Ödül cümlesi sözleşmeyi aşmaz:** davet edilenin ürün tutarı en az
+  `INVITE_MIN_ORDER_MINOR` olan ilk ödenmiş kafe siparişinde ikisine de birer
+  ücretsiz içecek; kurye ücreti ve mağaza siparişi sayılmaz (Ödül Programı
+  Kuralları madde 17). Tutar sabitten gelir, sayfada elle yazılı sayı yok.
+- **Dizine açılmaz** (Güvenlik 15, Semrush verisi yok): `noindex`, sitemap'te
+  yok. AASA `/uygulama`'yı iddia etmez (eski derlemeler o yolu tanımaz;
+  uygulama ele alınca sürüm kapısıyla eklenir). `/uygulama/dogrula` ayrı
+  yoldur, dokunulmadı. Footer'ın Üyelik sütununda "Uygulama" bağlantısı var.
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**

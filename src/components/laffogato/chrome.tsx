@@ -1188,6 +1188,9 @@ export function Footer({ navigate, settings }: FooterProps) {
             ))}
           </FooterColumn>
           <FooterColumn title="Üyelik">
+            <li>
+              <a href="/uygulama">Uygulama</a>
+            </li>
             {APP_STORE_URL ? (
               <li>
                 <a

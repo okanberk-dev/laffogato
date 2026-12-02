@@ -1451,3 +1451,98 @@
 .franchise-done .btn {
   margin-top: 8px;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   The app page (/uygulama, 2 Ara 2026; app-landing.tsx). The opener is
+   the shared page opener with the store buttons under its paragraph;
+   the sections under it are the home page's app block (home.css). Only
+   the friend's invite code is new: on white, the code on a band ticket
+   beside three ruled steps; on a phone the ticket, then the steps.
+   ───────────────────────────────────────────────────────────── */
+.app-landing-store {
+  margin-top: 8px;
+}
+.invite-landing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(32px, 6vw, 96px);
+  row-gap: 32px;
+  align-items: start;
+}
+.invite-landing-copy {
+  display: grid;
+  gap: 16px;
+  justify-items: stretch;
+}
+.invite-landing-copy .t-display,
+.invite-landing-copy .t-body,
+.invite-landing-copy .t-label {
+  margin: 0;
+}
+/* The ticket: the band's colour, a hairline, the code in the headline
+   face. The code is plain text, so a tap or a drag selects it; the
+   whole line selects on one click. */
+.invite-ticket {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  margin-top: 8px;
+  padding: 28px 24px;
+  background: var(--band);
+  border: 1px solid var(--line);
+}
+.invite-code {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.invite-copy {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  width: 100%;
+}
+.invite-copy[hidden] {
+  display: none;
+}
+.invite-copy-status {
+  margin: 0;
+  min-height: 20px;
+}
+.invite-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.invite-steps > li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  padding: 16px 0 18px;
+  border-top: 1px solid var(--line);
+}
+.invite-steps > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.invite-steps-n {
+  color: var(--muted);
+  line-height: 22px;
+}
+.invite-steps .t-title {
+  margin: 0 0 4px;
+}
+.invite-steps .t-body {
+  margin: 0;
+}
+.invite-landing-terms {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 760px;
+}
+@media (max-width: 1023px) {
+  .invite-landing-grid {
+    grid-template-columns: 1fr;
+  }
+}
