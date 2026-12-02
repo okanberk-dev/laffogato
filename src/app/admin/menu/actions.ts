@@ -71,23 +71,7 @@ import {
   parseVesselChoice,
   VESSEL_FIELD,
 } from "@/lib/backdrop/scene-core";
-
-const HUE_VALUES = [
-  "cream",
-  "warm",
-  "stone",
-  "caramel",
-  "espresso",
-  "matcha",
-  "pistachio",
-  "rose",
-  "bougainvillea",
-  "dawn",
-  "gold",
-  "sky",
-  "dark",
-  "strawberry",
-];
+import { DEFAULT_HUE, isHueKey } from "@/lib/backdrop/hues";
 
 type ParsedMenuInput = Omit<ReturnType<typeof parseInput>, "tags"> & {
   /** The ticked four, plus `nuts` when the allergens name tree nuts. */
@@ -166,7 +150,7 @@ function parseInput(formData: FormData, image: string) {
     : "matcha";
   const desc = String(formData.get("desc") ?? "").trim();
   const hueRaw = String(formData.get("hue") ?? "cream");
-  const hue = HUE_VALUES.includes(hueRaw) ? hueRaw : "cream";
+  const hue = isHueKey(hueRaw) ? hueRaw : DEFAULT_HUE;
   const tags = menuTagsFromForm(formData.getAll("tags"));
   const sortOrder = parseInt(String(formData.get("sortOrder") ?? "0"), 10) || 0;
   const isActive = formData.get("isActive") === "on";

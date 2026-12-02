@@ -34,24 +34,8 @@ import {
   MENU_ALLERGENS_SHOWN_FIELD,
   normalizeMenuAllergens,
 } from "@/lib/menu/allergens";
+import { HUE_OPTIONS } from "@/lib/backdrop/hues";
 import { KDV_RATE_CHOICES, LEGAL_TAX_RATES } from "@/lib/utils/kdv";
-
-const HUE_OPTIONS = [
-  ["cream", "Krem"],
-  ["warm", "Sıcak"],
-  ["stone", "Taş"],
-  ["caramel", "Karamel"],
-  ["espresso", "Espresso"],
-  ["dark", "Koyu"],
-  ["matcha", "Matcha"],
-  ["pistachio", "Antep fıstığı"],
-  ["strawberry", "Çilek"],
-  ["rose", "Gül"],
-  ["bougainvillea", "Begonvil"],
-  ["dawn", "Şafak"],
-  ["gold", "Altın"],
-  ["sky", "Gök"],
-] as const;
 
 export interface MenuItemFormProps {
   /** Answers a refusal with field errors; a save redirects with a toast. */

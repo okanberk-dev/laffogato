@@ -13,6 +13,8 @@
  * both lists in the same release: the app treats an unknown key as null.
  */
 
+import { isHueKey, type HueKey } from "./hues";
+
 /**
  * The twelve product families, in the order of DESIGN-GLASS §6.2. `house`
  * and `velvet` are screen scenes of the app, not product families: the server
@@ -121,13 +123,14 @@ export function isVesselKey(value: unknown): value is VesselKey {
 }
 
 /**
- * The item's `hue` as the pick's prior (DESIGN-GLASS §6.3): the menu's 14
- * keys (the app's 12 plus the site's `dark` and `strawberry`) and every key
- * the shop's `img` uses. A photo whose body colour lands inside the accept
+ * The item's `hue` as the pick's prior (DESIGN-GLASS §6.3): every tone of
+ * the one list in `hues.ts`, which the menu and the shop share. Typed over
+ * that list, so a tone without a family (or a family row for a tone the
+ * panel does not offer) fails the type check. A photo whose body colour lands inside the accept
  * radius of this family keeps it, and a near tie between two families is
  * settled by it (see `pick.ts`).
  */
-export const HUE_TO_FAMILY: Readonly<Record<string, BackdropKey>> = {
+export const HUE_TO_FAMILY: Readonly<Record<HueKey, BackdropKey>> = {
   caramel: "caramel",
   espresso: "espresso",
   cream: "latte",
@@ -149,9 +152,7 @@ export function familyForHue(
   hue: string | null | undefined,
 ): BackdropKey | null {
   if (!hue) return null;
-  return Object.prototype.hasOwnProperty.call(HUE_TO_FAMILY, hue)
-    ? HUE_TO_FAMILY[hue]
-    : null;
+  return isHueKey(hue) ? HUE_TO_FAMILY[hue] : null;
 }
 
 /**
