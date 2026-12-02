@@ -75,25 +75,12 @@ import {
   TextInput,
   Textarea,
 } from "./forms";
+import { HUE_OPTIONS } from "@/lib/backdrop/hues";
 import { BackdropField } from "./backdrop-field";
 import { ImageUpload } from "./image-upload";
 import { BUTTON, CARD_SUBTITLE, EYEBROW, LABEL } from "./ui/styles";
 import { acquireLeaveGuard } from "./ui/unsaved-guard";
 import { useUnsavedGuard } from "./unsaved-guard";
-
-const HUE_OPTIONS = [
-  ["cream", "Krem"],
-  ["warm", "Sıcak"],
-  ["stone", "Taş"],
-  ["caramel", "Karamel"],
-  ["espresso", "Espresso"],
-  ["matcha", "Matcha"],
-  ["pistachio", "Antep fıstığı"],
-  ["rose", "Gül"],
-  ["dawn", "Şafak"],
-  ["gold", "Altın"],
-  ["sky", "Gök"],
-] as const;
 
 /**
  * The allergen tag the shipped app reads (`tags`, the menu's vocabulary):

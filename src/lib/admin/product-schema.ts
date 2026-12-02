@@ -13,6 +13,7 @@ import {
   parseMoneyInput,
   parseSignedMoneyInput,
 } from "@/lib/utils/format";
+import { DEFAULT_HUE, HUE_KEYS } from "@/lib/backdrop/hues";
 import { parseTaxRateInput, TAX_RATE_INPUT_ERROR } from "@/lib/utils/kdv";
 import { discountShapeRefusal } from "@/lib/shop/discount";
 import {
@@ -20,20 +21,6 @@ import {
   tidyLabelText,
   type FoodLabelKey,
 } from "@/lib/shop/food-label";
-
-const HUE_VALUES = [
-  "cream",
-  "warm",
-  "stone",
-  "caramel",
-  "espresso",
-  "matcha",
-  "pistachio",
-  "rose",
-  "dawn",
-  "gold",
-  "sky",
-] as const;
 
 const CAT_VALUES = ["beans", "gift", "gear", "merch", "pantry"] as const;
 
@@ -409,7 +396,7 @@ export const productFormSchema = z
         `Açıklama en fazla ${PRODUCT_DESC_MAX_LENGTH} karakter olabilir.`,
       ),
     cat: z.enum(CAT_VALUES).default("beans"),
-    img: z.enum(HUE_VALUES).default("cream"),
+    img: z.enum(HUE_KEYS).default(DEFAULT_HUE),
     images: imagesJsonArray,
     tags: tagList,
     brand: z

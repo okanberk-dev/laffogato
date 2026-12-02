@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.4.1 (2 Aralık 2026)
+
+- Panelde ürün sihirbazı da menü formundaki 14 renk tonunu sunar (Koyu, Çilek ve Begonvil eklendi); renk listesi tek yerde tutulur.
+
 ## 0.4.0 (2 Aralık 2026)
 
 - Sitede bir uygulama karşılama sayfası açıldı (`/uygulama`); arkadaşından davet koduyla gelen ziyaretçi kodu sayfanın başında görür, kopyalar ve uygulamada nereye gireceğini öğrenir.
