@@ -51,6 +51,7 @@ function lira(minor: number): string {
 export function AppLanding({
   inviteCode,
   inviteMinOrderMinor,
+  inviteRewardCap,
   stampTarget,
   courierEnabled,
   tableOrderEnabled,
@@ -61,6 +62,8 @@ export function AppLanding({
   inviteCode: string;
   /** What the server asks of the friend's first cafe order (kuruş). */
   inviteMinOrderMinor: number;
+  /** How many invites may reward one inviter, ever (the server's cap). */
+  inviteRewardCap: number;
   stampTarget: number;
   courierEnabled: boolean;
   /** Mobil → Ayarlar → Masaya sipariş. */
@@ -77,7 +80,11 @@ export function AppLanding({
         <AppStoreLinks className="app-landing-store" />
       </PageHero>
       {inviteCode ? (
-        <InviteSection code={inviteCode} minOrderMinor={inviteMinOrderMinor} />
+        <InviteSection
+          code={inviteCode}
+          minOrderMinor={inviteMinOrderMinor}
+          rewardCap={inviteRewardCap}
+        />
       ) : null}
       <AppBlock
         stampTarget={stampTarget}
@@ -99,15 +106,20 @@ export function AppLanding({
  *
  * The promise is the server's and the Ödül Programı Kuralları' (madde 17):
  * the friend's first paid cafe order, goods at least the minimum, courier
- * fee not counted, one free drink for each. The minimum is the server's
- * constant, passed in.
+ * fee not counted. The friend gets a free drink; the inviter gets one too
+ * only while fewer than the cap of their invites have been rewarded
+ * (`rewardInviteOnFirstPaidOrder`), so the sentence says so instead of
+ * promising "both of you". The minimum and the cap are the server's
+ * constants, passed in.
  */
 function InviteSection({
   code,
   minOrderMinor,
+  rewardCap,
 }: {
   code: string;
   minOrderMinor: number;
+  rewardCap: number;
 }) {
   const min = lira(minOrderMinor);
   return (
@@ -119,8 +131,9 @@ function InviteSection({
             Arkadaşının davet kodu
           </h2>
           <p className="t-body">
-            Kodu uygulamada gir. Ürün tutarı en az {min} olan ilk kafe
-            siparişini verdiğinde ikinize de birer ücretsiz içecek tanımlanır.
+            Kodu uygulamada gir. Ürün tutarı en az {min} olan ilk ödenmiş kafe
+            siparişinden sonra sana bir ücretsiz içecek kuponu tanımlanır; davet
+            eden arkadaşına da, davet sınırı dolmadıysa.
           </p>
           <div className="invite-ticket">
             <p className="invite-code t-display t-display--xl tabular">
@@ -171,7 +184,8 @@ function InviteSection({
         <p className="t-small t-muted invite-landing-terms">
           Ürün tutarı indirim düşüldükten sonraki tutardır; kurye ücreti ve
           mağaza (kargo) siparişleri sayılmaz. Kod bir kez girilir, kimse kendi
-          kodunu kullanamaz. Ayrıntı:{" "}
+          kodunu kullanamaz. Davet eden en fazla {rewardCap} davet için ödül
+          alır. Ayrıntı:{" "}
           <Link className="link-u" href="/hukuk/odul-programi">
             Ödül Programı Kuralları
           </Link>

@@ -5,7 +5,7 @@ import {
   inviteCodeFromParam,
 } from "@/components/laffogato/app-landing";
 import { SiteChrome } from "@/components/laffogato/site-chrome";
-import { INVITE_MIN_ORDER_MINOR } from "@/lib/mobile/invite";
+import { INVITE_MIN_ORDER_MINOR, INVITE_REWARD_CAP } from "@/lib/mobile/invite";
 import { footerSettings } from "@/lib/seo/contact";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { openGraphBase } from "@/lib/seo/site";
@@ -24,16 +24,19 @@ const DESCRIPTION =
  * receive a shared link, not to rank. It is also not in the sitemap. The
  * canonical is the bare path, so no `?davet=` address is ever the page's
  * own; the title, description and Open Graph card are fixed strings, so a
- * friend's code never reaches a link preview. `referrer: no-referrer` keeps
- * the address (and the code in it) from travelling with the click to a
- * store.
+ * friend's code never reaches a link preview. The code does not travel with
+ * a click either: the store links carry `rel="noreferrer"`, and the site's
+ * `Referrer-Policy: strict-origin-when-cross-origin` (next.config.ts) sends
+ * other sites only the origin. A page-level `referrer: no-referrer` is left
+ * out on purpose: it makes the browser send `Origin: null` with this page's
+ * own form posts (the header's sign-out button), which a Server Action
+ * refuses.
  */
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/uygulama" },
   robots: { index: false, follow: true },
-  referrer: "no-referrer",
   openGraph: {
     ...openGraphBase(),
     title: TITLE,
@@ -79,6 +82,7 @@ export default async function AppLandingRoute({
         <AppLanding
           inviteCode={inviteCodeFromParam(davet)}
           inviteMinOrderMinor={INVITE_MIN_ORDER_MINOR}
+          inviteRewardCap={INVITE_REWARD_CAP}
           stampTarget={settings.mobileApp.loyalty.stampTarget}
           courierEnabled={settings.mobileApp.ordering.deliveryEnabled}
           tableOrderEnabled={settings.mobileApp.ordering.tableEnabled}

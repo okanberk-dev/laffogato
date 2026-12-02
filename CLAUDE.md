@@ -438,12 +438,18 @@ paylaşacak (uygulama tarafı ayrı PR).
   uygulamada gir: Profil › "Arkadaşını davet et" › "Davet kodun mu var?" ›
   "Kodu kullan"); geçersiz ya da boşsa blok çizilmez, hata gösterilmez. Kod
   hiçbir yerde aranmaz, yazılmaz, loglanmaz; başlığa, metadata'ya, OG
-  kartına, kanonik adrese girmez (`referrer: no-referrer` kodu mağaza
-  tıklamasıyla taşınmaz).
+  kartına, kanonik adrese girmez; mağaza tıklamasıyla da taşınmaz (bağlantılar
+  `noreferrer`, site başlığı `strict-origin-when-cross-origin`). Sayfaya
+  `referrer: no-referrer` meta'sı konmaz: sayfadaki yerel form gönderimleri
+  (üst çubuğun çıkış düğmesi) `Origin: null` taşır ve Server Action onları
+  reddeder.
 - **Ödül cümlesi sözleşmeyi aşmaz:** davet edilenin ürün tutarı en az
-  `INVITE_MIN_ORDER_MINOR` olan ilk ödenmiş kafe siparişinde ikisine de birer
-  ücretsiz içecek; kurye ücreti ve mağaza siparişi sayılmaz (Ödül Programı
-  Kuralları madde 17). Tutar sabitten gelir, sayfada elle yazılı sayı yok.
+  `INVITE_MIN_ORDER_MINOR` olan ilk ödenmiş kafe siparişinden sonra davet
+  edilene bir ücretsiz içecek, davet edene de yalnız `INVITE_REWARD_CAP`
+  (beş) davet sınırı dolmadıysa; kurye ücreti ve mağaza siparişi sayılmaz
+  (Ödül Programı Kuralları madde 17). Tutar ve sınır sabitten gelir, sayfada
+  elle yazılı sayı yok. "İkinize de" denmez: sınır dolunca yalnız davet
+  edilen alır.
 - **Dizine açılmaz** (Güvenlik 15, Semrush verisi yok): `noindex`, sitemap'te
   yok. AASA `/uygulama`'yı iddia etmez (eski derlemeler o yolu tanımaz;
   uygulama ele alınca sürüm kapısıyla eklenir). `/uygulama/dogrula` ayrı
