@@ -1,0 +1,23 @@
+-- The staff "yeni sipariş" mail can have its own recipients per branch
+-- (2 Ara 2026; docs/PANEL-ORDERS.md "Kalanlar", docs/EMAIL-RESEND.md "Yeni
+-- sipariş bildirimi").
+--
+-- Until now both branches' paid orders (Tuzla and Marina, `orders.branch`)
+-- went to the same list: the roles, the extra addresses and the operations
+-- address of Ayarlar → Bildirimler. This column holds an OPTIONAL list per
+-- branch:
+--
+--   settings."orderNotifyBranches"
+--     { "<branch id>": { "roles": ["owner", ...], "emails": "a@x.com\nb@y.com" } }
+--
+-- A branch with an entry is mailed to that entry's roles and addresses alone;
+-- a branch without one keeps using the general list. The default `{}` is
+-- every branch on the general list, exactly today's behaviour, so applying
+-- this migration changes nobody's mail until the owner fills a branch in.
+--
+-- Schema only: one column, no data written. Re-runnable (`if not exists`); a
+-- replay of the bundle changes nothing. Rollback (every branch back on the
+-- general list; the code reads a missing column as {}):
+--   alter table public.settings drop column if exists "orderNotifyBranches";
+
+alter table public.settings add column if not exists "orderNotifyBranches" jsonb not null default '{}'::jsonb;

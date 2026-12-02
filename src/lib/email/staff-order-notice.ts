@@ -22,7 +22,7 @@ import {
 } from "./send";
 import {
   buildStaffNoticeContent,
-  normalizeNotifyRoles,
+  recipientSourcesForBranch,
   resolveStaffRecipients,
   staffNoticeIdempotencyKey,
   type StaffRecipient,
@@ -132,11 +132,11 @@ export async function notifyStaffNewOrder(
       // The env accounts and the typed addresses still get it.
       console.error("[staff-order-notice] admin users unreadable", err);
     }
+    // The order's own branch decides the list: a branch with its own
+    // recipients (Ayarlar → Bildirimler) is mailed to them alone, any other
+    // to the general list. A row without a branch is Tuzla's.
     const recipients = resolveStaffRecipients({
-      enabled: settings.orderNotifyEnabled,
-      roles: normalizeNotifyRoles(settings.orderNotifyRoles),
-      extraEmails: settings.orderNotifyEmails ?? "",
-      notificationEmail: settings.notificationEmail ?? "",
+      ...recipientSourcesForBranch(settings, order.branch),
       panelUsers,
       envAdmins: listEnvAdminContacts(),
     });

@@ -129,6 +129,28 @@ export function Checkbox({
   );
 }
 
+/** A radio on the Checkbox's row; one `name` per group. */
+export function Radio({
+  label,
+  ...rest
+}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label
+      className={cx(
+        "flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm text-[var(--admin-text-soft)] pointer-fine:min-h-9",
+        COMPACT.minH8,
+      )}
+    >
+      <input
+        type="radio"
+        {...rest}
+        className="h-5 w-5 shrink-0 border-[var(--admin-border-strong)] accent-[var(--admin-primary)]"
+      />
+      {label}
+    </label>
+  );
+}
+
 export function PrimaryButton({
   children,
   ...rest

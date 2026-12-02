@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/supabase-keepalive-core";
 import { dbHealth } from "@/lib/db";
 import { emailHealth } from "@/lib/email/health";
+import { branchLabel, siteBranches } from "@/lib/panel/branches";
 import { panelLinkUrl } from "@/lib/panel/link-status";
 import { hasServiceRole } from "@/lib/supabase/admin";
 import { formatSiteVersion, SITE_VERSION, siteCommit } from "@/lib/version";
@@ -90,6 +91,10 @@ export default async function AdminSettingsPage({
       <SettingsForm
         settings={settings}
         mail={mail}
+        branches={siteBranches(process.env).map((id) => ({
+          id,
+          label: branchLabel(id),
+        }))}
         initialTab={parseSettingsTab(params[SETTINGS_TAB_PARAM])}
       />
       {/* The deployed version (package.json, CHANGELOG.md) and its commit:

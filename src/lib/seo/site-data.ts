@@ -92,6 +92,7 @@ export function withoutRecipients(settings: AdminSettings): AdminSettings {
     notificationEmail: "",
     orderNotifyEmails: "",
     orderNotifyRoles: [],
+    orderNotifyBranches: {},
     karaokeNotifyEmail: "",
   };
 }

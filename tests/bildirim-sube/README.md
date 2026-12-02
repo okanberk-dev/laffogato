@@ -1,0 +1,18 @@
+# Yeni sipariş e-postası: şubeye göre alıcılar
+
+2 Aralık 2026'da eklendi (`docs/PANEL-ORDERS.md` "Kalanlar", `docs/EMAIL-RESEND.md`
+"Yeni sipariş bildirimi"). Her şube Ayarlar → Sipariş bildirimi'nde kendi
+alıcılarını seçebilir (`settings."orderNotifyBranches"`); seçmeyen şube genel
+listeyi kullanır. 16 Kasım 2026'da kaldırılan `tests/` klasörünün geri gelmesi
+değildir, yalnız bu değişikliği tutar (`tests/sube/` gibi). CI'da koşmaz;
+veritabanı, ağ ve tarayıcı yok.
+
+```bash
+npm run test:bildirim-sube
+```
+
+| Dosya                | Ne tutar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipients.test.ts` | Çekirdek (`staff-order-notice-core.ts`): girdi yokken her şube bugünkü listeyi alır (`{}`, `null`, eksik değer); girdisi olan şube yalnız kendi rollerine ve adreslerine gider, genel roller, genel ek adresler ve operasyon adresi girmez; öbür şube etkilenmez; şubesiz sipariş Tuzla sayılır; boş girdi kimseye göndermez (genel listeye dönmez); kişisel kutu şube listesinde de atlanır; bilinmeyen şubenin girdisi yok sayılır; bozuk değer (nesne olmayan, bozuk JSON, rol dizisi olmayan girdi, geçersiz kimlik) `{}` ya da genel liste okunur; roller sıralı ve tekil, adresler en çok `MAX_ORDER_NOTIFY_EMAILS` |
+| `sender.test.ts`     | Gönderici (`staff-order-notice.ts`, veri katmanı ve posta sağlayıcısı taklit): siparişin şubesi alıcıyı seçer, girdisiz ayar eskisi gibi, genel anahtar kapalıyken kimseye gitmez, kimsesiz şube listesi gönderim ve hak almaz, tekrar güvencesinin türü (`staff-new`) aynı                                                                                                                                                                                                                                                                                                                                               |
+| `action.test.ts`     | Ayarlar'ın kayıt işlemi (oturum, veri katmanı ve olay kaydı taklit): form alan adları, "kendi alıcıları" rolleri panel sırasıyla ve adresleri küçük harfle yazar, öbür şube dokunulmaz; "genel liste" girdiyi siler; alanları hiç gelmeyen şube (eski sayfa, elle POST) ve sitenin tanımadığı şubenin girdisi korunur; geçersiz ya da kişisel adres ve geçersiz rol o şubenin kendi alanında reddedilir, hiçbir şey yazılmaz; kimsesiz liste onay ister ve onaylanınca yazılır; olay kaydı adres taşımaz, yalnız rol ve adres sayısı ve alan adı                                                                          |
