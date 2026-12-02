@@ -53,7 +53,8 @@ Tuzla'nındır.
 | e-Arşiv | `src/lib/invoice/` (`config.ts` `PARASUT_COMPANY_ID`, `parasut-panel-token.ts`) | Şube bilmez; tek Paraşüt firması. Marina **masa** siparişleri de bugün bu firmadan kesilir |
 | Ödeme | PayNkolay (`docs/PAYNKOLAY.md`) | Tek üye işyeri; Marina masa siparişinin parası da bugün buraya girer |
 | Sadakat | `store.ts` `applyPaymentSucceeded` | Ödenmiş uygulama kafe siparişine damga; şubeye bakmaz |
-| Hukuk metni | `src/lib/legal/content.ts`, `src/lib/legal/meta.ts` `LEGAL_UPDATED` ("5 Kasım 2026") | 12 yerde "tek şube bulunduğundan konuma bağlı bir işlev yoktur" |
+| "Siparişin hazır" e-postasının alt bandı | `templates/siparis-hazir.html`, `src/lib/email/text.ts` (`SIGNATURE`) | Tuzla'ya sabit: "L'AFFOGATO · TUZLA · İSTANBUL" etiketi, "200 yıllık restore Rum köşkü" satırı, `[KOSK_ADRES]`, `[KOSK_SAAT]`, `[TELEFON]` (gövdedeki "Sorun olursa bizi ara" dahil) ve Tuzla'nın koordinatına sabit "Yol tarifi" (`query=40.8165716,29.3032493`) |
+| Hukuk metni | `src/lib/legal/content.ts`, `src/lib/legal/meta.ts` `LEGAL_UPDATED` ("5 Kasım 2026") | 11 yerde "tek şube bulunduğundan konuma bağlı bir işlev yoktur"; ayrıca Sadakat Programı koşullarının tanım tablosunda `Kafe: "{{ADDRESS}} adresindeki {{BRAND}} kafesi (tek şube)"` |
 
 **Uygulama tarafı (lafmobil karar 344, #49).** `BUILD_FEATURES.branchMenus` kapalı anahtarla
 şube seçici ve masada masanın şubesinin menüsü hazır. Tuzla dışı şubede masa dışında sipariş
@@ -82,7 +83,8 @@ lafmobil'e kopyalanır (oradaki `RECONCILED` hash ayrı PR).
 - Biçimsiz ya da `bootstrap.branches`'ta olmayan şube: 400 `invalid_body` ("Şube geçersiz.").
 - `kind: "shop"` ile Tuzla dışı şube: 400 `invalid_body` ("Mağaza siparişi Tuzla'dan
   gönderilir.").
-- `fulfillment: "table"`: **masanın şubesi geçer**, `branch` yok sayılır (§7.1 K8).
+- `fulfillment: "table"`: **masanın şubesi geçer**, `branch` yok sayılır (§7.1 K8). Uygulama
+  masa siparişinde `branch` göndermez (§3.5); bu kural yalnız sunucunun savunmasıdır.
 - Önizleme aynı alanı aynı kuralla okur: sepet siparişin fiyatıyla hesaplanır.
 
 ### 3.2 `GET /bootstrap`: `branches[].ordering` (yapılacak)
@@ -100,8 +102,8 @@ lafmobil'e kopyalanır (oradaki `RECONCILED` hash ayrı PR).
 - Tuzla dışı şube: `pickup` o şubenin gel-al anahtarı (§4.1), `delivery` her zaman `false`,
   `table` = `tableEnabled` (masa kuralı bugünkü gibi: Tuzla'nın `cafeEnabled`'ı Marina masasını
   kapatmaz).
-- **Alanın varlığı, sunucunun `branch`'ı tanıdığı anlamına gelir.** Uygulama `ordering`'i
-  görmediği şubeye `branch` göndermez (§3.5).
+- **Alanın varlığı, sunucunun `branch`'ı tanıdığı anlamına gelir.** Uygulama `branch`'ı yalnız
+  `ordering.pickup` değeri `true` olan şubeye, yalnız gel-al'da gönderir (§3.5).
 - "Şu an açık mı" burada yoktur (önbellek); o `GET /live-status?branch=`'tedir (§6).
 
 ### 3.3 `Order`: `branch` ve `branchName` (yapılacak)
@@ -132,15 +134,18 @@ bilinmeyen hata olurdu.
 | Karar 344 derlemesi (S7b'siz) | Her sürüm | Marina seçiliyken yalnız masadan; `branch` göndermez. **Değişmez.** |
 | S7b derlemesi | S7a'sız sunucu | `branches[].ordering` yok: `branch` göndermez, Marina'da yalnız masadan kalır |
 | S7b derlemesi | S7a, Marina anahtarı kapalı | `ordering.pickup = false`: Marina'da yalnız masadan |
-| S7b derlemesi | S7a, Marina anahtarı açık | Marina'dan gel-al; gövdede `branch: "marina"` |
+| S7b derlemesi | S7a, Marina anahtarı açık | Marina'dan gel-al; yalnız gel-al gövdesinde `branch: "marina"` |
+| S7b derlemesi | Her sürüm, masa siparişi | `branch` göndermez; şubeyi masa kodu söyler. Gövde bugünküyle aynı |
 
 İki kural bunu tutar:
 
 1. **Sunucu önce.** Bugünkü şema `.strict()`; `branch`'ı tanımayan sunucu onu 400
-   `invalid_body` ile reddeder. S7b, `branch`'ı yalnız `ordering` alanını gördüğü şubeye
-   gönderir.
-2. **Uygulama `branch`'ı yalnız Tuzla dışı şubede gönderir.** Tuzla siparişi her derlemede
-   aynı gövdeyle gider; S7a'nın kodu bir gün geri alınsa da Tuzla siparişi kırılmaz (§8 S7a
+   `invalid_body` ile reddeder. S7b, `branch`'ı yalnız `ordering.pickup` değeri `true` olan
+   şubeye gönderir.
+2. **Uygulama `branch`'ı yalnız gel-al'da ve yalnız Tuzla dışı şubede gönderir:**
+   `fulfillment: "pickup"` ve o şubenin `ordering.pickup` değeri `true` iken. Masa siparişinde
+   hiç göndermez (şubeyi masa kodu söyler). Böylece Tuzla siparişi ve Marina masa siparişi her
+   derlemede bugünkü gövdeyle gider; S7a'nın kodu bir gün geri alınsa da ikisi kırılmaz (§8 S7a
    geri alma).
 
 ## 4. Sunucu kuralları (S7a)
@@ -197,9 +202,16 @@ bilinmeyen hata olurdu.
 - **Telefon bildirimi (yapılacak):** `stageBody` Tuzla dışı şubede gel-al hazır olunca şubenin
   adını söyler: "#123 numaralı siparişin hazır, Marina'da tezgâhta seni bekliyor." Tuzla'nın
   metni aynı kalır (§7.1 K11).
-- **"Siparişin hazır" e-postası (yapılacak):** `siparis-hazir.html` "Köşke geldiğinde" der ve
-  köşkün adresini basar. Tuzla dışı şubede şubenin adı ve adresi yazılır (yeni alanlar,
-  şablonun Tuzla hâli değişmez).
+- **"Siparişin hazır" e-postası (yapılacak):** `siparis-hazir.html` ve düz metni (`text.ts`)
+  bugün baştan sona Tuzla'yı yazar (§2): gövdede "Köşke geldiğinde" ve "Sorun olursa bizi ara:
+  [TELEFON]", alt bantta "L'AFFOGATO · TUZLA · İSTANBUL", "200 yıllık restore Rum köşkü",
+  `[KOSK_ADRES]`, `[KOSK_SAAT]`, `[TELEFON]` ve Tuzla'nın koordinatına sabit "Yol tarifi".
+  Tuzla dışı şubede gövde ve alt bant şubenin kaydından gelir (`src/lib/seo/branches.ts`):
+  şubenin adı (`name`; gövdede kısa ad `branchLabel`, "Marina'ya geldiğinde"), adresi (`branchAddressLines`), saati
+  (`hoursLabel`), telefonu (`branchTel`) ve "Yol tarifi" (`branchMapUrl`, `mapsQuery` ile;
+  Marina'nın koordinatı boş). "Rum köşkü" satırı yazılmaz. Telefon boşken gövdedeki "bizi ara"
+  cümlesi ve alt banttaki telefon basılmaz (bugün Marina'nın telefonu boş). Şablonun Tuzla hâli
+  değişmez.
 - **Sadakat:** değişmez. Marina'nın gel-al siparişi de damga kazandırır (§7.1 K13).
 - **Panelin zili (Asil yönetim paneli, yapılacak, panel deposunda):** Marina'nın "Uygulama
   siparişleri" özelliği ve zili siparişin şubesine göre çalmalı (plan §9.3 madde 4). Sitenin
@@ -232,9 +244,13 @@ bilinmeyen hata olurdu.
 
 ## 6. Hukuk metinleri
 
-- `src/lib/legal/content.ts` 12 yerde "tek şube bulunduğundan konuma bağlı bir işlev yoktur"
-  der (ÖBF ve MSS dahil; `CLAUDE.md` "Marina şubesi"). Marina'dan gel-al açılınca
-  sipariş Tuzla dışında da teslim edilir; metin yanlış olur.
+- `src/lib/legal/content.ts` 11 yerde "tek şube bulunduğundan konuma bağlı bir işlev yoktur"
+  der (ÖBF ve MSS dahil; `CLAUDE.md` "Marina şubesi" bunu "12 belge" diye anar). Marina'dan
+  gel-al açılınca sipariş Tuzla dışında da teslim edilir; metin yanlış olur.
+- Aynı dosyada Sadakat Programı koşullarının tanım tablosu "Kafe"yi tek adres olarak tanımlar:
+  `"{{ADDRESS}} adresindeki {{BRAND}} kafesi (tek şube)"`. Marina siparişi damga kazandırdığı
+  için (bugün masada da, `applyPaymentSucceeded` şubeye bakmaz; §7.1 K13) bu tanım da
+  revizyona girer; yoksa yayımlanan program metni ile uygulama ayrışır.
 - Ön bilgilendirme ve mesafeli satış metninde teslim yeri ve satıcı bilgisi (`LEGAL_ENTITY`,
   `src/lib/legal/entity.ts`) Tuzla'yı yazar. Ayrı tüzel kişide satıcı da değişir.
 - Düzeltme bir hukuk revizyonudur: `LEGAL_UPDATED` (`src/lib/legal/meta.ts`) taşınır, üyeler
@@ -261,10 +277,10 @@ Sahibin kuralı: "önerdiğin gibi ilerle". Her biri çevrilebilir.
 | K8 | Masa siparişinde masanın şubesi geçer, `branch` yok sayılır | Basılı kart fiziksel gerçektir; bugünkü masa davranışı değişmez | Uyuşmazlıkta 400 |
 | K9 | Gel-al hazırlık süresi iki şubede 15 dk (`etaMinutesFor`) | Bugün Tuzla'da da sabit; şube ayarı kimse istemeden açılmaz | Şube anahtarına süre alanı |
 | K10 | Gel-al adresi `src/lib/seo/branches.ts` kaydından | Tek kaynak; web kartı ve bootstrap aynı kaydı okur | - |
-| K11 | Telefon bildirimi ve "Siparişin hazır" e-postası Tuzla dışında şubenin adını ve adresini söyler; Tuzla'nın metni aynı | Yanlış şubeye gelen müşteri riski | - |
+| K11 | Telefon bildirimi ve "Siparişin hazır" e-postası Tuzla dışında şubenin adını söyler; e-postanın gövdesi ve alt bandı (adres, saat, telefon, "Yol tarifi") şubenin kaydından gelir, boş telefon basılmaz (§4.3); Tuzla'nın metni aynı | Yanlış şubeye gelen müşteri riski: Tuzla'nın koordinatına sabit "Yol tarifi" Marina müşterisini Tuzla'ya götürür | - |
 | K12 | `Order`'a `branch` ve `branchName` | Uygulama siparişin nereden alınacağını göstermeli | - |
-| K13 | Sadakat, cüzdan ve kupon şubeden bağımsız | Plan §9.3 madde 5; tek üyelik | Şube başına kart (büyük iş) |
-| K14 | Uygulama `branch`'ı yalnız Tuzla dışı şubede ve `ordering` gördüğünde gönderir | Eski sunucuda 400'ü ve geri almada Tuzla'yı korur (§3.5) | - |
+| K13 | Sadakat, cüzdan ve kupon şubeden bağımsız | Plan §9.3 madde 5; tek üyelik. Marina'da da damga kazanılması için Sadakat Programı koşullarındaki "Kafe (tek şube)" tanımı hukuk revizyonuna girer (§6) | Şube başına kart (büyük iş) |
+| K14 | Uygulama `branch`'ı yalnız gel-al'da, Tuzla dışı şubede ve o şubenin `ordering.pickup` değeri `true` iken gönderir; masa siparişinde hiç | Eski sunucuda 400'ü önler; kod geri alınsa da Tuzla siparişi ve Marina masa siparişi kırılmaz (§3.5) | - |
 | K15 | Açılış GEÇİŞ Marina panel kipinde ve Marina'nın menü / fiyat farkı sıfırken | Marina'nın fiyatı ve listesi kasayla ve uygulamayla aynı olmalı | - |
 
 ### 7.2 Sahibe sorulacaklar
@@ -272,7 +288,8 @@ Sahibin kuralı: "önerdiğin gibi ilerle". Her biri çevrilebilir.
 1. Marina, Tuzla ile aynı şirket mi (aynı vergi numarası)?
 2. Marina'nın uygulama satışlarının parası bugünkü PayNkolay hesabına girebilir mi?
 3. Marina'nın faturası Tuzla'nın Paraşüt hesabından mı kesilsin, Marina'nın kendi hesabından mı?
-4. Hukuk metinlerindeki "tek şube" cümlelerini Marina'yı da anlatacak şekilde değiştirelim mi?
+4. Hukuk metinlerindeki "tek şube" cümlelerini ve sadakat koşullarındaki "Kafe" tanımını
+   Marina'yı da anlatacak şekilde değiştirelim mi?
    (Üyeler yeni metni yeniden onaylar.)
 5. Marina'dan gel-al hangi gün açılsın?
 
@@ -285,7 +302,7 @@ Sahibin kuralı: "önerdiğin gibi ilerle". Her biri çevrilebilir.
 Kapsam: §3 ve §4 (anahtar kapalı yayımlanır). Dosyalar: `order-schema.ts`, `order-pricing.ts`,
 `orders.ts`, `store.ts` (`placeAppOrder`), `app-config.ts` ve Mobil › Ayarlar formu,
 `menu-mapper.ts` (`BootstrapBranch.ordering`), `order-mapper.ts`, `order-stage-text.ts`,
-`order-notices.ts` ve `siparis-hazir.html`, `docs/API-MOBILE.md` §3, §10, `Order`. Kullanıcıya
+`order-notices.ts`, `siparis-hazir.html` ve `text.ts`, `docs/API-MOBILE.md` §3, §10, `Order`. Kullanıcıya
 dönük: sürüm ve `CHANGELOG.md`.
 
 Testler `tests/sube/` altında (`npm run test:sube`, CI'da değil): `branch`'sız gövde bugünkü
@@ -298,21 +315,24 @@ Marina'nın şube fiyatı, Tükendi Marina'nın, saat Marina'nın (planlı dahil
 Kabul: `branch` göndermeyen her istek bugünküyle aynı alanları ve değerleri alır (yalnız yeni
 alanlar eklenir); anahtar kapalı yayımlanır; CI yeşil (typecheck, lint, build, iz denetimi).
 
-Geri alma: anahtarı kapat (sunucu ayarı her siparişte okur, anında). Kodu geri almak göçsüzdür;
-ama S7b sahadayken kod geri alınırsa Marina'ya `branch` gönderen istek önbellek penceresinde
-(en çok ~65 dk) 400 `invalid_body` alır. Bu yüzden S7b'den sonra geri alma **anahtarla** yapılır.
-Tuzla etkilenmez (K14).
+Geri alma: anahtarı kapat (sunucu ayarı her siparişte okur, anında). Kodu geri almak göçsüzdür.
+S7b sahadayken sıra: önce anahtar kapanır, bootstrap penceresi (en çok ~65 dk) geçer, sonra kod
+geri alınır. Anahtar kapalıyken uygulama `ordering.pickup = false` görür ve `branch` göndermez.
+Önce kod geri alınırsa, bayat bootstrap'ta `ordering.pickup = true` gören uygulamanın Marina
+gel-al isteği o pencerede 400 `invalid_body` alır (Tuzla'ya düşmez, reddedilir). Tuzla siparişi
+ve Marina masa siparişi `branch` taşımadığı için iki sırada da etkilenmez (K14).
 
 ### S7b: uygulama (lafmobil, boy M)
 
 Kapsam: karar 344'ün üstüne. Şubenin `ordering.pickup`'ı açıksa "yalnız masadan" notu kalkar,
-gel-al sunulur; gövdeye ve önizlemeye `branch` (yalnız Tuzla dışı, yalnız `ordering` varken);
+gel-al sunulur; gövdeye ve önizlemeye `branch` (yalnız `fulfillment: "pickup"` iken, yalnız
+Tuzla dışı şubede ve o şubenin `ordering.pickup` değeri `true` iken; masa siparişinde hiç);
 ödeme adımında şubenin adı ve adresi; sipariş ekranında `branchName`; `docs/API-MOBILE.md`
 kopyası ve `RECONCILED` hash. Mağaza sürümü sahibin hesabından.
 
 Kabul: S7a'sız sunucuda ve anahtar kapalıyken davranış karar 344'le aynı; açıkken Marina gel-al
-siparişi Marina fiyatıyla verilir, sipariş ekranı "Marina" yazar; Tuzla siparişinin gövdesi
-değişmez (testle).
+siparişi Marina fiyatıyla verilir, sipariş ekranı "Marina" yazar; Tuzla siparişinin ve Marina
+masa siparişinin gövdesi değişmez, `branch` taşımaz (testle).
 
 Geri alma: sunucu anahtarı (anında, bootstrap penceresiyle); derleme anahtarı
 (`BUILD_FEATURES`) yeni sürümde.
@@ -335,7 +355,7 @@ Geri alma: anahtarı kapat.
 | # | Risk | Önlem |
 | --- | --- | --- |
 | R1 | Eski uygulama sürümleri | Hiçbiri `branch` göndermez; Tuzla'ya sipariş verir, davranışları değişmez (§3.5) |
-| R2 | Yeni uygulama eski sunucuya `branch` gönderir: `.strict()` şema 400 verir | `branch` yalnız `ordering` alanı görünen şubeye (K14); sunucu önce yayımlanır |
+| R2 | Yeni uygulama eski sunucuya `branch` gönderir: `.strict()` şema 400 verir | `branch` yalnız gel-al'da ve `ordering.pickup` değeri `true` olan şubeye, masada hiç (K14); sunucu önce yayımlanır; geri almada önce anahtar (§8 S7a) |
 | R3 | Bootstrap önbelleği (`s-maxage=300` + 1 saat bayat): açılan anahtar uygulamaya en çok ~65 dk'da ulaşır, kapanan anahtar o süre gösterilmeye devam eder | Karar sunucuda her siparişte okunur; kapalıysa 400 `fulfillment_unavailable` ve şubenin adıyla mesaj; açılış saati buna göre planlanır |
 | R4 | GEÇİŞ bitmeden açılırsa Marina'nın fiyatı ve listesi kasa ile uygulama arasında ayrışır | K15: açılış GEÇİŞ Marina panel kipinden ve fark sıfırdan sonra |
 | R5 | Marina kasası kapalıyken (bilgisayar kapalı, bağlantı yok) ödenmiş sipariş görülmez | Saat ve elle Kapalı Marina'nın; personel e-postası Marina listesine; masada da bugün aynı risk |
