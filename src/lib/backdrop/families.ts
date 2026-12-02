@@ -126,9 +126,9 @@ export function isVesselKey(value: unknown): value is VesselKey {
  * The item's `hue` as the pick's prior (DESIGN-GLASS §6.3): every tone of
  * the one list in `hues.ts`, which the menu and the shop share. Typed over
  * that list, so a tone without a family (or a family row for a tone the
- * panel does not offer) fails the type check. A photo whose body colour lands inside the accept
- * radius of this family keeps it, and a near tie between two families is
- * settled by it (see `pick.ts`).
+ * panel does not offer) fails the type check. A photo whose body colour
+ * lands inside the accept radius of this family keeps it, and a near tie
+ * between two families is settled by it (see `pick.ts`).
  */
 export const HUE_TO_FAMILY: Readonly<Record<HueKey, BackdropKey>> = {
   caramel: "caramel",
