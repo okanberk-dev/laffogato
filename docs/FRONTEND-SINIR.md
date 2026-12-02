@@ -255,6 +255,7 @@ uygulama, arama motoru. Yeniden adlandırmak geri alınamaz şekilde kırar.
 | `/gorsel/**`                                            | Uygulamanın ürün/menü görselleri (`image` alanı)           |
 | `/magaza/urun/[slug]`, `/menu`, `/magaza`, `/rehber/**` | Arama motoru, sitemap, paylaşılan bağlantılar              |
 | `/masa/[code]`                                          | Masalardaki basılı QR kartları (laminasyon - geri çağrılamaz); 5 Kas 2026'dan beri iOS evrensel bağlantısı (AASA `/masa/*`, `src/lib/mobile/app-links.ts`): uygulaması kurulu iPhone'da uygulama o masayla açılır. `noindex`, sitemap'te yok |
+| `/uygulama?davet=KOD`                                   | Uygulamanın davet ekranının paylaştığı bağlantı (karşılama sayfası, 2 Ara 2026; uygulama tarafı ayrı PR). `noindex`, sitemap'te yok, AASA'da yok; `/uygulama/dogrula` ayrı bir yoldur, ona dokunulmaz |
 
 ---
 
