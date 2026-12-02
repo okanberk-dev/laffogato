@@ -169,14 +169,23 @@ yazılır (her kartın kendi Kaydet'i; kart hangi şubeyse onu yazar). Rol aynı
 
 **Kalanlar** (bu işte yapılmadı, ayrı iş):
 
-- Personel e-postasının alıcılarını şubeye göre ayırmak (bugün iki şubenin
-  siparişi aynı alıcılara gider).
-- Uygulama (lafmobil) masa ekranında köşkün `live-status`'una ya da
-  `cafeEnabled`'a bakıyorsa Marina masasını kendisi kapatabilir; sunucu artık
-  kabul ediyor, uygulamanın davranışı ayrıca doğrulanmalı. Marina masası için
-  şubenin durumu `GET /live-status?branch=<table.branch>` ile okunur (yeni,
-  yalnız ekleme): **lafmobil eşitlemesi gerekir** (belgenin kopyası ve
-  `RECONCILED` özeti; uygulama bu uçtan yararlanmak isterse ayrı iş).
+- ~~Personel e-postasının alıcılarını şubeye göre ayırmak~~ **Yapıldı (2 Ara 2026,
+  site 0.5.0):** Ayarlar → Sipariş bildirimi'nde her şube "Genel listeyi kullan"
+  (varsayılan) ya da "Bu şubenin kendi alıcıları" seçer (`settings."orderNotifyBranches"`,
+  `{ <şube>: { roles, emails } }`; `staff-order-notice-core.ts`
+  `recipientSourcesForBranch`). Girdisi olan şubenin siparişi yalnız o rollere
+  ve adreslere gider (genel roller, genel ek adresler ve operasyon adresi girmez);
+  girdisi olmayan şube eskisi gibi genel listeyi alır; şubesi olmayan sipariş
+  Tuzla'nındır; `orderNotifyEnabled` hepsi için tek anahtardır. Alıcı listesini
+  sahip sonra verir: şimdilik hiçbir şubenin girdisi yok, yani hiçbir alıcı
+  değişmedi.
+- ~~Uygulama (lafmobil) masa ekranında köşkün `live-status`'una ya da
+  `cafeEnabled`'a bakıyorsa Marina masasını kendisi kapatabilir~~ **Uygulama
+  tarafında yapıldı** (lafmobil #45, karar 341): Marina masası Tuzla'nın
+  `cafeEnabled`'ıyla kapanmaz. Marina masası için şubenin durumu `GET
+  /live-status?branch=<table.branch>` ile okunur (yeni, yalnız ekleme); uygulamanın
+  bu uçtan yararlanması ayrı iştir ve **lafmobil eşitlemesi gerekir** (belgenin
+  kopyası ve `RECONCILED` özeti).
 
 ## Uçlar
 

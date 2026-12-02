@@ -798,7 +798,10 @@ değişmedi (seçeneğin kapalı olması metni yanlış yapmaz).
   gider (ayrıntı `docs/EMAIL-RESEND.md` "Yeni sipariş bildirimi")
   (`src/lib/email/staff-order-notice{,-core}.ts`, `operasyon-bildirim`
   şablonu). Alıcılar Ayarlar → Bildirimler: roller, ek adresler, operasyon
-  adresi. İçerik müşterinin **yalnız adını** taşır; telefon, e-posta, adres,
+  adresi; her şube isterse kendi rollerini ve adreslerini seçer
+  (`orderNotifyBranches`, 2 Ara 2026): o şubenin siparişi yalnız onlara gider,
+  seçmeyen şube genel listeyi alır. İçerik müşterinin **yalnız adını** taşır;
+  telefon, e-posta, adres,
   soyad ve kurye notu (kapı kodu) yazılmaz. Ödemeyi bekletmez, bozamaz.
 
 ## Köşkün paneli: karaoke bağlantısı (21 Eki 2026)

@@ -497,6 +497,7 @@ const KEY_LABELS: Record<string, string> = {
   orderNotifyEmailDomains: "Ek alıcıların alan adları",
   orderNotifyEmailsAdded: "Eklenen alıcı",
   orderNotifyEmailsRemoved: "Çıkarılan alıcı",
+  orderNotifyBranches: "Şubeye göre alıcılar",
   emailFromName: "Gönderen adı",
   emailFromAddress: "Gönderen adresi",
   emailReplyTo: "Yanıt adresi",

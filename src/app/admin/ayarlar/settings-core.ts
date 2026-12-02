@@ -173,3 +173,27 @@ export const GENERAL_LIMITS = {
   address: 500,
   heroImageUrl: 2000,
 } as const;
+
+/**
+ * The form fields of one branch's own order-mail recipients (Sipariş
+ * bildirimi). The form and the action build the names from here, so they
+ * cannot drift: `mode` is "general" (the general list) or "own", `roles` is
+ * the role checkboxes, `emails` the extra-addresses textarea.
+ */
+export type BranchNotifyPart = "mode" | "roles" | "emails";
+
+export const BRANCH_NOTIFY_OWN = "own";
+export const BRANCH_NOTIFY_GENERAL = "general";
+
+export function branchNotifyField(
+  part: BranchNotifyPart,
+  branch: string,
+): string {
+  const head =
+    part === "mode"
+      ? "orderNotifyBranchMode"
+      : part === "roles"
+        ? "orderNotifyBranchRoles"
+        : "orderNotifyBranchEmails";
+  return `${head}__${branch}`;
+}

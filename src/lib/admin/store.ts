@@ -75,7 +75,11 @@ import {
   notifyOrderShipped,
   type OrderNoticeOutcome,
 } from "@/lib/email/order-notices";
-import { normalizeNotifyRoles } from "@/lib/email/staff-order-notice-core";
+import {
+  normalizeNotifyBranches,
+  normalizeNotifyRoles,
+  type OrderNotifyBranches,
+} from "@/lib/email/staff-order-notice-core";
 import { scheduleInvoiceWork } from "@/lib/invoice/hook";
 import type { CorporateInvoiceRequest } from "@/lib/invoice/corporate";
 import { automatedProvider } from "@/lib/invoice/invoice-core";
@@ -666,6 +670,13 @@ export interface AdminSettings {
   orderNotifyEnabled: boolean;
   orderNotifyRoles: AdminRole[];
   orderNotifyEmails: string;
+  /**
+   * Per-branch recipients of that mail (2 Ara 2026): `{ [branch]: { roles,
+   * emails } }`. A branch with an entry is mailed to its roles and addresses
+   * alone (not the general ones above, not the operations address); a branch
+   * without one uses the general list. `{}` (the default) is the one list.
+   */
+  orderNotifyBranches: OrderNotifyBranches;
 
   /**
    * Transactional e-mail sender (Resend). Resend only delivers from a domain
@@ -994,6 +1005,7 @@ function defaultSettings(): AdminSettings {
     orderNotifyEnabled: true,
     orderNotifyRoles: ["owner", "manager", "cashier"],
     orderNotifyEmails: "",
+    orderNotifyBranches: {},
     emailFromName: "L'Affogato",
     emailFromAddress: "",
     emailReplyTo: "",
@@ -6731,6 +6743,9 @@ export async function getSettings(): Promise<AdminSettings> {
     orderNotifyRoles: normalizeNotifyRoles(
       rest.orderNotifyRoles ?? defaultSettings().orderNotifyRoles,
     ),
+    // jsonb too: a damaged value reads as {} (every branch on the general
+    // list); the unknown branch ids are ignored where the list is chosen.
+    orderNotifyBranches: normalizeNotifyBranches(rest.orderNotifyBranches),
     // Online prepayment cannot be switched off (OP-KARAOKE-PREPAY): a row
     // saved before the lock may still say false, and the request mode it
     // would run is gone from the legal texts.

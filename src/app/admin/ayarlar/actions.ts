@@ -14,14 +14,18 @@ import {
   type WeeklyHours,
 } from "@/lib/admin/store";
 import { ADMIN_ROLES } from "@/lib/admin/roles";
+import { branchLabel, siteBranches } from "@/lib/panel/branches";
 import { listAdminUsers } from "@/lib/admin/users";
 import { sendTestEmail } from "@/lib/email/send";
 import {
   isConsumerMailbox,
   MAX_ORDER_NOTIFY_EMAILS,
+  normalizeNotifyBranches,
   normalizeNotifyRoles,
   parseNotifyEmails,
+  recipientSourcesForBranch,
   resolveStaffRecipients,
+  type OrderNotifyBranches,
 } from "@/lib/email/staff-order-notice-core";
 import { forgetEmailHealth, senderDomainStatus } from "@/lib/email/health";
 import {
@@ -48,7 +52,12 @@ import {
   refuse,
   revalidateAll,
 } from "./action-helpers";
-import { GENERAL_LIMITS, type SettingsState } from "./settings-core";
+import {
+  BRANCH_NOTIFY_OWN,
+  branchNotifyField,
+  GENERAL_LIMITS,
+  type SettingsState,
+} from "./settings-core";
 
 /**
  * "HH:MM" (or "H:MM") within 00:00-23:59, normalised; null for anything
@@ -411,6 +420,38 @@ export async function saveSeoAction(
 const CONSUMER_MAILBOX_REFUSAL =
   "Gmail, Hotmail gibi kişisel bir kutu yazılamaz: sipariş bilgisi yurt dışındaki bir sunucuda kalır. Şirketin kurumsal adresini yaz.";
 
+// The extra-addresses textarea, general or a branch's: the same checks.
+const notifyEmailsSchema = z
+  .string()
+  .max(4000, { error: "Ek adres listesi çok uzun." })
+  .transform((raw, ctx) => {
+    const { valid, invalid } = parseNotifyEmails(raw);
+    if (invalid.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Geçersiz e-posta: ${invalid.slice(0, 3).join(", ")}`,
+      });
+      return z.NEVER;
+    }
+    const personal = valid.filter(isConsumerMailbox);
+    if (personal.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${CONSUMER_MAILBOX_REFUSAL} (${personal.slice(0, 3).join(", ")})`,
+      });
+      return z.NEVER;
+    }
+    if (valid.length > MAX_ORDER_NOTIFY_EMAILS) {
+      ctx.addIssue({
+        code: "custom",
+        message: `En fazla ${MAX_ORDER_NOTIFY_EMAILS} ek adres yazılabilir.`,
+      });
+      return z.NEVER;
+    }
+    // Stored one per line, normalised, so the panel shows what is used.
+    return valid.join("\n");
+  });
+
 const notificationsSchema = z.object({
   notificationEmail: z
     .string()
@@ -426,62 +467,84 @@ const notificationsSchema = z.object({
       error: "Rol seçimi geçersiz.",
     })
     .max(ADMIN_ROLES.length),
-  orderNotifyEmails: z
-    .string()
-    .max(4000, { error: "Ek adres listesi çok uzun." })
-    .transform((raw, ctx) => {
-      const { valid, invalid } = parseNotifyEmails(raw);
-      if (invalid.length > 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Geçersiz e-posta: ${invalid.slice(0, 3).join(", ")}`,
-        });
-        return z.NEVER;
-      }
-      const personal = valid.filter(isConsumerMailbox);
-      if (personal.length > 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: `${CONSUMER_MAILBOX_REFUSAL} (${personal.slice(0, 3).join(", ")})`,
-        });
-        return z.NEVER;
-      }
-      if (valid.length > MAX_ORDER_NOTIFY_EMAILS) {
-        ctx.addIssue({
-          code: "custom",
-          message: `En fazla ${MAX_ORDER_NOTIFY_EMAILS} ek adres yazılabilir.`,
-        });
-        return z.NEVER;
-      }
-      // Stored one per line, normalised, so the panel shows what is used.
-      return valid.join("\n");
-    }),
+  orderNotifyEmails: notifyEmailsSchema,
+});
+
+/** One branch's own list as the form posts it (the roles are checked below). */
+const branchEntrySchema = z.object({
+  roles: z
+    .array(
+      z.enum(ADMIN_ROLES as [string, ...string[]], {
+        error: "Rol seçimi geçersiz.",
+      }),
+    )
+    .max(ADMIN_ROLES.length, { error: "Rol seçimi geçersiz." }),
+  emails: notifyEmailsSchema,
 });
 
 /**
- * How many inboxes the staff "yeni sipariş" mail would reach with these
- * settings, by the sender's own rule (resolveStaffRecipients). Null when the
- * panel accounts cannot be read: then nobody is warned on a guess.
+ * How many inboxes the staff "yeni sipariş" mail would reach with each of
+ * these recipient sources, by the sender's own rule (resolveStaffRecipients).
+ * Null when the panel accounts cannot be read: then nobody is warned on a
+ * guess.
  */
-async function staffRecipientCount(input: {
-  roles: string[];
-  extraEmails: string;
-  notificationEmail: string;
-}): Promise<number | null> {
+async function staffRecipientCounts(
+  sources: ReadonlyArray<{
+    roles: string[];
+    extraEmails: string;
+    notificationEmail: string;
+  }>,
+): Promise<number[] | null> {
   let panelUsers: Awaited<ReturnType<typeof listAdminUsers>>;
   try {
     panelUsers = await listAdminUsers();
   } catch {
     return null;
   }
-  return resolveStaffRecipients({
-    enabled: true,
-    roles: normalizeNotifyRoles(input.roles),
-    extraEmails: input.extraEmails,
-    notificationEmail: input.notificationEmail,
-    panelUsers,
-    envAdmins: listEnvAdminContacts(),
-  }).length;
+  return sources.map(
+    (input) =>
+      resolveStaffRecipients({
+        enabled: true,
+        roles: normalizeNotifyRoles(input.roles),
+        extraEmails: input.extraEmails,
+        notificationEmail: input.notificationEmail,
+        panelUsers,
+        envAdmins: listEnvAdminContacts(),
+      }).length,
+  );
+}
+
+/**
+ * The branches' own lists as the audit row tells them: who is mailed by
+ * role and how many addresses on which domains, never an address.
+ */
+function branchListSummary(
+  lists: OrderNotifyBranches,
+  branches: readonly string[],
+): string {
+  return branches
+    .map((id) => {
+      const entry = lists[id];
+      if (!entry) return `${branchLabel(id)}: genel liste`;
+      const emails = parseNotifyEmails(entry.emails).valid;
+      const domains = notifyDomains(emails);
+      return `${branchLabel(id)}: kendi alıcıları (${entry.roles.length} rol, ${emails.length} adres${domains.length ? `: ${domains.join(", ")}` : ""})`;
+    })
+    .join("; ");
+}
+
+/** Two sets of branch lists that say the same thing (roles are in order). */
+function sameBranchLists(a: OrderNotifyBranches, b: OrderNotifyBranches) {
+  const keys = (x: OrderNotifyBranches) => Object.keys(x).sort();
+  const ka = keys(a);
+  return (
+    JSON.stringify(ka) === JSON.stringify(keys(b)) &&
+    ka.every(
+      (id) =>
+        JSON.stringify(a[id].roles) === JSON.stringify(b[id].roles) &&
+        a[id].emails === b[id].emails,
+    )
+  );
 }
 
 /**
@@ -494,8 +557,16 @@ async function staffRecipientCount(input: {
  * on each side - so "kasa@laffogato.net" swapped for an outside inbox shows
  * as a new domain rather than as a no-op save of one address.
  *
- * Switching the mail off, or leaving it on with nobody to receive it, asks
- * first: either way the köşk stops hearing about paid orders.
+ * Each branch the site knows can keep its own recipients (2 Ara 2026,
+ * `orderNotifyBranches`): "own" saves that branch's roles and addresses
+ * (checked like the general ones), "general" removes its entry. A branch
+ * whose fields are not in the post at all (an old page, a hand-made POST)
+ * keeps what it had; an entry of a branch the site no longer knows is kept
+ * too.
+ *
+ * Switching the mail off, or leaving it on with nobody to receive it
+ * (the general list for a branch that uses it, or a branch's own list),
+ * asks first: either way the köşk stops hearing about paid orders.
  */
 export async function saveNotificationsAction(
   _prev: SettingsState,
@@ -515,17 +586,56 @@ export async function saveNotificationsAction(
     parsed.data.orderNotifyRoles.includes(r),
   );
   const before = await getSettings();
+
+  // The branches' own lists: what is stored, then what the form changes.
+  const known = siteBranches(process.env);
+  const beforeBranches = normalizeNotifyBranches(before.orderNotifyBranches);
+  const nextBranches: OrderNotifyBranches = { ...beforeBranches };
+  const branchIssues: { path: string[]; message: string }[] = [];
+  for (const id of known) {
+    const mode = formData.get(branchNotifyField("mode", id));
+    if (mode === null) continue; // the form did not carry this branch
+    if (mode !== BRANCH_NOTIFY_OWN) {
+      delete nextBranches[id];
+      continue;
+    }
+    const rolesField = branchNotifyField("roles", id);
+    const emailsField = branchNotifyField("emails", id);
+    const entry = branchEntrySchema.safeParse({
+      roles: formData.getAll(rolesField).map((v) => String(v)),
+      emails: String(formData.get(emailsField) ?? ""),
+    });
+    if (!entry.success) {
+      for (const issue of entry.error.issues) {
+        branchIssues.push({
+          path: [issue.path[0] === "roles" ? rolesField : emailsField],
+          message: `${branchLabel(id)}: ${issue.message}`,
+        });
+      }
+      continue;
+    }
+    nextBranches[id] = {
+      roles: ADMIN_ROLES.filter((r) => entry.data.roles.includes(r)),
+      emails: entry.data.emails,
+    };
+  }
+  if (branchIssues.length > 0) {
+    return refuseIssues(branchIssues, "Bildirim ayarları geçersiz.");
+  }
+
   const list = (s: string) => parseNotifyEmails(s).valid;
   const beforeList = list(before.orderNotifyEmails ?? "");
   const afterList = list(parsed.data.orderNotifyEmails);
   const beforeOps = (before.notificationEmail ?? "").trim().toLowerCase();
   const afterOps = parsed.data.notificationEmail.trim().toLowerCase();
+  const branchesSame = sameBranchLists(beforeBranches, nextBranches);
   const unchanged =
     before.orderNotifyEnabled === parsed.data.orderNotifyEnabled &&
     JSON.stringify(normalizeNotifyRoles(before.orderNotifyRoles)) ===
       JSON.stringify(roles) &&
     (before.orderNotifyEmails ?? "") === parsed.data.orderNotifyEmails &&
-    (before.notificationEmail ?? "") === parsed.data.notificationEmail;
+    (before.notificationEmail ?? "") === parsed.data.notificationEmail &&
+    branchesSame;
   if (unchanged) return NO_CHANGE;
 
   if (before.orderNotifyEnabled && !parsed.data.orderNotifyEnabled) {
@@ -544,26 +654,58 @@ export async function saveNotificationsAction(
     );
     if (ask) return ask;
   } else if (parsed.data.orderNotifyEnabled) {
-    const count = await staffRecipientCount({
+    // The general list serves every known branch without its own entry; a
+    // branch's own list serves that branch alone. Each is counted by the
+    // sender's own rule, so the warning matches what would happen.
+    const general = {
       roles,
       extraEmails: parsed.data.orderNotifyEmails,
       notificationEmail: parsed.data.notificationEmail,
-    });
-    if (count === 0) {
-      const ask = askToConfirm(
-        formData,
-        [
+    };
+    const own = known.filter((id) => nextBranches[id]);
+    const generalUsed = known.some((id) => !nextBranches[id]);
+    const counts = await staffRecipientCounts([
+      general,
+      ...own.map((id) => {
+        const src = recipientSourcesForBranch(
           {
-            key: "no-recipients",
-            line: "Seçili rollerde kurumsal adresli aktif panel kullanıcısı yok (Gmail gibi kişisel kutulara gitmez); operasyon e-postası ve ek adresler de boş. Yeni sipariş e-postası kimseye gitmez.",
+            orderNotifyEnabled: true,
+            orderNotifyRoles: roles,
+            orderNotifyBranches: nextBranches,
           },
-        ],
-        {
+          id,
+          known,
+        );
+        return {
+          roles: [...src.roles],
+          extraEmails: src.extraEmails,
+          notificationEmail: src.notificationEmail,
+        };
+      }),
+    ]);
+    if (counts) {
+      const asks = [];
+      if (generalUsed && counts[0] === 0) {
+        asks.push({
+          key: "no-recipients",
+          line: "Seçili rollerde kurumsal adresli aktif panel kullanıcısı yok (Gmail gibi kişisel kutulara gitmez); operasyon e-postası ve ek adresler de boş. Genel listeyi kullanan şubelerin yeni sipariş e-postası kimseye gitmez.",
+        });
+      }
+      own.forEach((id, i) => {
+        if (counts[i + 1] === 0) {
+          asks.push({
+            key: `no-recipients-${id}`,
+            line: `${branchLabel(id)} şubesinin kendi alıcı listesinde kurumsal adresli aktif panel kullanıcısı ya da ek adres yok (Gmail gibi kişisel kutulara gitmez). ${branchLabel(id)} siparişlerinin e-postası kimseye gitmez.`,
+          });
+        }
+      });
+      if (asks.length > 0) {
+        const ask = askToConfirm(formData, asks, {
           title: "Bu e-postayı kimse almayacak",
           submitLabel: "Yine de kaydet",
-        },
-      );
-      if (ask) return ask;
+        });
+        if (ask) return ask;
+      }
     }
   }
 
@@ -572,6 +714,7 @@ export async function saveNotificationsAction(
     orderNotifyEnabled: parsed.data.orderNotifyEnabled,
     orderNotifyRoles: roles,
     orderNotifyEmails: parsed.data.orderNotifyEmails,
+    orderNotifyBranches: nextBranches,
   });
   revalidateAll();
   return ok("notifications", "Bildirim ayarları kaydedildi.", {
@@ -581,6 +724,7 @@ export async function saveNotificationsAction(
       orderNotifyEmailCount: beforeList.length,
       orderNotifyEmailDomains: notifyDomains(beforeList),
       notificationEmailDomain: notifyDomains([beforeOps])[0] ?? "",
+      orderNotifyBranches: branchListSummary(beforeBranches, known),
     },
     after: {
       orderNotifyEnabled: parsed.data.orderNotifyEnabled,
@@ -588,6 +732,7 @@ export async function saveNotificationsAction(
       orderNotifyEmailCount: afterList.length,
       orderNotifyEmailDomains: notifyDomains(afterList),
       notificationEmailDomain: notifyDomains([afterOps])[0] ?? "",
+      orderNotifyBranches: branchListSummary(nextBranches, known),
     },
     changed: {
       notificationEmail: beforeOps !== afterOps,
@@ -598,6 +743,7 @@ export async function saveNotificationsAction(
         .length,
       orderNotifyEmailsRemoved: beforeList.filter((e) => !afterList.includes(e))
         .length,
+      orderNotifyBranches: !branchesSame,
     },
   });
 }

@@ -926,6 +926,14 @@ için ekibe bir **iç** "Yeni sipariş" e-postası gider
   sayı, eklenen/çıkarılan adet ve alan adları. E-postayı kapatmak ve açık
   bırakıp kimseye gitmeyecek bir alıcı listesi kaydetmek (aynı
   `resolveStaffRecipients` kuralıyla sayılır) onay ister.
+  **Şubeye göre** (2 Ara 2026): sipariş kendi şubesinin (`orders.branch`, yoksa
+  Tuzla) listesine gider. Bir şube kendi rollerini ve ek adreslerini seçtiyse
+  (`settings."orderNotifyBranches"`) yalnız onlara; genel roller, genel ek
+  adresler ve operasyon adresi o şubenin siparişine girmez. Seçmeyen şube genel
+  listeyi kullanır (bugünkü davranış); genel anahtar hepsini kapatır. Kimsesiz
+  bir şube listesi kaydetmek de onay ister; adresler yine olay kaydına metin
+  olarak yazılmaz (şube başına rol sayısı, adres sayısı ve alan adları).
+  Tekrar güvencesi, `after()`, batch ve yeniden deneme değişmedi.
 - **İçerik (KVKK m.4 ölçülülük):** sipariş no, kanal, tür, teslimat ya da masa,
   planlı saat, ürünler (satırın barista notuyla: "· Not: şurupsuz"), toplam,
   ödeme yolu ve müşterinin **yalnız adı** (e-posta ya da telefona benzeyen "ad"

@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.5.0 (2 Aralık 2026)
+
+- Yeni sipariş e-postasının alıcıları şubeye göre ayrılabilir: Ayarlar › Sipariş bildirimi'nde her şube kendi rollerini ve adreslerini seçebilir; seçmeyen şube genel listeyi kullanır, bugün hiçbir şube seçmediği için kimsenin e-postası değişmez.
+
 ## 0.4.1 (2 Aralık 2026)
 
 - Panelde ürün sihirbazı da menü formundaki 14 renk tonunu sunar (Koyu, Çilek ve Begonvil eklendi); renk listesi tek yerde tutulur.

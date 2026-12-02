@@ -16,6 +16,7 @@ import {
   isAdminRole,
   type AdminRole,
 } from "@/lib/admin/roles";
+import { HOME_BRANCH, isBranchId, siteBranches } from "@/lib/panel/branches";
 import { formatTRYMinor } from "@/lib/utils/commerce";
 
 /** What Ayarlar → Bildirimler starts with (and the migration's default). */
@@ -132,6 +133,119 @@ export interface RecipientSources {
   panelUsers: readonly NotifyAccount[];
   /** `ADMIN_USERS` / `ADMIN_EMAIL` break-glass accounts. */
   envAdmins: readonly NotifyAccount[];
+}
+
+/**
+ * One branch's own recipient list (`settings."orderNotifyBranches"[branch]`):
+ * the panel roles and the extra addresses (one per line, as the general
+ * field stores them). The general list and the operations address play no
+ * part in an order of a branch that has an entry.
+ */
+export interface BranchNotifyEntry {
+  roles: AdminRole[];
+  emails: string;
+}
+
+/** `settings."orderNotifyBranches"`: branch id to its own list. */
+export type OrderNotifyBranches = Record<string, BranchNotifyEntry>;
+
+/**
+ * The stored `orderNotifyBranches` as the code may trust it. Anything that is
+ * not an object (a row from before the column, hand-edited JSON, a JSON
+ * string that does not parse) reads as `{}`: every branch uses the general
+ * list, today's behaviour. An entry is kept only when its key is a branch id
+ * and its `roles` is an array; any other entry is dropped, so a damaged one
+ * falls back to the general list instead of mailing a default role set.
+ * Roles are filtered like `normalizeNotifyRoles`; addresses are re-read by
+ * `parseNotifyEmails` (invalid ones dropped, at most
+ * `MAX_ORDER_NOTIFY_EMAILS`) and stored one per line.
+ *
+ * Whether the branch is one the site knows is NOT decided here (a branch
+ * dropped from SITE_BRANCHES for a moment must not lose its entry on the
+ * next save); `recipientSourcesForBranch` ignores the unknown ones.
+ */
+export function normalizeNotifyBranches(raw: unknown): OrderNotifyBranches {
+  let value: unknown = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: OrderNotifyBranches = {};
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!isBranchId(id)) continue;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const { roles, emails } = entry as { roles?: unknown; emails?: unknown };
+    if (!Array.isArray(roles)) continue;
+    out[id] = {
+      roles: normalizeNotifyRoles(roles),
+      emails:
+        typeof emails === "string"
+          ? parseNotifyEmails(emails)
+              .valid.slice(0, MAX_ORDER_NOTIFY_EMAILS)
+              .join("\n")
+          : "",
+    };
+  }
+  return out;
+}
+
+/** The settings the recipient choice reads; nothing else. */
+export interface RecipientSettings {
+  orderNotifyEnabled: boolean;
+  orderNotifyRoles: unknown;
+  orderNotifyEmails?: string;
+  notificationEmail?: string;
+  orderNotifyBranches?: unknown;
+}
+
+/**
+ * The part of `RecipientSources` the settings decide, for an order of
+ * `branch`.
+ *
+ * A branch with an entry in `orderNotifyBranches` gets only that entry's
+ * roles and addresses: the general roles, the general extra addresses and the
+ * operations address do not reach it (the operations address is the general
+ * list's, empty here). A branch without an entry gets the general list, as
+ * before branches had lists. `orderNotifyEnabled` stays the one switch.
+ *
+ * `branch` empty or missing is `HOME_BRANCH` (a row from before branches).
+ * Entries of branches the site does not know (`known`, default
+ * `siteBranches(process.env)`) are ignored, and so is an order of an unknown
+ * branch: both read the general list.
+ */
+export function recipientSourcesForBranch(
+  settings: RecipientSettings,
+  branch: string | null | undefined,
+  known: readonly string[] = siteBranches(process.env),
+): Pick<
+  RecipientSources,
+  "enabled" | "roles" | "extraEmails" | "notificationEmail"
+> {
+  const id =
+    String(branch ?? "")
+      .trim()
+      .toLowerCase() || HOME_BRANCH;
+  const entry = known.includes(id)
+    ? normalizeNotifyBranches(settings.orderNotifyBranches)[id]
+    : undefined;
+  if (entry) {
+    return {
+      enabled: settings.orderNotifyEnabled,
+      roles: entry.roles,
+      extraEmails: entry.emails,
+      notificationEmail: "",
+    };
+  }
+  return {
+    enabled: settings.orderNotifyEnabled,
+    roles: normalizeNotifyRoles(settings.orderNotifyRoles),
+    extraEmails: settings.orderNotifyEmails ?? "",
+    notificationEmail: settings.notificationEmail ?? "",
+  };
 }
 
 /**

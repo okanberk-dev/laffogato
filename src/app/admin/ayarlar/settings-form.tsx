@@ -11,6 +11,7 @@ import {
 import {
   Checkbox,
   Field,
+  Radio,
   Select,
   TextInput,
   Textarea,
@@ -43,6 +44,9 @@ import {
 } from "./actions";
 import { KaraokeTab } from "./karaoke-tab";
 import {
+  BRANCH_NOTIFY_GENERAL,
+  BRANCH_NOTIFY_OWN,
+  branchNotifyField,
   GENERAL_LIMITS,
   SETTINGS_TAB_PARAM,
   SETTINGS_TABS,
@@ -75,10 +79,13 @@ const panelId = (t: SettingsTabId) => `settings-panel-${t}`;
 export function SettingsForm({
   settings,
   mail,
+  branches = [],
   initialTab = "general",
 }: {
   settings: AdminSettings;
   mail: EmailHealth;
+  /** The branches the site knows (Sipariş bildirimi lists one block each). */
+  branches?: ReadonlyArray<{ id: string; label: string }>;
   initialTab?: SettingsTabId;
 }) {
   const [tab, setTab] = useState<SettingsTabId>(initialTab);
@@ -213,7 +220,7 @@ export function SettingsForm({
             <SeoTab settings={settings} />
           </Pane>
           <Pane tab="notifications" current={tab}>
-            <NotificationsTab settings={settings} />
+            <NotificationsTab settings={settings} branches={branches} />
           </Pane>
           <Pane tab="email" current={tab}>
             <EmailTab settings={settings} mail={mail} />
@@ -665,7 +672,13 @@ function SeoTab({ settings }: { settings: AdminSettings }) {
   );
 }
 
-function NotificationsTab({ settings }: { settings: AdminSettings }) {
+function NotificationsTab({
+  settings,
+  branches,
+}: {
+  settings: AdminSettings;
+  branches: ReadonlyArray<{ id: string; label: string }>;
+}) {
   const form = useSettingsForm(saveNotificationsAction, {
     tab: "notifications",
   });
@@ -728,10 +741,103 @@ function NotificationsTab({ settings }: { settings: AdminSettings }) {
               rows={3}
             />
           </SettingsField>
+          {branches.length > 0 ? (
+            <Field
+              as="fieldset"
+              label="Şubeye göre alıcılar"
+              hint="Bir şube kendi alıcılarını seçerse o şubenin siparişleri yalnız onlara gider: yukarıdaki roller, ek adresler ve operasyon e-postası o şubenin siparişine eklenmez. Seçmeyen şube yukarıdaki genel listeyi kullanır. Yeni sipariş e-postasının açık olması hepsi için geçerlidir."
+            >
+              <div className="grid gap-4">
+                {branches.map((branch) => (
+                  <BranchRecipients
+                    key={branch.id}
+                    branch={branch}
+                    entry={settings.orderNotifyBranches?.[branch.id]}
+                    generalRoles={settings.orderNotifyRoles ?? []}
+                  />
+                ))}
+              </div>
+            </Field>
+          ) : null}
         </div>
         <SaveBar form={form} />
       </Section>
     </SettingsTabForm>
+  );
+}
+
+/**
+ * One branch's choice for the staff order mail: the general list (the
+ * default), or recipients of its own. The role boxes and the address field
+ * show only for "own"; they stay in the form either way, and the action
+ * reads them only when the mode says "own". With no entry yet the role boxes
+ * start from the general roles, the addresses empty.
+ */
+function BranchRecipients({
+  branch,
+  entry,
+  generalRoles,
+}: {
+  branch: { id: string; label: string };
+  entry: { roles: readonly string[]; emails: string } | undefined;
+  generalRoles: readonly string[];
+}) {
+  const [own, setOwn] = useState(entry !== undefined);
+  const roles = new Set(entry ? entry.roles : generalRoles);
+  const mode = branchNotifyField("mode", branch.id);
+  const rolesName = branchNotifyField("roles", branch.id);
+  const emailsName = branchNotifyField("emails", branch.id);
+  return (
+    <div className="grid gap-1 rounded-2xl border border-[var(--admin-border)] p-4">
+      <div className="text-sm font-medium text-[var(--admin-text)]">
+        {branch.label}
+      </div>
+      <Radio
+        name={mode}
+        value={BRANCH_NOTIFY_GENERAL}
+        label="Genel listeyi kullan"
+        defaultChecked={entry === undefined}
+        onChange={() => setOwn(false)}
+      />
+      <Radio
+        name={mode}
+        value={BRANCH_NOTIFY_OWN}
+        label="Bu şubenin kendi alıcıları"
+        defaultChecked={entry !== undefined}
+        onChange={() => setOwn(true)}
+      />
+      <div hidden={!own} className="mt-2 grid gap-4">
+        <Field
+          as="fieldset"
+          label={`${branch.label} alacak roller`}
+          hint="Seçilen rollerdeki aktif panel kullanıcılarına gider; kişisel kutular (Gmail, Hotmail vb.) atlanır."
+        >
+          <div className="grid gap-1 sm:grid-cols-2">
+            {ADMIN_ROLES.map((role) => (
+              <Checkbox
+                key={role}
+                name={rolesName}
+                value={role}
+                label={ROLE_LABELS[role]}
+                defaultChecked={roles.has(role)}
+              />
+            ))}
+          </div>
+        </Field>
+        <SettingsField
+          name={emailsName}
+          label={`${branch.label} ek adresleri`}
+          hint="Her satıra ya da virgülle ayırarak bir adres. Yalnız şirketin kurumsal adresleri."
+        >
+          <Textarea
+            name={emailsName}
+            defaultValue={entry?.emails ?? ""}
+            placeholder="Her satıra bir e-posta adresi"
+            rows={3}
+          />
+        </SettingsField>
+      </div>
+    </div>
   );
 }
 
