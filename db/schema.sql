@@ -11866,8 +11866,9 @@ insert into public._migrations (name) values ('20261203120000_menu_item_branch_p
 -- one transaction:
 --
 --   apply_due_home_price(p_item, p_branch, p_now, p_applied_at)
---     1. locks the item's menu_items row (FOR UPDATE): runs on the same
---        item, and a manual base write, wait for each other;
+--     1. locks the item's menu_items row (FOR NO KEY UPDATE, so inserts
+--        that reference the item are not blocked): runs on the same item,
+--        and a manual base write, wait for each other;
 --     2. takes the latest of the item's p_branch rows not yet applied, with
 --        a price, whose "effectiveFrom" is not after p_now (none: returns
 --        no row, writes nothing);
@@ -11926,7 +11927,7 @@ begin
     into cur
     from public.menu_items m
    where m.id = p_item
-     for update;
+     for no key update;
   if not found then
     return;
   end if;

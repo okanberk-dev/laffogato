@@ -4406,7 +4406,14 @@ async function resolveCafeLines(
   // option's (S8, `optionPricesFromMenu`), in one read; the branch's
   // "Satışta / Tükendi" beside it (menu-availability-core.ts), and its own
   // prices (none at home).
-  const [docs, availability, priceRows] = await Promise.all([
+  // The price rows are read BEFORE the items (3 Ara 2026): a scheduled
+  // Tuzla price folded into the base between two parallel reads could
+  // otherwise be seen as neither pending nor in the base, and the order
+  // charged the old price. Rows first: a fold after it leaves the row
+  // pending here and the item read sees the new base or the row; both
+  // price the same.
+  const priceRows = await listBranchPrices(branch, ids, priceRowsQuery(branch));
+  const [docs, availability] = await Promise.all([
     sb
       .from(TABLES.menuItems)
       .select(
@@ -4415,9 +4422,6 @@ async function resolveCafeLines(
       .in("id", [...new Set([...ids, ...OPTION_MENU_ITEM_IDS])])
       .then((res) => rows<AdminMenuItem>(res, "placeAppOrder.menuItems")),
     listBranchAvailability(branch, ids),
-    // The branch's own rows (none at home) and Tuzla's scheduled ones not
-    // yet folded into the base, in one read.
-    listBranchPrices(branch, ids, priceRowsQuery(branch)),
   ]);
   const byId = new Map(docs.map((d) => [d.id, d]));
   const optionPrices = optionPricesFromMenu(docs);

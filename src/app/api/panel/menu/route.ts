@@ -13,7 +13,10 @@ import {
   insertBranchPrice,
   listBranchPrices,
 } from "@/lib/admin/menu-branch-prices";
-import { safeApplyDueHomePrices } from "@/lib/admin/home-prices";
+import {
+  applyDueHomePrices,
+  safeApplyDueHomePrices,
+} from "@/lib/admin/home-prices";
 import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
   archiveMenuItem,
@@ -556,8 +559,11 @@ export async function POST(request: Request) {
   try {
     // A base price write: Tuzla's scheduled prices already due go into the
     // base first, so this newer manual price wins over them (home-prices.ts).
+    // Not the silent variant: should that fail, the manual price is not
+    // written (503 below), or the next fold would put the older scheduled
+    // price over it.
     if (change.priceMinor !== undefined || change.priceMinorL !== undefined) {
-      await safeApplyDueHomePrices(new Date(), [change.id]);
+      await applyDueHomePrices(new Date(), [change.id]);
     }
     const read = await readAtBranch(change.id, branch);
     if (!read) return deny(404, "not_found");
