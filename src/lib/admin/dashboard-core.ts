@@ -366,6 +366,11 @@ export function karaokeOccupancy(
 export interface PeriodPace {
   revenueMinor: number;
   orderCount: number;
+  /**
+   * The part of `revenueMinor` that is prepaid karaoke (22 Kas 2026): in the
+   * net figure, not in the basket (a booking is not an order).
+   */
+  karaokeNetMinor?: number;
 }
 
 /**
@@ -397,8 +402,9 @@ export function lastSevenDays(
       (a, b) => ({
         revenueMinor: a.revenueMinor + b.revenueMinor,
         orderCount: a.orderCount + b.orderCount,
+        karaokeNetMinor: (a.karaokeNetMinor ?? 0) + (b.karaokeNetMinor ?? 0),
       }),
-      { revenueMinor: 0, orderCount: 0 },
+      { revenueMinor: 0, orderCount: 0, karaokeNetMinor: 0 },
     );
   return {
     current: sum(buckets.slice(7)),
@@ -406,10 +412,12 @@ export function lastSevenDays(
   };
 }
 
-/** Net revenue per order; null with no order. */
+/** Net order revenue per order (prepaid karaoke left out); null with no order. */
 export function averageBasket(pace: PeriodPace): number | null {
   return pace.orderCount > 0
-    ? Math.round(pace.revenueMinor / pace.orderCount)
+    ? Math.round(
+        (pace.revenueMinor - (pace.karaokeNetMinor ?? 0)) / pace.orderCount,
+      )
     : null;
 }
 
