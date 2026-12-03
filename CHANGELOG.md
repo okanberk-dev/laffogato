@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.5.1 (3 Aralık 2026)
+
+- Raporlar'da sitede kartla ödenen karaoke ön ödemesi artık Net ciro, Brüt ciro ve İade'ye ve grafiğe sayılır (ödendiği güne yazılır); kutucukların altında cironun ne kadarının karaoke olduğu yazar. Sipariş sayısı ve ortalama sepet yalnız siparişlerden hesaplanır; köşkte elle eklenen rezervasyon sayılmaz. Genel bakıştaki 14 günlük ciro da karaokeyi içerir.
+
 ## 0.5.0 (2 Aralık 2026)
 
 - Yeni sipariş e-postasının alıcıları şubeye göre ayrılabilir: Ayarlar › Sipariş bildirimi'nde her şube kendi rollerini ve adreslerini seçebilir; seçmeyen şube genel listeyi kullanır, bugün hiçbir şube seçmediği için kimsenin e-postası değişmez.
