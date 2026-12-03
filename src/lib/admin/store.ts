@@ -8297,6 +8297,8 @@ export type RevenueOrder = Pick<
 export interface RevenuePace {
   revenueMinor: number;
   orderCount: number;
+  /** The part of `revenueMinor` that is prepaid karaoke, when added. */
+  karaokeNetMinor?: number;
 }
 
 /** The dashboard's money: the 14 day buckets and last week's pace. */
@@ -8359,8 +8361,10 @@ export async function dashboardRevenue(
   ]);
   // Prepaid karaoke is online revenue too (22 Kas 2026): the same days on
   // Raporlar carry it, and so does the day today is measured against.
-  const lastWeek = revenuePaceAt(orders, now, 7);
-  lastWeek.revenueMinor += karaokePaceAt(bookings, now, 7);
+  const lastWeek: RevenuePace = revenuePaceAt(orders, now, 7);
+  const lastWeekKaraoke = karaokePaceAt(bookings, now, 7);
+  lastWeek.revenueMinor += lastWeekKaraoke;
+  lastWeek.karaokeNetMinor = lastWeekKaraoke;
   return {
     buckets: withKaraokeBuckets(
       bucketRevenue(orders, "day", 14, now),

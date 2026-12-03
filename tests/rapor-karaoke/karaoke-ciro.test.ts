@@ -216,3 +216,27 @@ describe("Raporlar: karaoke ön ödemesi ciroda", () => {
     expect(revenuePaceAt(o, NOW, 7).revenueMinor).toBe(5_000);
   });
 });
+
+describe("Genel bakış: Son 7 gün", () => {
+  it("ortalama sepet yalnız siparişlerden; net ciro karaokeyi içerir", async () => {
+    const { averageBasket, lastSevenDays } =
+      await import("@/lib/admin/dashboard-core");
+    // 10 sipariş × 200 TL son 7 günde, artı 2 × 1.000 TL kartla karaoke.
+    const days = Array.from({ length: 14 }, (_, i) => ({
+      revenueMinor: i === 13 ? 20_000 * 10 + 200_000 : 0,
+      orderCount: i === 13 ? 10 : 0,
+      karaokeNetMinor: i === 13 ? 200_000 : 0,
+    }));
+    const lastWeek = {
+      revenueMinor: 20_000 * 5 + 100_000,
+      orderCount: 5,
+      karaokeNetMinor: 100_000,
+    };
+    const w = lastSevenDays(days, lastWeek);
+    expect(w?.current.revenueMinor).toBe(400_000);
+    expect(averageBasket(w!.current)).toBe(20_000);
+    expect(averageBasket(w!.previous)).toBe(20_000);
+    // Karaoke payı olmayan eski biçim aynı kalır.
+    expect(averageBasket({ revenueMinor: 30_000, orderCount: 3 })).toBe(10_000);
+  });
+});

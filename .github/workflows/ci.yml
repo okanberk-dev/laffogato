@@ -71,13 +71,13 @@ jobs:
           npm run test:efatura
           npm run test:parasut
 
-      # The version file and the changelog agree (SUR1): package.json's
-      # version is CHANGELOG.md's newest section; no database, no network.
       # Prepaid karaoke inside Raporlar's revenue (22 Kas 2026): pure
       # functions over sample orders and bookings; no database, no network.
       - name: Report tests (karaoke revenue)
         run: npm run test:rapor-karaoke
 
+      # The version file and the changelog agree (SUR1): package.json's
+      # version is CHANGELOG.md's newest section; no database, no network.
       - name: Version tests
         run: npm run test:surum
 

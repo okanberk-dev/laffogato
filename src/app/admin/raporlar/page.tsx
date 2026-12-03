@@ -227,9 +227,9 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         label={`${opt.label}: özet`}
         cells={tabs}
         linkScroll={false}
-        className={karaokeNow.grossMinor > 0 ? "mb-2" : "mb-5"}
+        className={karaokeNow.netMinor > 0 ? "mb-2" : "mb-5"}
       />
-      {karaokeNow.grossMinor > 0 ? (
+      {karaokeNow.netMinor > 0 ? (
         <p className="mb-5 text-xs text-[var(--admin-text-soft)]">
           Net cironun{" "}
           <span style={NUMERIC_STYLE}>{formatTRY(karaokeNow.netMinor)}</span>
