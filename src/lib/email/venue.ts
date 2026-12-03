@@ -13,6 +13,7 @@
  *   [SUBE_AD]      "TUZLA" (the footer's "L'AFFOGATO · TUZLA · İSTANBUL")
  *   [KOSK_TANIM]   "200 yıllık restore Rum köşkü"
  *   [HARITA_URL]   the "Yol tarifi" link
+ *   [KOSK_KARSILAMA] "Tuzla köşkünde" ("... sizi bekliyoruz.", ödeme alındı)
  *
  * An order made at another branch (a Marina table) lays that branch's
  * name, address, hours and map over them (`branchVenueVars`, TUT-1, 3 Ara
@@ -48,6 +49,7 @@ export function venueVars(v: VenueFacts): TemplateVars {
     TELEFON_TEL: v.phoneTel,
     KOSK_ADRES: v.addressLines.join(", "),
     SUBE_AD: "TUZLA",
+    KOSK_KARSILAMA: "Tuzla köşkünde",
     KOSK_TANIM: SITE.address.venue,
     HARITA_URL: `https://www.google.com/maps/search/?api=1&query=${SITE.geo.latitude},${SITE.geo.longitude}`,
   };
@@ -69,6 +71,7 @@ export function branchVenueVars(branch?: string | null): TemplateVars {
   return {
     SUBE_AD: short.toLocaleUpperCase("tr-TR"),
     KOSK_TANIM: `${short} şubesi`,
+    KOSK_KARSILAMA: `${short} şubesinde`,
     ...(lines.length > 0 ? { KOSK_ADRES: lines.join(", ") } : {}),
     ...(b.hoursLabel ? { KOSK_SAAT: b.hoursLabel } : {}),
     ...(map ? { HARITA_URL: map } : {}),

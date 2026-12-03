@@ -53,6 +53,30 @@ describe("sipariş e-postasının altbilgisi şubeye göre", () => {
     expect(text).toContain("10:00 - 23:00");
   });
 
+  it("ödeme alındı e-postasının metni de şubeyi söyler", () => {
+    const paid = (branch?: string) =>
+      renderEmail("odeme-onaylandi", {
+        vars: {
+          ...BASE,
+          ARA_TOPLAM: "₺120,00",
+          KARGO: "",
+          INDIRIM: "",
+          KALEMLER: "  • Tea × 1",
+          BELGELER: "-",
+          ...branchVenueVars(branch),
+        },
+        loops: {
+          ITEMS: [{ URUN_AD: "Tea", URUN_ADET: "1", URUN_TUTAR: "₺120,00" }],
+        },
+        text: EMAIL_TEXT["odeme-onaylandi"],
+      }).html;
+    expect(paid()).toContain("Tuzla köşkünde sizi bekliyoruz.");
+    const m = paid("marina");
+    expect(m).toContain("Marina şubesinde sizi bekliyoruz.");
+    expect(m).not.toContain("Tuzla köşkünde");
+    expect(m).not.toMatch(/\[[A-Z_]+\]/);
+  });
+
   it("bilinmeyen şube köşkün bilgisinde kalır", () => {
     expect(branchVenueVars("kadikoy")).toEqual({});
   });
