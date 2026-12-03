@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -26,6 +26,7 @@
     "test:parasut": "vitest run --config tests/parasut/vitest.config.mts",
     "test:hesap-silme": "vitest run --config tests/hesap-silme/vitest.config.mts",
     "test:surum": "vitest run --config tests/surum/vitest.config.mts",
+    "test:tut1": "vitest run --config tests/tut1/vitest.config.mts",
     "test:efatura": "vitest run --config tests/efatura/vitest.config.mts",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:bundle": "node scripts/db-bundle.mjs",

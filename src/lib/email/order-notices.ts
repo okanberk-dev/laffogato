@@ -366,6 +366,7 @@ export async function notifyOrderCancelled(
         to: orderNoticeRecipient(order) as string,
         customerName: order.customerName ?? "",
         orderNo: order.orderNo,
+        ...(order.branch ? { branch: order.branch } : {}),
         items: (order.items ?? []).map((it) => ({
           productName: it.productName,
           qty: it.qty,
@@ -405,6 +406,7 @@ export async function notifyOrderRefunded(
         to: orderNoticeRecipient(order) as string,
         customerName: order.customerName ?? "",
         orderNo: order.orderNo,
+        ...(order.branch ? { branch: order.branch } : {}),
         refundMinor: refund.amountMinor,
         refundedTotalMinor,
         totalMinor: order.totalMinor,
@@ -487,6 +489,7 @@ export async function notifyOrderPaid(
         discountMinor: order.discountMinor,
         totalMinor: order.totalMinor,
         servedAtTable: orderFulfillment(order) === "table",
+        ...(order.branch ? { branch: order.branch } : {}),
         // The rule `onOrderPaid` stamps by: an app cafe order, one per started
         // 320 TL of goods from 140 TL. Anything else earns none and the mail
         // says nothing about stamps.

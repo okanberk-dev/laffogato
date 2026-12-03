@@ -5,6 +5,13 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.5.2 (3 Aralık 2026)
+
+- Marina'daki masa siparişinin e-postaları (ödeme alındı, iptal, iade) artık altta Tuzla köşkünün değil Marina'nın adını, adresini, saatini ve yol tarifini yazar; Tuzla siparişlerinin e-postası değişmedi.
+- Sipariş listesinden indirilen CSV'nin sonuna "Şube" sütunu eklendi; diğer sütunların yeri değişmedi.
+- Ziyaret sayfasında Marina kartı da Tuzla'daki gibi "Şu an açık / kapalı" satırını gösterir.
+- Mobil uygulama ayarlarındaki yardım metni düzeltildi: Canlı durum'da her şubenin kendi Açık / Kapalı anahtarı var.
+
 ## 0.5.0 (2 Aralık 2026)
 
 - Yeni sipariş e-postasının alıcıları şubeye göre ayrılabilir: Ayarlar › Sipariş bildirimi'nde her şube kendi rollerini ve adreslerini seçebilir; seçmeyen şube genel listeyi kullanır, bugün hiçbir şube seçmediği için kimsenin e-postası değişmez.

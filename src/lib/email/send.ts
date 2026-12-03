@@ -24,7 +24,7 @@ import type { InvoiceMail } from "@/lib/invoice/run";
 import { renderEmail, type RenderedEmail, type RenderInput } from "./render";
 import type { EmailTemplateName } from "./templates.generated";
 import { EMAIL_TEXT } from "./text";
-import { loadVenueVars } from "./venue";
+import { branchVenueVars, loadVenueVars } from "./venue";
 
 /**
  * Minimal transactional e-mail sender.
@@ -814,6 +814,11 @@ export interface OrderEmailData {
    * carries no cargo row and no free-shipping line. Absent = as before.
    */
   servedAtTable?: boolean;
+  /**
+   * Where the order was made (`orders.branch`): another branch's order
+   * prints that branch in the footer (`branchVenueVars`). Absent: the köşk.
+   */
+  branch?: string;
 }
 
 /** One `<!--EACH:ITEMS-->` pass per line. */
@@ -858,6 +863,7 @@ function orderVars(o: OrderEmailData) {
   const shipping =
     o.shippingMinor ?? Math.max(0, o.totalMinor - subtotal + discount);
   return {
+    ...branchVenueVars(o.branch),
     AD: o.customerName.trim(),
     SIPARIS_NO: String(o.orderNo),
     // The list page is the fallback in `commonVars`; an order mail can do
@@ -1137,6 +1143,8 @@ export interface OrderRefundedEmailData {
    * about a card.
    */
   viaCard: boolean;
+  /** Where the order was made; another branch's prints in the footer. */
+  branch?: string;
 }
 
 /** Sent once per refund entry, after the money has moved. */
@@ -1149,6 +1157,7 @@ export async function sendOrderRefundedEmail(
     d.to,
     {
       vars: {
+        ...branchVenueVars(d.branch),
         AD: d.customerName.trim(),
         SIPARIS_NO: String(d.orderNo),
         SIPARIS_URL: orderUrl(d.orderNo),

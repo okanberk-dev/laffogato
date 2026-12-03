@@ -363,6 +363,17 @@ function BranchCard({ branch }: { branch: SiteBranch }) {
         {branch.hoursLabel ? (
           <p className="t-small tabular">{branch.hoursLabel}</p>
         ) : null}
+        {/* The same "Şu an açık / kapalı" line as the köşk's card (TUT-1). */}
+        {branch.dailyHours ? (
+          <OpenNow
+            rows={[
+              [
+                "Her gün",
+                `${branch.dailyHours.open} - ${branch.dailyHours.close}`,
+              ],
+            ]}
+          />
+        ) : null}
       </div>
       {tel ? (
         <a className="t-small tabular" href={`tel:${tel}`}>

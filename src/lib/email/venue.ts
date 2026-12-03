@@ -10,6 +10,13 @@
  *   [TELEFON]      "+90 536 429 09 19"
  *   [TELEFON_TEL]  "+905364290919", for `tel:`
  *   [KOSK_ADRES]   "Postane Mah. ..., 34940 Tuzla / İstanbul"
+ *   [SUBE_AD]      "TUZLA" (the footer's "L'AFFOGATO · TUZLA · İSTANBUL")
+ *   [KOSK_TANIM]   "200 yıllık restore Rum köşkü"
+ *   [HARITA_URL]   the "Yol tarifi" link
+ *
+ * An order made at another branch (a Marina table) lays that branch's
+ * name, address, hours and map over them (`branchVenueVars`, TUT-1, 3 Ara
+ * 2026): its mail used to print the köşk's address and hours.
  *
  * `commonVars` fills them with the bundled values, so a render with no
  * settings at hand (the dev preview, the tests) still has every field; the
@@ -17,6 +24,12 @@
  */
 
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
+import { HOME_BRANCH } from "@/lib/panel/branches";
+import {
+  branchAddressLines,
+  branchMapUrl,
+  otherBranchById,
+} from "@/lib/seo/branches";
 import { SITE } from "@/lib/seo/site";
 
 import type { TemplateVars } from "./fill";
@@ -34,6 +47,31 @@ export function venueVars(v: VenueFacts): TemplateVars {
     TELEFON: v.phone,
     TELEFON_TEL: v.phoneTel,
     KOSK_ADRES: v.addressLines.join(", "),
+    SUBE_AD: "TUZLA",
+    KOSK_TANIM: SITE.address.venue,
+    HARITA_URL: `https://www.google.com/maps/search/?api=1&query=${SITE.geo.latitude},${SITE.geo.longitude}`,
+  };
+}
+
+/**
+ * The footer fields of a mail about an order made at `branch`: {} at the
+ * köşk (the settings' values stand), else that branch's name, the address
+ * lines and hours it has, and its map. The phone stays the köşk's: a branch
+ * with no line of its own is reached through it.
+ */
+export function branchVenueVars(branch?: string | null): TemplateVars {
+  if (!branch || branch === HOME_BRANCH) return {};
+  const b = otherBranchById(branch);
+  if (!b) return {};
+  const short = b.name.replace(/^L'Affogato\s+/, "");
+  const lines = branchAddressLines(b);
+  const map = branchMapUrl(b);
+  return {
+    SUBE_AD: short.toLocaleUpperCase("tr-TR"),
+    KOSK_TANIM: `${short} şubesi`,
+    ...(lines.length > 0 ? { KOSK_ADRES: lines.join(", ") } : {}),
+    ...(b.hoursLabel ? { KOSK_SAAT: b.hoursLabel } : {}),
+    ...(map ? { HARITA_URL: map } : {}),
   };
 }
 
