@@ -302,6 +302,8 @@ describe("toPanelBranchPrice: panelin gördüğü satır (beyaz liste)", () => {
       priceMinorL: 16500,
       effectiveFrom: "2026-11-25T02:00:00.000Z",
       createdAt: "2026-11-23T10:00:00.000Z",
+      // 3 Ara 2026, eklendi: Tuzla'nın tabana işlenmiş satırında dolu.
+      appliedAt: null,
     });
   });
 });

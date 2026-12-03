@@ -243,22 +243,33 @@ değişmemiş bir menü artık yalnızca başlık kadar maliyetli.
 ### `?branch=` - şubenin menüsü ve fiyatı (23 Kas 2026, yalnız ekleme)
 
 İsteğe bağlı sorgu parametresi. Söylenmezse, boşsa ya da `tuzla` ise yanıt
-bugünküyle aynıdır (Tuzla köşkünün menüsü; sunucu bu istekte şube fiyatı
-okumaz). `GET /menu?branch=marina`: aynı biçim, yeni alan yok; kalemler o
-şubenin Satışta / Tükendi'si ve o şubede **şu an geçerli** fiyatıyla
-(`priceMinor`, `priceLargeMinor`). Şubenin fiyatı köşkün panelinden bir
-andan itibaren yazılır (site `docs/PANEL-MENU.md` "Şube fiyatı");
-seçeneklerin (`customization`) fiyatı her şubede aynıdır, boylar da
-(`priceLargeMinor` null olan kalem her şubede tek boydur).
+Tuzla köşkünün menüsüdür, biçimi bugünküyle aynı. `GET /menu?branch=marina`:
+aynı biçim, yeni alan yok; kalemler o şubenin Satışta / Tükendi'si ve o
+şubede **şu an geçerli** fiyatıyla (`priceMinor`, `priceLargeMinor`).
+Şubenin fiyatı köşkün panelinden bir andan itibaren yazılır (site
+`docs/PANEL-MENU.md` "Şube fiyatı"); seçeneklerin (`customization`) fiyatı
+her şubede aynıdır, boylar da (`priceLargeMinor` null olan kalem her şubede
+tek boydur).
+
+3 Aralık 2026'dan beri Tuzla'nın fiyatı da panelden ileri bir an için
+yazılabilir ("Yarın 05:00"; site `docs/PANEL-MENU.md` "Tuzla'nın zamanlı
+fiyatı"): şubesiz (Tuzla) menüde ve kendi fiyatı olmayan kalemde
+`?branch=marina` menüsünde fiyat o anda değişir. Biçim değişmedi, yalnız
+değer; menünün `updatedAt`'i de o ana oynar.
 
 | Hata | Ne zaman |
 | --- | --- |
 | **400** `invalid_branch` | Şube kimliği bozuk ya da sitenin bilmediği bir şube. "Bu şubenin menüsü bulunamadı." |
 
 Önbellek, `ETag` ve 304 yukarıdaki kuraldadır; her şubenin `ETag`'i kendi yanıtınındır.
-Şubenin fiyatı anı gelince hiçbir şey yazılmadan değişir: sunucunun
-hatırladığı `ETag` o anda geçersizleşir, sonraki soru yeni menüyü (yeni
-`ETag`) alır; CDN penceresi yine en çok 120 sn.
+Şubenin fiyatı anı gelince hiçbir şey yazılmadan değişir; 3 Aralık 2026'dan
+beri Tuzla'nınki de (şubesiz menü dahil): sunucunun hatırladığı `ETag` o
+anda geçersizleşir, sonraki soru yeni menüyü (yeni `ETag`) alır; CDN
+penceresi yine en çok 120 sn. O pencerede uygulamanın gösterdiği eski fiyatla
+gönderilen sipariş yeni fiyatla hesaplanır: cüzdanla ödemede
+`expectedTotalMinor` tutmaz ve 409 `total_changed` döner (gövdede yeni
+`totalMinor`, §18), kartla ödemede gerçek tutar ödeme adımında görünür;
+Tuzla'nın siparişi için de aynı.
 
 **Neden.** Masaya sipariş masanın şubesinde fiyatlanır (§3, §22): Marina'daki
 bir masanın siparişi Marina'nın fiyatıyla. Uygulama menüyü şube söylemeden

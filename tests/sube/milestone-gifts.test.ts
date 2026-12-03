@@ -223,6 +223,7 @@ const state = vi.hoisted(() => ({
   rows: [] as Row[],
   menu: [] as unknown[],
   coupons: [] as Row[],
+  homeRows: [] as Row[],
 }));
 
 vi.mock("@/lib/db", () => {
@@ -281,6 +282,10 @@ vi.mock("@/lib/db/health", () => ({
   },
 }));
 vi.mock("@/lib/admin/store", () => ({ listMenuItems: async () => state.menu }));
+// Tuzla'nın zamanlı fiyatı (3 Ara 2026): bekleyen satır yok, hediye tabanın fiyatı.
+vi.mock("@/lib/admin/menu-branch-prices", () => ({
+  listBranchPrices: async () => state.homeRows,
+}));
 vi.mock("@/lib/customer/coupons", () => ({
   grantCoupon: async (input: Row) => {
     const coupon = { id: `cpn-${state.coupons.length + 1}`, ...input };
@@ -296,6 +301,41 @@ describe("grantMilestoneGifts", () => {
     state.rows = [];
     state.coupons = [];
     state.menu = [];
+    state.homeRows = [];
+  });
+
+  it("Tuzla'nın anı gelmiş zamanlı fiyatı: kupon yeni fiyatla (3 Ara 2026)", async () => {
+    const { grantMilestoneGifts } = await import("@/lib/mobile/milestones");
+    state.menu = [
+      ...filler,
+      item("mnu-0020", "Batch Brew", { priceMinor: 19000 }),
+    ];
+    state.homeRows = [
+      {
+        menuItemId: "mnu-0020",
+        branch: "tuzla",
+        priceMinor: 21000,
+        priceMinorL: 0,
+        effectiveFrom: new Date(Date.now() - 60_000).toISOString(),
+        createdAt: "",
+        createdBy: "panel:Ayşe",
+        appliedAt: null,
+      },
+      // Gelecekteki satır okunmaz.
+      {
+        menuItemId: "mnu-0020",
+        branch: "tuzla",
+        priceMinor: 99000,
+        priceMinorL: 0,
+        effectiveFrom: new Date(Date.now() + 3_600_000).toISOString(),
+        createdAt: "",
+        createdBy: "panel:Ayşe",
+        appliedAt: null,
+      },
+    ];
+    const out = await grantMilestoneGifts("a@example.com", 10, first);
+    expect(out[0]).toMatchObject({ menuItemId: "mnu-0020", valueMinor: 21000 });
+    expect(state.coupons[0]).toMatchObject({ value: 21000 });
   });
 
   it("kimlikle bulur, kuponu kalemin fiyatıyla verir; ad değişmiş olsa da", async () => {

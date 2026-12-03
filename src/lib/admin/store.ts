@@ -29,8 +29,9 @@ import { listBranchAvailability } from "@/lib/admin/menu-availability";
 import { listBranchPrices } from "@/lib/admin/menu-branch-prices";
 import {
   branchPricesByItem,
-  priceAtBranch,
-  type BranchPriceRow,
+  priceAt,
+  priceRowsQuery,
+  splitPriceRows,
 } from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
 import { pingPanelMenu } from "@/lib/panel/menu-ping";
@@ -4386,6 +4387,8 @@ type CafeLinesResult =
  * At a branch other than home (a Marina table's order) the size price is
  * the branch's own where it has one in force now (23 Kas 2026,
  * branch-prices-core.ts `priceAtBranch`); the options stay the site's.
+ * Every branch's base is the one in force now: a due Tuzla row not yet
+ * folded into the item's columns (3 Ara 2026, `baseAt`).
  */
 async function resolveCafeLines(
   lines: AppCafeLineInput[],
@@ -4403,7 +4406,14 @@ async function resolveCafeLines(
   // option's (S8, `optionPricesFromMenu`), in one read; the branch's
   // "Satışta / Tükendi" beside it (menu-availability-core.ts), and its own
   // prices (none at home).
-  const [docs, availability, branchPrices] = await Promise.all([
+  // The price rows are read BEFORE the items (3 Ara 2026): a scheduled
+  // Tuzla price folded into the base between two parallel reads could
+  // otherwise be seen as neither pending nor in the base, and the order
+  // charged the old price. Rows first: a fold after it leaves the row
+  // pending here and the item read sees the new base or the row; both
+  // price the same.
+  const priceRows = await listBranchPrices(branch, ids, priceRowsQuery(branch));
+  const [docs, availability] = await Promise.all([
     sb
       .from(TABLES.menuItems)
       .select(
@@ -4412,13 +4422,12 @@ async function resolveCafeLines(
       .in("id", [...new Set([...ids, ...OPTION_MENU_ITEM_IDS])])
       .then((res) => rows<AdminMenuItem>(res, "placeAppOrder.menuItems")),
     listBranchAvailability(branch, ids),
-    branch === HOME_BRANCH
-      ? Promise.resolve([] as BranchPriceRow[])
-      : listBranchPrices(branch, ids),
   ]);
   const byId = new Map(docs.map((d) => [d.id, d]));
   const optionPrices = optionPricesFromMenu(docs);
-  const pricesById = branchPricesByItem(branchPrices);
+  const split = splitPriceRows(priceRows, branch);
+  const pricesById = branchPricesByItem(split.own);
+  const homeById = branchPricesByItem(split.home);
 
   const items: AdminOrderItem[] = [];
   for (const line of clean) {
@@ -4444,7 +4453,13 @@ async function resolveCafeLines(
         },
       };
     }
-    const price = priceAtBranch(item, pricesById.get(item.id), now);
+    const price = priceAt(
+      item,
+      branch,
+      pricesById.get(item.id),
+      homeById.get(item.id),
+      now,
+    );
     const priced = priceCafeLine(
       {
         ...item,
@@ -7756,36 +7771,43 @@ export async function listMenuForCustomer(
  * `listMenuForCustomer` without the outage fallback (throws instead).
  * `branch`: whose "Satışta / Tükendi" (menu-availability-core.ts) and,
  * at a branch other than home, whose prices (branch-prices-core.ts): the
- * site's pages are Tuzla's, a table's QR menu its table's. `at`: the
- * instant the prices are those of (ISO; "" or absent: now). The cached
- * reader passes the branch's latest price instant (site-data.ts
- * `listSiteMenu`), which prices the same as now and keys the cache.
+ * site's pages are Tuzla's, a table's QR menu its table's. Every branch's
+ * base is the one in force (a due Tuzla row not yet folded in, 3 Ara 2026,
+ * `baseAt`). `at`: the instant the prices are those of (ISO; "" or absent:
+ * now). The cached reader passes the branch's latest price instant
+ * (site-data.ts `listSiteMenu`), which prices the same as now and keys the
+ * cache.
  */
 export async function listMenuForCustomerLive(
   branch: string = HOME_BRANCH,
   at: string = "",
 ): Promise<Record<string, DesignMenuCategory>> {
-  const home = branch === HOME_BRANCH;
   const [items, availability, prices] = await Promise.all([
     listMenuItems(),
     listBranchAvailability(branch),
-    home ? Promise.resolve([] as BranchPriceRow[]) : listBranchPrices(branch),
+    listBranchPrices(branch, undefined, priceRowsQuery(branch)),
   ]);
   const when = at && Number.isFinite(Date.parse(at)) ? new Date(at) : new Date();
-  const byItem = branchPricesByItem(prices);
+  const split = splitPriceRows(prices, branch);
+  const byItem = branchPricesByItem(split.own);
+  const homeByItem = branchPricesByItem(split.home);
   // S4: an archived item is not sold, whatever its flag says.
   const onMenu = notArchived(items);
   const all = itemsSoldAtBranch(
-    home
-      ? onMenu
-      : onMenu.map((it) => {
-          const price = priceAtBranch(it, byItem.get(it.id), when);
-          return {
-            ...it,
-            priceMinor: price.priceMinor,
-            priceMinorL: price.priceMinorL,
-          };
-        }),
+    onMenu.map((it) => {
+      const price = priceAt(
+        it,
+        branch,
+        byItem.get(it.id),
+        homeByItem.get(it.id),
+        when,
+      );
+      return {
+        ...it,
+        priceMinor: price.priceMinor,
+        priceMinorL: price.priceMinorL,
+      };
+    }),
     availability,
   );
   const out: Record<string, DesignMenuCategory> = {};

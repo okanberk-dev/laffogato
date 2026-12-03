@@ -354,6 +354,8 @@ const KEY_LABELS: Record<string, string> = {
   taxRatePct: "KDV oranı",
   priceMinor: "Fiyat",
   priceMinorL: "Fiyat (L)",
+  // Tuzla's scheduled price folded into the base (home-prices.ts).
+  scheduledFrom: "Zamanlı fiyatın anı",
   year: "Yıl",
   tone: "Ton",
   move: "Taşıma",

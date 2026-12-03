@@ -146,7 +146,8 @@ altındaki her aralık aynı sonucu verir. Production endpoint'i
    menüsünün kaydı o şubenin geçmiş son fiyat anıyla anahtarlanır
    (`listSiteMenu`; anlar da `pub:menu` altında önbellekte), an geçince ilk
    görüntüleme menüyü bir kez canlı okur. Tuzla'nın sayfalarının anahtarı
-   değişmedi.
+   bekleyen zamanlı Tuzla fiyatı yokken değişmedi; varsa (3 Ara 2026,
+   `"appliedAt"` boş Tuzla satırı) aynı kuralla anahtarlanır.
 
    **Etiket düşürmeyen yazmalar.** Bu kancayı taşımayan bir koddan gelen her
    yazma: (a) Neon konsolunda elle SQL ve `scripts/*.mjs`; (b) production

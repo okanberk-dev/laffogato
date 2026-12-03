@@ -359,6 +359,8 @@ describe("POST /api/panel/menu: yazım yeni alan almaz", () => {
       archive: true,
       // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
     for (const field of ["taxRatePct", "image", "desc", "allergens", "tags"]) {
       expect(PANEL_MENU_WRITES).not.toHaveProperty(field);

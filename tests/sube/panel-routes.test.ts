@@ -460,6 +460,8 @@ describe("/api/panel/menu şubeye göre Satışta / Tükendi", () => {
       archive: true,
       // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
     expect(marina.items[0]).toMatchObject({ isActive: true, onMenu: true });
     const tuzla = await (

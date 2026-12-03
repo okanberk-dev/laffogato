@@ -91,7 +91,10 @@ export const PANEL_MENU_NAME_MAX = 120;
  * kaldır" only after a read that carried it. `category` (S5, 1 Ara 2026):
  * the panel may move an existing item to another of the site's categories
  * (`categoryKey`, `expect.categoryKey`); it offers that only after a read
- * that carried it.
+ * that carried it. `homeBranchPrice` (3 Ara 2026): `branchPrice` may name
+ * the home branch (Tuzla), a scheduled base price (branch-prices-core.ts
+ * `baseAt`); the panel sends a Tuzla `branchPrice` only after a read that
+ * carried it ("Hemen" stays a plain `priceMinor` write).
  */
 export const PANEL_MENU_WRITES = {
   expect: true,
@@ -103,6 +106,7 @@ export const PANEL_MENU_WRITES = {
   createBranches: true,
   archive: true,
   category: true,
+  homeBranchPrice: true,
 } as const;
 
 /**
@@ -147,7 +151,9 @@ export interface PanelMenuItem {
    * branch-prices-core.ts `withBranchPrice`): `priceMinor` / `priceMinorL`
    * above are the price in force at that branch now, these the item's own
    * (base) price, and `priceFrom` since when the branch's own holds (null:
-   * the base price). The home branch's read has none of the three.
+   * the base price). The home branch's read has none of the three. Since
+   * 3 Ara 2026 the base is the one in force: a due Tuzla row not yet folded
+   * into the item's columns (`baseAt`), at home `priceMinor` itself.
    */
   basePriceMinor?: number;
   basePriceMinorL?: number;

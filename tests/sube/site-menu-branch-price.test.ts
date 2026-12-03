@@ -93,12 +93,17 @@ describe("listSiteMenu: şubenin fiyat anı önbelleği yeniler", () => {
     expect(store.listMenuForCustomerLive).toHaveBeenCalledTimes(2);
   });
 
-  it("sitenin sayfaları (Tuzla) eskisi gibi: şube fiyatı okunmaz, anahtar aynı", async () => {
+  it("sitenin sayfaları (Tuzla): bekleyen zamanlı fiyat yoksa anahtar aynı", async () => {
     const { listSiteMenu } = await import("@/lib/seo/site-data");
     await listSiteMenu();
     await listSiteMenu("tuzla");
     expect(store.listMenuForCustomerLive).toHaveBeenCalledTimes(1);
     expect(store.listMenuForCustomerLive).toHaveBeenLastCalledWith("tuzla");
-    expect(prices.listBranchPrices).not.toHaveBeenCalled();
+    // 3 Ara 2026: Tuzla'nın tabana işlenmemiş satırlarının anları, menü gibi
+    // önbellekte (tests/sube-zamanli-fiyat).
+    expect(prices.listBranchPrices).toHaveBeenCalledTimes(1);
+    expect(prices.listBranchPrices).toHaveBeenCalledWith("tuzla", undefined, {
+      pendingOnly: true,
+    });
   });
 });

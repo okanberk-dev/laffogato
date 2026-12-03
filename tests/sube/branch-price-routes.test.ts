@@ -113,6 +113,8 @@ const panelRow = (row: ReturnType<typeof priceRow>) => ({
   priceMinorL: row.priceMinorL,
   effectiveFrom: row.effectiveFrom,
   createdAt: row.createdAt,
+  // 3 Ara 2026, eklendi: yalnız Tuzla'nın tabana işlenmiş satırında dolu.
+  appliedAt: null,
 });
 
 const env = { ...process.env };
@@ -175,6 +177,8 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       archive: true,
       // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
     const byId = new Map(
       (body.items as { id: string }[]).map((i) => [i.id, i]),
@@ -214,7 +218,10 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
     });
     expect(body.nextPriceAt).toBe(TOMORROW.effectiveFrom);
     expect(body.branchPrices).toBeUndefined();
-    expect(prices.listBranchPrices).toHaveBeenCalledWith("marina");
+    // Şubenin satırları ve Tuzla'nın tabana işlenmemiş satırları tek okumada.
+    expect(prices.listBranchPrices).toHaveBeenCalledWith("marina", undefined, {
+      withPendingHome: true,
+    });
   });
 
   it("köşkün paneli şube söylemeden (Tuzla): kalemler aynen taban, yanında bütün şube satırları", async () => {
@@ -250,7 +257,9 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
       // Menüden kaldır (S4, 30 Kas 2026): kalemin şubelerinin ardında.
       archived: false,
     });
-    expect(body).not.toHaveProperty("nextPriceAt");
+    // Tuzla'nın zamanlı fiyatı (3 Ara 2026): ana şubede de sonraki an,
+    // bekleyen satır yoksa null.
+    expect(body.nextPriceAt).toBeNull();
     // Satırlar beyaz listeden: yazanın adı gitmez.
     expect(body.branchPrices).toEqual([
       {
@@ -260,6 +269,7 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
         priceMinorL: 16500,
         effectiveFrom: IN_FORCE.effectiveFrom,
         createdAt: IN_FORCE.createdAt,
+        appliedAt: null,
       },
       {
         id: "mnu-0007",
@@ -268,6 +278,7 @@ describe("GET /api/panel/menu şubenin fiyatıyla", () => {
         priceMinorL: 17000,
         effectiveFrom: TOMORROW.effectiveFrom,
         createdAt: TOMORROW.createdAt,
+        appliedAt: null,
       },
     ]);
     expect(prices.listBranchPrices).toHaveBeenCalledWith();
@@ -417,14 +428,12 @@ describe("POST /api/panel/menu branchPrice", () => {
     nothingWritten();
   });
 
-  it("Tuzla'nın (ana şube) fiyatı kalemin kendisidir: 400 branch", async () => {
+  it("şube söylemeyen branchPrice (eski panel): 400 branch; Tuzla adıyla gelir (tests/sube-zamanli-fiyat)", async () => {
     const { branch: _omit, ...noBranch } = write();
     void _omit;
-    for (const body of [noBranch, write({ branch: "tuzla" })]) {
-      const res = await post("panel", body);
-      expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "invalid", field: "branch" });
-    }
+    const res = await post("panel", noBranch);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "invalid", field: "branch" });
     nothingWritten();
   });
 
@@ -675,14 +684,18 @@ describe("GET /api/mobile/v1/menu?branch=", () => {
       .find((i) => i.id === "mnu-0007");
   }
 
-  it("şube söylenmezse bugünkü menü (Tuzla), şube fiyatı okunmaz", async () => {
+  it("şube söylenmezse bugünkü menü (Tuzla); yalnız Tuzla'nın bekleyen zamanlı fiyatları okunur", async () => {
     const res = await menu();
     expect(res.status).toBe(200);
     expect(latteOf(res.body)).toMatchObject({
       priceMinor: 13000,
       priceLargeMinor: 15000,
     });
-    expect(prices.listBranchPrices).not.toHaveBeenCalled();
+    // 3 Ara 2026: Tuzla'nın tabana işlenmemiş satırları (tests/sube-zamanli-fiyat).
+    expect(prices.listBranchPrices).toHaveBeenCalledTimes(1);
+    expect(prices.listBranchPrices).toHaveBeenCalledWith("tuzla", undefined, {
+      pendingOnly: true,
+    });
     expect(availability.listBranchAvailability).toHaveBeenCalledWith("tuzla");
   });
 
@@ -694,7 +707,9 @@ describe("GET /api/mobile/v1/menu?branch=", () => {
       priceLargeMinor: 16500,
     });
     expect(availability.listBranchAvailability).toHaveBeenCalledWith("marina");
-    expect(prices.listBranchPrices).toHaveBeenCalledWith("marina");
+    expect(prices.listBranchPrices).toHaveBeenCalledWith("marina", undefined, {
+      withPendingHome: true,
+    });
     // Gövdenin biçimi aynı: yeni alan yok.
     expect(Object.keys(res.body).sort()).toEqual([
       "categories",
@@ -706,7 +721,9 @@ describe("GET /api/mobile/v1/menu?branch=", () => {
   it("?branch=tuzla söylenmemişle aynı; bilinmeyen şube 400 invalid_branch", async () => {
     const tuzla = await menu("?branch=tuzla");
     expect(latteOf(tuzla.body)).toMatchObject({ priceMinor: 13000 });
-    expect(prices.listBranchPrices).not.toHaveBeenCalled();
+    expect(prices.listBranchPrices).toHaveBeenCalledWith("tuzla", undefined, {
+      pendingOnly: true,
+    });
     const bad = await menu("?branch=ankara");
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe("invalid_branch");

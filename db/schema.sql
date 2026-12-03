@@ -11787,3 +11787,208 @@ alter table public.settings add column if not exists "orderNotifyBranches" jsonb
 
 insert into public._migrations (name) values ('20261202150000_order_notify_branches.sql')
   on conflict (name) do nothing;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 20261203120000_menu_item_branch_prices_applied.sql
+-- ─────────────────────────────────────────────────────────────────────
+-- Tuzla'nın zamanlı fiyatı (3 Dec 2026; src/lib/panel/branch-prices-core.ts
+-- `baseAt`, src/lib/admin/home-prices.ts, docs/PANEL-MENU.md "Şube fiyatı").
+--
+-- Until now the köşk's panel could schedule a price for a later instant
+-- ("Yarın 05:00") only at a branch other than home: Marina's own price is a
+-- row in menu_item_branch_prices, but Tuzla's (HOME_BRANCH) is the item's
+-- base price in menu_items, so a Tuzla row was refused. Now the panel may
+-- write a row for branch 'tuzla' too: a scheduled base price. Read time
+-- resolves it (an unapplied home row whose "effectiveFrom" has passed
+-- replaces the base, at Tuzla and at every branch without a price of its
+-- own), and once due it is folded into menu_items."priceMinor" /
+-- "priceMinorL" exactly once, so a later manual base write wins over it.
+--
+--   menu_item_branch_prices."appliedAt"
+--                       null: not folded into the base yet. Set (ISO-8601
+--                       UTC, as "effectiveFrom") by the one run that claimed
+--                       the row (`update ... where "appliedAt" is null`).
+--                       Only home rows ever get it; another branch's rows
+--                       stay null and are read exactly as before.
+--
+-- Schema only: one nullable column and a partial index, no data written.
+-- Re-runnable (`if not exists`); a replay of the bundle changes nothing.
+--
+-- Rollback (roll the code back first: it reads the column; a home row left
+-- in the table is then ignored by the old code, which reads no home rows):
+--   drop index if exists public.menu_item_branch_prices_pending_idx;
+--   alter table public.menu_item_branch_prices
+--     drop constraint if exists menu_item_branch_prices_applied_check;
+--   alter table public.menu_item_branch_prices drop column if exists "appliedAt";
+
+alter table public.menu_item_branch_prices
+  add column if not exists "appliedAt" text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'menu_item_branch_prices_applied_check'
+  ) then
+    alter table public.menu_item_branch_prices
+      add constraint menu_item_branch_prices_applied_check
+      check ("appliedAt" is null or "appliedAt" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$');
+  end if;
+end
+$$;
+
+-- The rows with no "appliedAt": the home branch's scheduled prices not yet
+-- folded into the base, but also every other branch's row (those never get
+-- one). Every menu, order and panel read asks for the first kind
+-- (`branch = 'tuzla' and "appliedAt" is null`), which this index serves
+-- without reading the home branch's applied history.
+create index if not exists menu_item_branch_prices_pending_idx
+  on public.menu_item_branch_prices (branch, "effectiveFrom")
+  where "appliedAt" is null;
+
+-- NOTE: no insert into `_migrations` (scripts/db-migrate.mjs does it).
+
+insert into public._migrations (name) values ('20261203120000_menu_item_branch_prices_applied.sql')
+  on conflict (name) do nothing;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 20261203130000_apply_due_home_price.sql
+-- ─────────────────────────────────────────────────────────────────────
+-- Tuzla's scheduled price folded into the base in one transaction (3 Dec
+-- 2026; src/lib/admin/home-prices.ts, src/lib/panel/branch-prices-core.ts
+-- `baseAt`, docs/PANEL-MENU.md "Tuzla'nın zamanlı fiyatı").
+--
+-- The first version claimed a due home row (`"appliedAt"` set) and wrote
+-- menu_items in separate statements: a failure in between left the row
+-- applied and the base old, so the scheduled price was lost for good (the
+-- readers skip applied rows), and two runs on different clocks could fold
+-- an older row over a newer one. This function does it all in one call,
+-- one transaction:
+--
+--   apply_due_home_price(p_item, p_branch, p_now, p_applied_at)
+--     1. locks the item's menu_items row (FOR NO KEY UPDATE, so inserts
+--        that reference the item are not blocked): runs on the same item,
+--        and a manual base write, wait for each other;
+--     2. takes the latest of the item's p_branch rows not yet applied, with
+--        a price, whose "effectiveFrom" is not after p_now (none: returns
+--        no row, writes nothing);
+--     3. marks every due row of the item not yet applied as applied
+--        (p_applied_at), the superseded older ones and any row not later
+--        than one already applied included;
+--     4. writes the latest one's M and L into the base, unless a row at or
+--        after its instant was applied before (that one is the base): L 0
+--        keeps the base L, a single-size item stays single-size, and the
+--        same price writes nothing;
+--     5. returns one row per row it marked, `written` true on the one whose
+--        price it wrote, with the item's name and the price before and
+--        after (the caller's audit row).
+--
+-- p_now and p_applied_at are ISO-8601 UTC as `toISOString()` writes them,
+-- as "effectiveFrom": text order is time order. Returns rows: called
+-- through rpcRows() (CLAUDE.md rule 23). A call expires the menu's tags
+-- like a menu_items write (src/lib/cache/tags.ts RPC_TAGS): the panel's
+-- `menu.changed` ping and LafPOS's menu marker follow.
+--
+-- Re-runnable (`create or replace`). Rollback (roll the code back first; it
+-- calls the function):
+--   drop function if exists public.apply_due_home_price(text, text, text, text);
+--
+-- NOTE: no insert into `_migrations` (scripts/db-migrate.mjs does it).
+
+create or replace function public.apply_due_home_price(
+  p_item       text,
+  p_branch     text,
+  p_now        text,
+  p_applied_at text
+)
+returns table (
+  item_id           text,
+  effective_from    text,
+  created_by        text,
+  item_name         text,
+  previous_minor    integer,
+  previous_minor_l  integer,
+  price_minor       integer,
+  price_minor_l     integer,
+  written           boolean
+)
+language plpgsql
+set search_path = ''
+as $$
+declare
+  cur        record;
+  latest     record;
+  newest     text;
+  next_m     integer;
+  next_l     integer;
+  did_write  boolean := false;
+begin
+  select m.id, m.name, m."priceMinor" as pm, m."priceMinorL" as pl
+    into cur
+    from public.menu_items m
+   where m.id = p_item
+     for no key update;
+  if not found then
+    return;
+  end if;
+
+  select r."effectiveFrom" as ef, r."priceMinor" as pm, r."priceMinorL" as pl
+    into latest
+    from public.menu_item_branch_prices r
+   where r."menuItemId" = p_item
+     and r.branch = p_branch
+     and r."appliedAt" is null
+     and r."priceMinor" is not null
+     and r."effectiveFrom" <= p_now
+   order by r."effectiveFrom" desc
+   limit 1;
+  if not found then
+    return;
+  end if;
+
+  select max(r."effectiveFrom")
+    into newest
+    from public.menu_item_branch_prices r
+   where r."menuItemId" = p_item
+     and r.branch = p_branch
+     and r."appliedAt" is not null;
+
+  next_m := cur.pm;
+  next_l := cur.pl;
+  if newest is null or newest < latest.ef then
+    next_m := latest.pm;
+    next_l := case
+      when coalesce(cur.pl, 0) > 0 and latest.pl > 0 then latest.pl
+      else cur.pl
+    end;
+    if next_m is distinct from cur.pm or next_l is distinct from cur.pl then
+      update public.menu_items m
+         set "priceMinor" = next_m,
+             "priceMinorL" = next_l,
+             "updatedAt" = p_applied_at
+       where m.id = p_item;
+      did_write := true;
+    end if;
+  end if;
+
+  return query
+    update public.menu_item_branch_prices r
+       set "appliedAt" = p_applied_at
+     where r."menuItemId" = p_item
+       and r.branch = p_branch
+       and r."appliedAt" is null
+       and r."effectiveFrom" <= p_now
+    returning r."menuItemId",
+              r."effectiveFrom",
+              r."createdBy",
+              cur.name::text,
+              cur.pm,
+              cur.pl,
+              next_m,
+              next_l,
+              (did_write and r."effectiveFrom" = latest.ef);
+end;
+$$;
+
+insert into public._migrations (name) values ('20261203130000_apply_due_home_price.sql')
+  on conflict (name) do nothing;

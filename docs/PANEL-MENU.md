@@ -147,7 +147,7 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
      ],
      "writes": { "expect": true, "branch": true, "branchPrice": true, "create": true,
                  "name": true, "listed": true, "createBranches": true, "archive": true,
-                 "category": true }
+                 "category": true, "homeBranchPrice": true }
    }
    ```
 
@@ -165,7 +165,9 @@ Kafenin kasası LafPOS okuma ve yazma uçlarını kendi anahtarıyla (`LAFPOS_SY
    `null`) durur. Panelin okumasında, hangi şube için olursa olsun, en üstte
    bütün şubelerin fiyat satırları da gelir (`branchPrices`). Tuzla'nın
    okuması (şube söylemeyen panel) eskisi gibidir: kalemler aynı on alan,
-   taban fiyat. Ayrıntı aşağıda "Şube fiyatı".
+   taban fiyat. Ayrıntı aşağıda "Şube fiyatı". 3 Aralık 2026'dan beri
+   taban, anı gelmiş zamanlı Tuzla fiyatıdır (aşağıda "Tuzla'nın zamanlı
+   fiyatı"); Tuzla'nın okumasında da `nextPriceAt` gelir (ekleme).
 
    29 Kasım 2026'dan beri en üstte iki alan daha (iki anahtarla da; ekleme,
    `version` 1 kalır): `homeBranch` uygulamanın ve webin şubesi
@@ -1077,7 +1079,8 @@ Bütün şubelerin bütün satırları, eskiden yeniye (lafmaliyet'in "Eski
 fiyattan satılanlar" raporu geçmişi buradan okur). LafPOS'un okumasında
 `branchPrices` yok.
 
-**Yazma.** Panelin anahtarıyla, Tuzla dışındaki bir şube adına, tek başına:
+**Yazma.** Panelin anahtarıyla, şubeyi adıyla söyleyerek, tek başına
+(Tuzla adına 3 Aralık 2026'dan beri, aşağıda):
 
 ```
 POST https://laffogato.net/api/panel/menu
@@ -1097,12 +1100,13 @@ gelir, UTC saklanır. Site sırayla denetler:
 | 400 | `{"error":"invalid","field":"expect"}` | `branchPrice` `expect` ile birlikte (panel bir kez `expect`'siz yeniden dener) |
 | 400 | `{"error":"invalid","field":"branchPrice.<alan>"}` | `priceMinor` yok, 0, kesirli ya da tavanın üstünde; `priceMinor: null` iken `priceMinorL` > 0; `effectiveFrom` bozuk ya da dilimsiz; `cancel` fiyatla birlikte |
 | 403 | `{"error":"forbidden","field":"branchPrice"}` | LafPOS'un anahtarı (fiyat yazamaz) |
-| 400 | `{"error":"invalid","field":"branch"}` | Şube Tuzla (ana şube): onun fiyatı kalemin kendisidir |
+| 400 | `{"error":"invalid","field":"branch"}` | Şube söylenmemiş (eski panel: şube söylemeyen `branchPrice` Tuzla sayılmaz). 3 Aralık 2026'ya dek `branch: "tuzla"` de bu yanıtı alırdı; artık kabul edilir (aşağıda "Tuzla'nın zamanlı fiyatı") |
+| 400 | `{"error":"invalid","field":"branchPrice.priceMinor"}` | Şube Tuzla ve `priceMinor: null` ("tabana dön"): Tuzla'nın fiyatı tabanın kendisidir |
 | 400 | `{"error":"invalid","field":"id"}` | Seçenek kalemi (yukarıda) |
 | 400 | `{"error":"invalid","field":"branchPrice.effectiveFrom"}` | Yeni satırın anı 5 dakikadan eski (geçmişe fiyat yazılmaz) ya da 90 günden ileri |
 | 404 | `{"error":"not_found"}` | Kalem sitede yok |
 | 409 | `{"error":"single_size"}` | Tek boylu kaleme L fiyatı (L'yi yalnız site açar) |
-| 409 | `{"error":"stale","item":{...},"branchPrices":[...]}` | O kalem, şube ve anda **başka fiyatlı** (M ya da L farklı) satır var; ya da iptal edilen satır yok ya da artık yürürlükte. `item` kalemin şubedeki hâli, `branchPrices` kalemin o şubedeki satırları: panel sitenin ne tuttuğunu görür |
+| 409 | `{"error":"stale","item":{...},"branchPrices":[...]}` | O kalem, şube ve anda **başka fiyatlı** (M ya da L farklı) satır var; ya da iptal edilen satır yok ya da artık yürürlükte (Tuzla'da: tabana işlenmiş); ya da Tuzla'da anı tabana işlenmiş en yeni satırdan geç değil. `item` kalemin şubedeki hâli, `branchPrices` kalemin o şubedeki satırları: panel sitenin ne tuttuğunu görür |
 
 Başarıda yanıt `{"item": {...}, "branchPrices": [...]}`: kalem şubenin
 okumasındaki gibi (şu an geçerli fiyat, taban, `priceFrom`) ve kalemin o
@@ -1118,8 +1122,13 @@ düşmüş bir yeniden gönderim 400 alır, satırı ise `GET`'in `branchPrices`
 durur. İptalin yeniden gönderimi (satır artık yok) 409 `stale` alır;
 `branchPrices` satırın gittiğini gösterir. Yazım olay kaydına `panel:<ad>` ile `branch` ve
 `branchPrice` olarak düşer, `pub:menu`'yu düşürür (ping, LafPOS'un menü
-işareti, önbellekler). Taban fiyat, Satışta / Tükendi ve fiyat listesinin
-tarihi (`menuPricesChangedAt`, Tuzla'nın basılı listesi) değişmez.
+işareti, önbellekler). Tuzla dışındaki şubede taban fiyat, Satışta / Tükendi
+ve fiyat listesinin tarihi (`menuPricesChangedAt`, Tuzla'nın basılı
+listesi) değişmez.
+
+`branchPrices`'taki her satırda 3 Aralık 2026'dan beri `appliedAt` da var
+(ekleme): Tuzla'nın tabana işlenmiş satırında işlendiği an (UTC ISO), öteki
+her satırda `null`.
 
 Tuzla dışındaki bir şube adına yapılan **her** yazımın (`isActive` dahil)
 yanıtındaki `item` o şubenin görünümüdür: `priceMinor` şubenin şu anki
@@ -1147,6 +1156,71 @@ Testler: `tests/sube/branch-prices.test.ts` (çekirdek),
 `ETag`), `site-menu-branch-price.test.ts` (QR menüsü), `db.test.ts`
 (`TEST_DATABASE_URL` ile: satırlar, Marina masasının sipariş fiyatı ve QR
 menüsü).
+
+### Tuzla'nın zamanlı fiyatı (3 Ara 2026)
+
+Panelin "Hemen / Yarın 05:00 / Başka an" seçimi Marina'da satırla
+çalışıyordu; Tuzla'nın fiyatı ise kalemin kendi sütunları (taban) olduğu
+için Tuzla adına `branchPrice` 400 alıyordu. Artık iki şube aynı davranır.
+
+- **Duyuru.** Okumanın `writes`'ında `homeBranchPrice: true`. Panel Tuzla
+  adına `branchPrice`'ı yalnız bu bayrağı taşıyan bir okumadan sonra
+  gönderir. "Hemen" eskisi gibi düz taban yazımıdır (`priceMinor`,
+  `branchPrice`'sız); ileri bir an `branch: "tuzla"` + `branchPrice` ile
+  gelir.
+- **Yazma.** `{"id":"mnu-0011","branch":"tuzla","actor":"Selin",
+  "branchPrice":{"priceMinor":15000,"priceMinorL":0,"effectiveFrom":"2026-12-04T05:00:00+03:00"}}`.
+  Denetim, yeniden gönderim, 409 `stale` / `single_size`, iptal, olay kaydı
+  ve yanıtın biçimi Marina'nınkiyle aynı; yanıttaki `item` Tuzla'nın
+  okumasındaki gibidir (taban alanları yok), `branchPrices` kalemin Tuzla
+  satırları. Farklar: `priceMinor: null` 400
+  `{"field":"branchPrice.priceMinor"}`; şube söylenmezse 400
+  `{"field":"branch"}` (yukarıda). Seçenek kalemleri yine 400 `id`.
+- **Saklama.** Satır aynı tabloda, `branch = "tuzla"` ile durur (göç
+  `20261203120000_menu_item_branch_prices_applied.sql`: yalnız Tuzla
+  satırlarının dolduğu `"appliedAt"` sütunu).
+- **Okuma anında çözülür.** Anı gelmiş ve tabana işlenmemiş en yeni Tuzla
+  satırı tabanın yerine geçer (`baseAt`; L'si 0 ise taban L kalır, tek
+  boylu kalem tek boylu kalır). Tabanı okuyan her yer bunu görür: sitenin
+  menü sayfaları ve `/masa` QR menüsü (önbellek anahtarı Tuzla'nın bekleyen
+  satırlarının anıyla, Marina'nınki gibi), uygulamanın `/menu`'sü (biçim
+  aynı, `ETag` sonraki ana kadar), sepet önizlemesi ve sipariş fiyatı,
+  panelin ve LafPOS'un okuması (Tuzla'da `priceMinor`, öteki şubede
+  `basePriceMinor` ve kendi satırı olmayan kalemin fiyatı), LafPOS'un menü
+  özeti. Marina'nın **kendi** satırı Tuzla'nın yeni tabanından önce gelir.
+- **Bir kez tabana işlenir, tek işlemde.** Anı gelen satır `menu_items`'a
+  bir kez yazılır ve `appliedAt` alır (`src/lib/admin/home-prices.ts`
+  `applyDueHomePrices`). Kalem başına tek çağrı, tek işlem: SQL fonksiyonu
+  `apply_due_home_price` (göç `20261203130000_apply_due_home_price.sql`)
+  kalemin satırını kilitler (`FOR UPDATE`), anı gelmiş işlenmemiş bütün
+  satırları işlenmiş yapar ve en yenisinin M / L'sini tabana yazar (L 0
+  tabanın L'sini korur, tek boylu kalem tek boylu kalır); o andan geç ya da
+  aynı anlı bir satır daha önce işlendiyse yazmaz. Yarıda kalan işlem hiçbir
+  şey yazmaz (satır bekler, okuyucular onu çözmeye devam eder); aynı anda
+  iki koşu ve elle taban yazımı kalemin kilidinde sıraya girer. Çağrı
+  taban fiyat yazımıyla aynı yoldan geçer (`RPC_TAGS`'ta `menu_items` gibi:
+  `pub:menu` düşer, panele `menu.changed` pingi gider, LafPOS'un menü
+  işareti oynar); ardından fiyat listesinin tarihi (`menuPricesChangedAt`,
+  satırın anına; geri gitmez) ve olay kaydı (`panel:<ad>`,
+  `scheduledFrom`). Ne zaman: panelin menü okumasında (anı gelmiş satır
+  varsa; ardından menü yeniden okunur), her `branchPrice` yazımında
+  (kalemin), her taban fiyat yazımından **önce** (panelin `priceMinor` /
+  `priceMinorL`'si, sitenin menü formu), sitenin Menü listesi, kalem sayfası
+  ve düzenleme formu açılırken ve günlük cron'da. Doğruluk buna bağlı
+  değildir (okuma zaten çözer); işlenmesi, sonradan elle yazılan tabanın
+  satırı ezmesini sağlar. Kilometre taşı hediyesinin kupon değeri de
+  kalemin o anki (zamanlı) fiyatıdır.
+- **Anı gelmiş satır yazılırsa** (5 dakikalık pay içinde, "Hemen"
+  `branchPrice` ile gelirse) saklanır ve hemen tabana işlenir. Anı,
+  kalemin tabana işlenmiş en yeni Tuzla satırından geç değilse (o satır
+  zaten tabandır, bu hiç geçerli olmazdı) 409 `stale` ve olağan gövde
+  (`item`, `branchPrices`); okuma da böyle bir satırı okumaz.
+- **İptal** yalnız henüz işlenmemiş ve anı gelmemiş Tuzla satırını geri
+  alır; işlenmiş satır 409 `stale`.
+- `/api/mobile/v1` biçimi değişmedi, yalnız değer.
+
+Testler: `npm run test:sube-zamanli-fiyat` (`tests/sube-zamanli-fiyat/`,
+CI'da).
 
 ## Seçenek fiyatları menüden (S8, 21 Kas 2026)
 

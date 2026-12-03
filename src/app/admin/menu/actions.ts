@@ -10,6 +10,7 @@ import {
   type ActionResult,
 } from "@/lib/admin/action-result";
 import { logAudit } from "@/lib/admin/audit";
+import { applyDueHomePrices } from "@/lib/admin/home-prices";
 import { requireRole } from "@/lib/admin/auth";
 import { deletedAnswer } from "@/lib/admin/delete-answer";
 import { wantsAnother } from "@/lib/admin/save-and-new";
@@ -356,6 +357,17 @@ export async function updateMenuItemAction(
   // one only if nobody moved it meanwhile (menu-sale-guard.ts).
   const loaded = readLoadedSale(formData);
   const loadedPlace = readLoadedPlace(formData);
+  // Tuzla's scheduled prices already due go into the base first (3 Ara
+  // 2026, home-prices.ts): this save's price is newer and wins over them.
+  // A price the form loaded before that is then "changed meanwhile".
+  // Not the silent variant: should it fail, this save is not written, or
+  // the next fold would put the older scheduled price over it.
+  try {
+    await applyDueHomePrices(new Date(), [id]);
+  } catch (err) {
+    console.error("[menu] scheduled prices could not be applied", err);
+    return actionError("Fiyat şu an kaydedilemedi; birazdan yeniden deneyin.");
+  }
   const saved = await updateMenuItem(
     id,
     { ...input, ...scene },

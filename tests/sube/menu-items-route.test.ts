@@ -690,6 +690,8 @@ describe("POST /api/panel/menu/items: yazımdan sonra", () => {
       archive: true,
       // Kalemin kategorisi (S5, tests/sube/menu-category-route.test.ts).
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
     const ids = (body.items as { id: string }[]).map((i) => i.id);
     // Menünün sırası: Latte (4), Iced Latte (9), yeni kalem (10), sonra tatlı.

@@ -292,6 +292,8 @@ describe("çekirdek: categoryKey alanı", () => {
       createBranches: true,
       archive: true,
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
   });
 });
@@ -313,6 +315,8 @@ describe("GET /api/panel/menu writes.category", () => {
       createBranches: true,
       archive: true,
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
     expect(body.categories).toEqual([
       { key: "ice-coffee", label: "Soğuk Kahve" },

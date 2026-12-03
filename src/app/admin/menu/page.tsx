@@ -8,6 +8,7 @@ import {
 import { FilterBar, PageShell, StatusTabs } from "@/components/admin/ui";
 import { QuickLookOpener } from "@/components/admin/ui/quick-look";
 import { listAuditLogs } from "@/lib/admin/audit";
+import { safeApplyDueHomePrices } from "@/lib/admin/home-prices";
 import { listAllBranchAvailability } from "@/lib/admin/menu-availability";
 import { requireRole } from "@/lib/admin/auth";
 import { imageVersion } from "@/lib/admin/image-bytes";
@@ -78,6 +79,10 @@ export default async function AdminMenuPage({ searchParams }: PageProps) {
   const lookId = parseQuickLook(listed.url);
   const sp = withoutQuickLook(listed.url);
   const view = withoutQuickLook(listed.view);
+  // Tuzla's scheduled prices already due go into the base first (3 Ara
+  // 2026, home-prices.ts): the list shows the price in force, and a save
+  // from it guards on that. One read when none is due.
+  await safeApplyDueHomePrices();
   const [all, settings, availability] = await Promise.all([
     listMenuItems(),
     getSettings(),
