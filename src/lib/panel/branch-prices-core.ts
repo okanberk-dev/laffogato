@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { CATALOG_MONEY_MAX_MINOR } from "@/lib/utils/format";
 
+import { HOME_BRANCH } from "./branches";
+
 /**
  * Şube fiyatı: a menu item's selling price at one branch (23 Kas 2026; the
  * owner's decision of 4 Kas 2026, lafmaliyet docs/SUBE.md, approved for
@@ -24,6 +26,16 @@ import { CATALOG_MONEY_MAX_MINOR } from "@/lib/utils/format";
  * The sizes are the site's: an item the site keeps single-size (L 0) has no
  * L at any branch; a row with no L of its own (0) keeps the base L.
  *
+ * Tuzla's scheduled price (3 Ara 2026; db/migrations/
+ * 20261203120000_menu_item_branch_prices_applied.sql): the panel may write a
+ * row for the home branch too. Such a row is a scheduled base price: while
+ * not yet folded into `menu_items` (`appliedAt` null) and due, the latest
+ * one replaces the base everywhere the base is read (`baseAt`): at Tuzla and
+ * at every branch without a price of its own. Once due it is folded into the
+ * base exactly once (src/lib/admin/home-prices.ts `applyDueHomePrices`) and
+ * read no more, so a later manual base write wins over it. A home row never
+ * says "the base again" (`priceMinor` null): the base is Tuzla's price.
+ *
  * Pure: the routes, the store's loaders and the tests share it.
  */
 
@@ -40,6 +52,12 @@ export interface BranchPriceRow {
   createdAt: string;
   /** "panel:<name>", the audit actor. Never leaves the site. */
   createdBy: string;
+  /**
+   * A home row only: when it was folded into the base price (ISO, as
+   * `effectiveFrom`), null while not yet. Absent on a row read before the
+   * column existed, and on every other branch's row: read as null.
+   */
+  appliedAt?: string | null;
 }
 
 /** What pricing needs of a row. */
@@ -47,6 +65,10 @@ export type BranchPriceRule = Pick<
   BranchPriceRow,
   "priceMinor" | "priceMinorL" | "effectiveFrom"
 >;
+
+/** What the home branch's scheduled base price needs of a row. */
+export type HomePriceRule = BranchPriceRule &
+  Partial<Pick<BranchPriceRow, "branch" | "appliedAt">>;
 
 /** An item's price at a branch at an instant. */
 export interface PriceAtBranch {
@@ -106,6 +128,168 @@ export function priceAtBranch(
 }
 
 /**
+ * Whether a home row still waits to be folded into the base price: the
+ * home branch's (a row without a branch is taken as given), not applied,
+ * with a price (a home row never has null; one would mean nothing).
+ */
+export function isPendingHomeRow(row: HomePriceRule): boolean {
+  return (
+    (row.branch === undefined || row.branch === HOME_BRANCH) &&
+    !row.appliedAt &&
+    row.priceMinor !== null
+  );
+}
+
+/** The home rows not yet folded into the base (any item). */
+export function pendingHomeRows<T extends HomePriceRule>(
+  rows: readonly T[],
+): T[] {
+  return rows.filter(isPendingHomeRow);
+}
+
+/** How a branch's price rows are read (menu-branch-prices.ts `listBranchPrices`). */
+export interface PriceRowsQuery {
+  /** Only the rows not yet folded into the base. */
+  pendingOnly?: boolean;
+  /** A branch other than home: its rows and the home rows pending, in one read. */
+  withPendingHome?: boolean;
+}
+
+/**
+ * The read every price at `branch` needs (3 Ara 2026): at home, its rows
+ * not yet folded into the base; elsewhere, the branch's rows and those.
+ */
+export function priceRowsQuery(branch: string): PriceRowsQuery {
+  return branch === HOME_BRANCH
+    ? { pendingOnly: true }
+    : { withPendingHome: true };
+}
+
+/**
+ * The rows of a `priceRowsQuery` read, parted: the branch's own (none at
+ * home) and the home rows not yet folded into the base.
+ */
+export function splitPriceRows<T extends BranchPriceRow>(
+  rows: readonly T[],
+  branch: string,
+): { own: T[]; home: T[] } {
+  return {
+    own: branch === HOME_BRANCH ? [] : rows.filter((r) => r.branch === branch),
+    home: pendingHomeRows(rows.filter((r) => r.branch === HOME_BRANCH)),
+  };
+}
+
+/**
+ * An item's base price at `when` (3 Ara 2026): the latest of its home rows
+ * not yet applied whose `effectiveFrom` is not after `when` replaces the
+ * stored base (`priceMinor`; its L when it has one of its own, else the
+ * base L; a single-size item stays single-size); else the stored base.
+ * `from`: that row's instant, null on the stored base. Tuzla's price, and
+ * every other branch's without a row of its own.
+ */
+export function baseAt(
+  item: { priceMinor: number; priceMinorL: number },
+  homeRows: readonly HomePriceRule[] | undefined,
+  when: Date,
+): PriceAtBranch {
+  const baseL = item.priceMinorL > 0 ? item.priceMinorL : 0;
+  const rule = ruleAt(pendingHomeRows(homeRows ?? []), when);
+  if (!rule || rule.priceMinor === null) {
+    return { priceMinor: item.priceMinor, priceMinorL: baseL, from: null };
+  }
+  return {
+    priceMinor: rule.priceMinor,
+    priceMinorL:
+      baseL > 0 ? (rule.priceMinorL > 0 ? rule.priceMinorL : baseL) : 0,
+    from: rule.effectiveFrom,
+  };
+}
+
+/** An item's price at a branch at `when`, with the base `baseAt` gives. */
+export interface PriceAt extends PriceAtBranch {
+  /** The base price in force (`baseAt`). */
+  basePriceMinor: number;
+  basePriceMinorL: number;
+  /** The home row the base comes from, null on the stored base. */
+  baseFrom: string | null;
+}
+
+/**
+ * An item's price at `branch` at `when`: the base at `when` (`baseAt`,
+ * from its pending home rows), then, at a branch other than home, the
+ * branch's own row in force over it (`priceAtBranch`). At home, `from` is
+ * the base's row, so "since when" reads the same at every branch.
+ */
+export function priceAt(
+  item: { priceMinor: number; priceMinorL: number },
+  branch: string,
+  ownRows: readonly BranchPriceRule[] | undefined,
+  homeRows: readonly HomePriceRule[] | undefined,
+  when: Date,
+): PriceAt {
+  const base = baseAt(item, homeRows, when);
+  const price =
+    branch === HOME_BRANCH ? base : priceAtBranch(base, ownRows, when);
+  return {
+    ...price,
+    basePriceMinor: base.priceMinor,
+    basePriceMinorL: base.priceMinorL,
+    baseFrom: base.from,
+  };
+}
+
+/**
+ * The home rows due at `now` and not yet applied, oldest first by item:
+ * what `applyDueHomePrices` folds into the base. Per item the latest is the
+ * base from then on; the older ones are superseded (marked applied, never
+ * written).
+ */
+export function dueHomePrices<T extends HomePriceRule & { menuItemId: string }>(
+  rows: readonly T[],
+  now: Date,
+): Array<{ menuItemId: string; latest: T; older: T[] }> {
+  const t = now.getTime();
+  const due = pendingHomeRows(rows).filter((r) => at(r.effectiveFrom) <= t);
+  const out: Array<{ menuItemId: string; latest: T; older: T[] }> = [];
+  for (const [menuItemId, list] of branchPricesByItem(due)) {
+    const sorted = [...list].sort(
+      (a, b) => at(a.effectiveFrom) - at(b.effectiveFrom),
+    );
+    out.push({
+      menuItemId,
+      latest: sorted[sorted.length - 1],
+      older: sorted.slice(0, -1),
+    });
+  }
+  return out.sort((a, b) =>
+    a.menuItemId < b.menuItemId ? -1 : a.menuItemId > b.menuItemId ? 1 : 0,
+  );
+}
+
+/**
+ * The base columns a due home row writes over `item`'s: its M, and its L
+ * only when it has one of its own and the item still sells an L (the site
+ * may have closed the L since the row was written). Empty when the base
+ * already holds that price.
+ */
+export function homePriceWrite(
+  item: { priceMinor: number; priceMinorL: number },
+  row: BranchPriceRule,
+): { priceMinor?: number; priceMinorL?: number } {
+  if (row.priceMinor === null) return {};
+  const out: { priceMinor?: number; priceMinorL?: number } = {};
+  if (row.priceMinor !== item.priceMinor) out.priceMinor = row.priceMinor;
+  if (
+    row.priceMinorL > 0 &&
+    item.priceMinorL > 0 &&
+    row.priceMinorL !== item.priceMinorL
+  ) {
+    out.priceMinorL = row.priceMinorL;
+  }
+  return out;
+}
+
+/**
  * A stored item as a branch's signed read shows it: `priceMinor` /
  * `priceMinorL` the price in force there now, beside the base price and
  * since when the branch's own holds (`priceFrom`, null on the base price).
@@ -116,20 +300,37 @@ export function withBranchPrice<
   item: T,
   rows: readonly BranchPriceRule[] | undefined,
   when: Date,
+  /** The item's home rows: the base is the one in force (`baseAt`). */
+  homeRows: readonly HomePriceRule[] = [],
 ): T & {
   basePriceMinor: number;
   basePriceMinorL: number;
   priceFrom: string | null;
 } {
-  const price = priceAtBranch(item, rows, when);
+  const base = baseAt(item, homeRows, when);
+  const price = priceAtBranch(base, rows, when);
   return {
     ...item,
     priceMinor: price.priceMinor,
     priceMinorL: price.priceMinorL,
-    basePriceMinor: item.priceMinor,
-    basePriceMinorL: item.priceMinorL > 0 ? item.priceMinorL : 0,
+    basePriceMinor: base.priceMinor,
+    basePriceMinorL: base.priceMinorL,
     priceFrom: price.from,
   };
+}
+
+/**
+ * A stored item as the home branch's read shows it: `priceMinor` /
+ * `priceMinorL` the base in force (`baseAt`), nothing added (the home
+ * read's shape is as before 23 Kas 2026).
+ */
+export function withHomePrice<
+  T extends { priceMinor: number; priceMinorL: number },
+>(item: T, homeRows: readonly HomePriceRule[] | undefined, when: Date): T {
+  const base = baseAt(item, homeRows, when);
+  return base.from === null
+    ? item
+    : { ...item, priceMinor: base.priceMinor, priceMinorL: base.priceMinorL };
 }
 
 /** The rows by item id. */
@@ -331,6 +532,11 @@ export interface PanelBranchPrice {
   priceMinorL: number;
   effectiveFrom: string;
   createdAt: string;
+  /**
+   * 3 Ara 2026, added: when a home row was folded into the base price
+   * (`menu_items`), null while not yet and on every other branch's row.
+   */
+  appliedAt: string | null;
 }
 
 /** The whitelist: the writer's name stays in the site's audit log. */
@@ -342,5 +548,6 @@ export function toPanelBranchPrice(row: BranchPriceRow): PanelBranchPrice {
     priceMinorL: row.priceMinorL,
     effectiveFrom: row.effectiveFrom,
     createdAt: row.createdAt,
+    appliedAt: row.appliedAt ?? null,
   };
 }

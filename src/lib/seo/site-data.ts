@@ -46,7 +46,11 @@ import { listBranchPrices } from "@/lib/admin/menu-branch-prices";
 import { presentationCache } from "@/lib/cache/presentation";
 import { TAG_CATALOG, TAG_KARAOKE, TAG_MENU, TAG_SITE } from "@/lib/cache/tags";
 import { isDegradedRequest, publicRead } from "@/lib/db/health";
-import { priceEpoch } from "@/lib/panel/branch-prices-core";
+import {
+  priceEpoch,
+  priceRowsQuery,
+  splitPriceRows,
+} from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
 import { getKaraokeDayUnclocked } from "@/lib/mobile/karaoke";
 import type { KaraokeDay } from "@/components/laffogato/karaoke-today";
@@ -229,12 +233,22 @@ const cachedMenu = cache(
   presentationCache("site-menu", listMenuForCustomerLive, [TAG_MENU]),
 );
 
-/** A branch's price instants (its own price rows'), cached like the menu. */
+/**
+ * A branch's price instants, cached like the menu: its own price rows' and
+ * (3 Ara 2026) the home rows not yet folded into the base, which every
+ * branch's base follows (branch-prices-core.ts `baseAt`). At home, those
+ * alone.
+ */
 const cachedBranchPriceTimes = cache(
   presentationCache(
     "site-branch-price-times",
-    async (branch: string): Promise<string[]> =>
-      (await listBranchPrices(branch)).map((r) => r.effectiveFrom),
+    async (branch: string): Promise<string[]> => {
+      const { own, home } = splitPriceRows(
+        await listBranchPrices(branch, undefined, priceRowsQuery(branch)),
+        branch,
+      );
+      return [...own, ...home].map((r) => r.effectiveFrom);
+    },
     [TAG_MENU],
   ),
 );
@@ -249,18 +263,20 @@ const cachedBranchPriceTimes = cache(
  * and one takes effect at its instant with nothing written, so no tag
  * expires then: that branch's entry is keyed by its latest price instant
  * already passed (`priceEpoch`), and the first view after the next one
- * reads the menu once more. The home branch's key is as before.
+ * reads the menu once more. Since 3 Ara 2026 the home branch's entry is
+ * keyed the same way by Tuzla's scheduled prices (the home rows not yet
+ * folded into the base); with none passed its key is as before.
  */
 export async function listSiteMenu(
   branch: string = HOME_BRANCH,
 ): Promise<Record<string, MenuCategory>> {
   return publicRead("listSiteMenu", menuWithoutPrices(), async () => {
-    if (branch === HOME_BRANCH) return cachedMenu(branch);
     const times = await cachedBranchPriceTimes(branch);
     const epoch = priceEpoch(
       times.map((effectiveFrom) => ({ effectiveFrom })),
       new Date(),
     );
+    if (branch === HOME_BRANCH && epoch === "") return cachedMenu(branch);
     return cachedMenu(branch, epoch);
   });
 }

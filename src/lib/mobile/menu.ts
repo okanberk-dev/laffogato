@@ -11,10 +11,11 @@ import { listBranchPrices } from "@/lib/admin/menu-branch-prices";
 import {
   branchPricesByItem,
   nextPriceAt,
-  priceAtBranch,
-  type BranchPriceRow,
+  priceAt,
+  priceRowsQuery,
+  splitPriceRows,
 } from "@/lib/panel/branch-prices-core";
-import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
+import { siteBranches } from "@/lib/panel/branches";
 import { notArchived } from "@/lib/panel/menu-archive-core";
 import {
   itemsSoldAtBranch,
@@ -65,39 +66,50 @@ export interface MobileMenu {
  * sells it at `now`, its "Satışta / Tükendi" and, at a branch other than
  * home, its own prices (branch-prices-core.ts; the options stay the site's,
  * every branch's). `validUntil`: the branch's next price instant, when the
- * body changes with no write (null at home, or with none ahead). The home
- * branch's menu is read exactly as before: no price rows.
+ * body changes with no write (null with none ahead).
+ *
+ * Every branch's base is the one in force at `now` (3 Ara 2026,
+ * branch-prices-core.ts `baseAt`): a due Tuzla row not yet folded into the
+ * item's columns, at Tuzla and at a branch without its own price. Its
+ * instant is a price instant too (`validUntil`) and moves the item's
+ * `updatedAt` like a branch's own. The body's shape is unchanged.
  */
 export async function readMobileMenu(
   branch: string,
   now: Date,
 ): Promise<{ menu: MobileMenu; validUntil: string | null }> {
-  const home = branch === HOME_BRANCH;
   // Settings for the KDV defaults: an item with no rate of its own shows the
   // menu's, and changing it in the panel changes the body (and the ETag).
-  const [items, settings, availability, prices] = await Promise.all([
+  const [items, settings, availability, rows] = await Promise.all([
     listMenuItems(),
     getSettings(),
     listBranchAvailability(branch),
-    home ? Promise.resolve([] as BranchPriceRow[]) : listBranchPrices(branch),
+    listBranchPrices(branch, undefined, priceRowsQuery(branch)),
   ]);
+  const { own: prices, home: pending } = splitPriceRows(rows, branch);
   const byItem = branchPricesByItem(prices);
+  const homeByItem = branchPricesByItem(pending);
   const since = new Map<string, string>();
   // S4: an archived item is not on the menu, whatever its flag says. The
   // options are still priced by every item below, archived or not, as
   // before (they are not archived: the panel's write refuses them).
   const onMenu = notArchived(items);
-  const priced = home
-    ? onMenu
-    : onMenu.map((it) => {
-        const price = priceAtBranch(it, byItem.get(it.id), now);
-        if (price.from) since.set(it.id, price.from);
-        return {
-          ...it,
-          priceMinor: price.priceMinor,
-          priceMinorL: price.priceMinorL,
-        };
-      });
+  const priced = onMenu.map((it) => {
+    const price = priceAt(
+      it,
+      branch,
+      byItem.get(it.id),
+      homeByItem.get(it.id),
+      now,
+    );
+    const from = laterStamp(price.from ?? "", price.baseFrom ?? "");
+    if (from) since.set(it.id, from);
+    return {
+      ...it,
+      priceMinor: price.priceMinor,
+      priceMinorL: price.priceMinorL,
+    };
+  });
   const active = itemsSoldAtBranch(priced, availability);
   return {
     menu: {
@@ -121,7 +133,7 @@ export async function readMobileMenu(
         now.toISOString(),
       ),
     },
-    validUntil: home ? null : nextPriceAt(prices, now),
+    validUntil: nextPriceAt([...prices, ...pending], now),
   };
 }
 

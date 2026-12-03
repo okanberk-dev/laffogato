@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { applyDueHomePrices } from "@/lib/admin/home-prices";
 import { purgeExpiredRevocations } from "@/lib/admin/session-revocation";
 import { expireStalePendingOrders } from "@/lib/admin/store";
 import { recordSupabaseKeepalive } from "@/lib/admin/supabase-keepalive";
@@ -92,6 +93,17 @@ export async function GET(request: Request) {
     campaigns: await resumePendingCampaigns({ deadlineMs: 180_000 }),
   }));
   const birthday = await step("birthday", () => runBirthdayGreetings());
+  // Tuzla's scheduled prices already due, folded into the base
+  // (src/lib/admin/home-prices.ts). A backstop: every reader already shows
+  // a due one, and the panel's read and every base write fold them in
+  // first. Counts only.
+  const homePrices = await step("home-prices", async () => {
+    const applied = await applyDueHomePrices(new Date());
+    return {
+      applied: applied.length,
+      written: applied.filter((a) => a.written).length,
+    };
+  });
   // İYS: which consents and refusals the operator still has to register in
   // İYS, and by when (src/lib/iys, /admin/iys). Sends nothing; the counts
   // only, never an address.
@@ -203,6 +215,7 @@ export async function GET(request: Request) {
       keepalive: { ...keepalive, recorded },
       campaigns,
       birthday,
+      homePrices,
       iys,
       karaoke,
       karaokeResale,

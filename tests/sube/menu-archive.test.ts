@@ -307,6 +307,8 @@ describe("yazımın ayrıştırması ve okumanın biçimi", () => {
       createBranches: true,
       archive: true,
       category: true,
+      // Tuzla'nın zamanlı fiyatı (3 Ara 2026, tests/sube-zamanli-fiyat).
+      homeBranchPrice: true,
     });
   });
 

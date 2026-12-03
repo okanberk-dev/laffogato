@@ -1015,8 +1015,13 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   (yalnız eklenir; yalnız anı gelmemiş satır iptal edilir). Köşkün paneli
   imzalı `branchPrice` ile yazar, LafPOS 403 alır. Masa siparişi ve
   `/masa/<kod>` masanın şubesinin o anki fiyatıyla, uygulamanın
-  `/menu?branch=`'i şubenin fiyatıyla; şubesiz menü Tuzla'nın (taban). Yeni her
-  müşteri fiyat yolu `priceAtBranch`'ten geçer. Ayrıntı `docs/PANEL-MENU.md`
+  `/menu?branch=`'i şubenin fiyatıyla; şubesiz menü Tuzla'nın (taban). 3 Ara
+  2026'dan beri Tuzla adına da (`writes.homeBranchPrice`): Tuzla satırı zamanlı
+  taban fiyattır, anı gelince okumada tabanın yerine geçer (`baseAt`) ve bir
+  kez `menu_items`'a işlenir (`appliedAt`, `home-prices.ts`; her taban fiyat
+  yazımından önce). Yeni her müşteri fiyat yolu `priceAt`'ten (`baseAt` +
+  `priceAtBranch`) geçer, şubenin satırlarını ve Tuzla'nın bekleyenlerini
+  `priceRowsQuery` ile tek okumada alır. Ayrıntı `docs/PANEL-MENU.md`
   "Şube fiyatı".
 - `GET /api/panel/sales`'a `&branch=` ve `byBranch`.
 - Seçenek ücreti (ekstra shot, şurup, ücretli süt) menü kalemlerinin

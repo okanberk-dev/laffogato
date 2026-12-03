@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -20,6 +20,7 @@
     "test:alkol": "vitest run --config tests/alkol/vitest.config.mts",
     "test:goc": "vitest run --config tests/goc/vitest.config.mts",
     "test:bootstrap": "vitest run --config tests/bootstrap/vitest.config.mts",
+    "test:sube-zamanli-fiyat": "vitest run --config tests/sube-zamanli-fiyat/vitest.config.mts",
     "test:imha": "vitest run --config tests/imha/vitest.config.mts",
     "test:bildirim-sube": "vitest run --config tests/bildirim-sube/vitest.config.mts",
     "test:oturum": "vitest run --config tests/oturum/vitest.config.mts",

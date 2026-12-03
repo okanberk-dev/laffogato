@@ -13,6 +13,7 @@ import {
   insertBranchPrice,
   listBranchPrices,
 } from "@/lib/admin/menu-branch-prices";
+import { safeApplyDueHomePrices } from "@/lib/admin/home-prices";
 import { listMenuImagesForPanel } from "@/lib/admin/menu-panel-images";
 import {
   archiveMenuItem,
@@ -48,10 +49,15 @@ import {
 import {
   branchPricesByItem,
   branchPriceTimeProblem,
+  dueHomePrices,
   nextPriceAt,
+  pendingHomeRows,
+  priceRowsQuery,
   sameBranchPrice,
+  splitPriceRows,
   toPanelBranchPrice,
   withBranchPrice,
+  withHomePrice,
   type BranchPriceRow,
   type BranchPriceWrite,
 } from "@/lib/panel/branch-prices-core";
@@ -148,8 +154,19 @@ import { menuItemTaxRate, type TaxRates } from "@/lib/utils/kdv";
  * branch, also carries every branch's rows (`branchPrices`). The panel
  * writes one with `branchPrice: {priceMinor, priceMinorL?, effectiveFrom}`
  * (or takes back one not yet in force: `{effectiveFrom, cancel: true}`),
- * alone, for a branch other than home; LafPOS may not (403). The answer to
- * any write for such a branch shows the item as that branch's read does.
+ * alone; LafPOS may not (403). The answer to any write for such a branch
+ * shows the item as that branch's read does.
+ *
+ * Tuzla's scheduled price since 3 Ara 2026 (`writes.homeBranchPrice`;
+ * branch-prices-core.ts `baseAt`, home-prices.ts): a `branchPrice` naming
+ * the home branch is a scheduled base price, stored as a home row. Until it
+ * is folded into the item's own columns, the base every read shows (`priceMinor`
+ * at home, `basePriceMinor` and the fallback elsewhere) is that row's from
+ * its instant on; the home read also says the next such instant
+ * (`nextPriceAt`, added). The panel's read and `branchPrice` write, and every
+ * base price write, first fold the due rows in (`safeApplyDueHomePrices`).
+ * `branchPrices` rows carry `appliedAt` (added; null but on a home row
+ * folded in).
  *
  * Content fields since 30 Kas 2026 (S2): every item of the read and of
  * every write answer also carries `taxRatePct` (the rate in force,
@@ -258,9 +275,12 @@ function contentOf(item: BranchView, content: ReadContent): PanelMenuContent {
 
 /**
  * An item in the read's shape for `branch`: at a branch other than home,
- * priced as there at `now` from its rows there (`withBranchPrice`). The
- * write's rules (`changedSaleFields`, `expect`) stay on the base view: the
- * item's own columns are what they guard.
+ * priced as there at `now` from its rows there (`withBranchPrice`); at
+ * every branch over the base in force, a due home row not yet folded in
+ * (`withHomePrice`, 3 Ara 2026). `prices` may hold the branch's rows and
+ * the home rows: each is taken by its branch. The write's rules
+ * (`changedSaleFields`, `expect`) stay on the base view: the item's own
+ * columns are what they guard.
  */
 function shape(
   item: BranchView,
@@ -269,8 +289,18 @@ function shape(
   content: ReadContent,
   now: Date = new Date(),
 ) {
+  const homeRows = pendingHomeRows(
+    prices.filter((r) => r.branch === HOME_BRANCH),
+  );
   return toPanelMenuItem(
-    branch === HOME_BRANCH ? item : withBranchPrice(item, prices, now),
+    branch === HOME_BRANCH
+      ? withHomePrice(item, homeRows, now)
+      : withBranchPrice(
+          item,
+          prices.filter((r) => r.branch === branch),
+          now,
+          homeRows,
+        ),
     MENU_CATEGORY_LABELS[item.categoryKey] ?? item.categoryKey,
     contentOf(item, content),
   );
@@ -279,7 +309,10 @@ function shape(
 interface AtBranch {
   view: BranchView;
   row: BranchAvailability | null;
-  /** The item's own rows at the branch (none read at home). */
+  /**
+   * The item's own rows at the branch and its home rows not yet folded into
+   * the base; at home, every home row of the item (3 Ara 2026).
+   */
   prices: BranchPriceRow[];
   /** The rates and its photo's address (S2). */
   content: ReadContent;
@@ -293,9 +326,7 @@ async function readAtBranch(
   const [item, row, prices, settings, images, notListed] = await Promise.all([
     getMenuItemForPanel(id),
     getBranchAvailability(id, branch),
-    branch === HOME_BRANCH
-      ? Promise.resolve([] as BranchPriceRow[])
-      : listBranchPrices(branch, [id]),
+    readPriceRows(branch, [id]),
     getSettings(),
     listMenuImagesForPanel(id),
     listNotListedRows([id]),
@@ -313,6 +344,28 @@ async function readAtBranch(
         },
       }
     : null;
+}
+
+/**
+ * The price rows a read for `branch` needs (3 Ara 2026): the branch's own
+ * and the home rows not yet folded into the base; at home, every home row
+ * (`all`, the panel's history) or only those not yet folded in. `ids`
+ * narrows to those items.
+ */
+async function readPriceRows(
+  branch: string,
+  ids?: readonly string[],
+  homeHistory = true,
+): Promise<BranchPriceRow[]> {
+  if (branch === HOME_BRANCH && homeHistory) {
+    const rows = await listBranchPrices(HOME_BRANCH, ids);
+    return rows.filter((r) => r.branch === HOME_BRANCH);
+  }
+  const { own, home } = splitPriceRows(
+    await listBranchPrices(branch, ids, priceRowsQuery(branch)),
+    branch,
+  );
+  return [...own, ...home];
 }
 
 export async function GET(request: Request) {
@@ -334,45 +387,65 @@ export async function GET(request: Request) {
   // Stamped before the read, like the orders route: a write that lands
   // while the list is read is after `now`, so the panel does not take the
   // list's older value for that write's.
-  const now = new Date();
+  let now = new Date();
   const home = branch === HOME_BRANCH;
-  let items: BranchView[];
-  let priceRows: BranchPriceRow[];
-  let content: ReadContent;
+  let items: BranchView[] = [];
+  let priceRows: BranchPriceRow[] = [];
+  let content: ReadContent | null = null;
   try {
     // The panel's columns only: never the photos (up to 2 MB each), only
-    // their addresses (menu-panel-images.ts). The branch's own prices (none
-    // at home); the panel gets every branch's. The settings for the rate in
-    // force (S2). The not listed rows of every branch, few, for each
-    // item's `branches` (S3).
-    const [all, rows, branchPrices, settings, images, notListed] =
-      await Promise.all([
-        listMenuItemsForPanel(),
-        listBranchAvailability(branch),
-        caller === "panel"
-          ? listBranchPrices()
-          : home
-            ? Promise.resolve([] as BranchPriceRow[])
-            : listBranchPrices(branch),
-        getSettings(),
-        listMenuImagesForPanel(),
-        listNotListedRows(),
-      ]);
-    items = all.map((item) =>
-      asArchivedView(itemAtBranch(item, rows.get(item.id))),
-    );
-    priceRows = branchPrices;
-    content = {
-      rates: settings.taxRates,
-      images,
-      known: siteBranches(process.env),
-      notListed: notListedByItem(notListed),
-    };
+    // their addresses (menu-panel-images.ts). The branch's own prices and
+    // the home rows not yet folded into the base; the panel gets every
+    // branch's. The settings for the rate in force (S2). The not listed
+    // rows of every branch, few, for each item's `branches` (S3).
+    for (let pass = 0; pass < 2; pass++) {
+      const [all, rows, branchPrices, settings, images, notListed] =
+        await Promise.all([
+          listMenuItemsForPanel(),
+          listBranchAvailability(branch),
+          caller === "panel"
+            ? listBranchPrices()
+            : readPriceRows(branch, undefined, false),
+          getSettings(),
+          listMenuImagesForPanel(),
+          listNotListedRows(),
+        ]);
+      items = all.map((item) =>
+        asArchivedView(itemAtBranch(item, rows.get(item.id))),
+      );
+      priceRows = branchPrices;
+      content = {
+        rates: settings.taxRates,
+        images,
+        known: siteBranches(process.env),
+        notListed: notListedByItem(notListed),
+      };
+      // Tuzla's scheduled prices already due are folded into the base once
+      // (home-prices.ts), and the menu read again: the panel then sees the
+      // base it guards its next write with (`expect`). Not folded (a
+      // failure): the read still shows the due price (`withHomePrice`).
+      if (pass > 0) break;
+      const due = dueHomePrices(
+        priceRows.filter((r) => r.branch === HOME_BRANCH),
+        now,
+      );
+      if (due.length === 0) break;
+      const applied = await safeApplyDueHomePrices(now);
+      if (applied.length === 0) break;
+      now = new Date();
+    }
   } catch (err) {
     console.error("[panel-menu] menu could not be read", err);
     return deny(503, "unavailable");
   }
-  const here = priceRows.filter((r) => r.branch === branch);
+  if (!content) return deny(503, "unavailable");
+  const readContent = content;
+  const pending = pendingHomeRows(
+    priceRows.filter((r) => r.branch === HOME_BRANCH),
+  );
+  const here = home
+    ? pending
+    : [...priceRows.filter((r) => r.branch === branch), ...pending];
   const byItem = branchPricesByItem(here);
   return NextResponse.json(
     {
@@ -387,19 +460,17 @@ export async function GET(request: Request) {
       categories: panelMenuCategories(MENU_CATEGORY_KEYS, MENU_CATEGORY_LABELS),
       items: sortForPanelMenu(
         items.map((item) =>
-          shape(item, branch, byItem.get(item.id) ?? [], content, now),
+          shape(item, branch, byItem.get(item.id) ?? [], readContent, now),
         ),
         MENU_CATEGORY_KEYS,
       ),
       writes: PANEL_MENU_WRITES,
       // Nothing is written at that instant: LafPOS syncs its menu then.
-      ...(home ? {} : { nextPriceAt: nextPriceAt(here, now) }),
+      // At home too since 3 Ara 2026 (Tuzla's scheduled prices).
+      nextPriceAt: nextPriceAt(here, now),
+      // Every branch's rows, the home branch's too since 3 Ara 2026.
       ...(caller === "panel"
-        ? {
-            branchPrices: priceRows
-              .filter((r) => r.branch !== HOME_BRANCH)
-              .map(toPanelBranchPrice),
-          }
+        ? { branchPrices: priceRows.map(toPanelBranchPrice) }
         : {}),
     },
     { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
@@ -467,7 +538,13 @@ export async function POST(request: Request) {
   }
   const { branch } = choice;
   if (change.branchPrice) {
-    return writeBranchPrice(change, change.branchPrice, branch, signer);
+    return writeBranchPrice(
+      change,
+      change.branchPrice,
+      branch,
+      branchNamed,
+      signer,
+    );
   }
   if (change.listed !== undefined) {
     return writeListed(change, change.listed, branch, signer);
@@ -477,6 +554,11 @@ export async function POST(request: Request) {
   }
 
   try {
+    // A base price write: Tuzla's scheduled prices already due go into the
+    // base first, so this newer manual price wins over them (home-prices.ts).
+    if (change.priceMinor !== undefined || change.priceMinorL !== undefined) {
+      await safeApplyDueHomePrices(new Date(), [change.id]);
+    }
     const read = await readAtBranch(change.id, branch);
     if (!read) return deny(404, "not_found");
     const { view, row } = read;
@@ -692,12 +774,19 @@ export async function POST(request: Request) {
 /**
  * `branchPrice`: the panel sets a branch's own price from an instant on, or
  * takes back one not yet in force (branch-prices-core.ts). In this order:
- * the branch (not home: the home branch's price is the item's own), the
- * item (not an option's: those price the app's and the till's options for
- * every branch), the instant (a new row: at most five minutes ago, at most
- * 90 days ahead), the item itself (404), the site's sizes (an L for a
- * single-size item: 409 `single_size`). The answer: the item as the
- * branch's read shows it and its rows there (`branchPrices`).
+ * the branch (the home branch only when named in the body), the item (not
+ * an option's: those price the app's and the till's options for every
+ * branch), at home a price (`priceMinor` null: 400
+ * `branchPrice.priceMinor`, the base is Tuzla's price), the instant (a new
+ * row: at most five minutes ago, at most 90 days ahead), the item itself
+ * (404), the site's sizes (an L for a single-size item: 409
+ * `single_size`). The answer: the item as the branch's read shows it and
+ * its rows there (`branchPrices`).
+ *
+ * The home branch (3 Ara 2026, `writes.homeBranchPrice`): the row is a
+ * scheduled base price (home-prices.ts). The item's due rows are folded in
+ * first; a new row already due (within the five minutes) is folded in at
+ * once; a cancel takes back only a row not yet folded in and still ahead.
  *
  * A new row the site already holds exactly (same instant, M and L): the
  * same write sent again, its first answer lost (the panel's request timed
@@ -707,21 +796,29 @@ export async function POST(request: Request) {
  * the branch sees it and its rows there (`branchPrices`), so the panel
  * sees what the site holds.
  *
- * The base price, "Satışta / Tükendi" and the price list's date
- * (`menuPricesChangedAt`, Tuzla's printed list) are not touched.
+ * "Satışta / Tükendi" is not touched; at a branch other than home neither
+ * are the base price and the price list's date (`menuPricesChangedAt`,
+ * Tuzla's printed list), which a home row moves when it is folded in.
  */
 async function writeBranchPrice(
   change: PanelMenuChange,
   write: BranchPriceWrite,
   branch: string,
+  branchNamed: boolean,
   signer: SignedBy,
 ) {
   const { caller } = signer;
-  if (branch === HOME_BRANCH) {
+  const home = branch === HOME_BRANCH;
+  // Tuzla's price is set for Tuzla by name, never by omission: a panel that
+  // predates this sends no branch and keeps its 400.
+  if (home && !branchNamed) {
     return deny(400, "invalid", { field: "branch" });
   }
   if (OPTION_MENU_ITEM_IDS.includes(change.id)) {
     return deny(400, "invalid", { field: "id" });
+  }
+  if (home && !write.cancel && write.priceMinor === null) {
+    return deny(400, "invalid", { field: "branchPrice.priceMinor" });
   }
   const now = new Date();
   if (
@@ -731,16 +828,24 @@ async function writeBranchPrice(
     return deny(400, "invalid", { field: "branchPrice.effectiveFrom" });
   }
   try {
+    // Tuzla's due rows into the base first (the item's own): the answer and
+    // the panel's next `expect` read the base as it now is.
+    await safeApplyDueHomePrices(now, [change.id]);
     const read = await readAtBranch(change.id, branch);
     if (!read) return deny(404, "not_found");
     const actor = panelAuditActor(change.actor, caller);
     const held = read.prices.find(
-      (r) => r.effectiveFrom === write.effectiveFrom,
+      (r) => r.branch === branch && r.effectiveFrom === write.effectiveFrom,
     );
     // The item's rows after the write, should the re-read below fail.
     let rowsAfter: BranchPriceRow[];
     if (write.cancel) {
-      if (!held || branchPriceTimeProblem(write.effectiveFrom, now, true)) {
+      // A home row folded into the base is the base now: not taken back.
+      if (
+        !held ||
+        held.appliedAt ||
+        branchPriceTimeProblem(write.effectiveFrom, now, true)
+      ) {
         return branchPriceStale(read, branch);
       }
       const deleted = await deleteFutureBranchPrice(
@@ -751,7 +856,7 @@ async function writeBranchPrice(
       );
       if (!deleted) return await branchPriceSettled(change.id, branch, signer);
       rowsAfter = read.prices.filter(
-        (r) => r.effectiveFrom !== write.effectiveFrom,
+        (r) => r.branch !== branch || r.effectiveFrom !== write.effectiveFrom,
       );
     } else {
       // Only the site opens an L size, at every branch at once.
@@ -786,6 +891,10 @@ async function writeBranchPrice(
           : await branchPriceSettled(change.id, branch, signer, write);
       }
       rowsAfter = [...read.prices, written.row];
+      // "Hemen" sent as a home row: due already, into the base at once.
+      if (home && Date.parse(write.effectiveFrom) <= now.getTime()) {
+        await safeApplyDueHomePrices(now, [change.id]);
+      }
     }
 
     // From here on the write is done (as in POST above).
@@ -1024,7 +1133,9 @@ function branchPriceAnswer(
   return NextResponse.json(
     {
       item: shape(view, branch, prices, content),
-      branchPrices: prices.map(toPanelBranchPrice),
+      branchPrices: prices
+        .filter((r) => r.branch === branch)
+        .map(toPanelBranchPrice),
     },
     { headers: { ...NO_STORE, ...signedKeyHeader(signer) } },
   );
@@ -1034,7 +1145,9 @@ function branchPriceAnswer(
 function branchPriceStale(read: AtBranch, branch: string) {
   return deny(409, "stale", {
     item: shape(read.view, branch, read.prices, read.content),
-    branchPrices: read.prices.map(toPanelBranchPrice),
+    branchPrices: read.prices
+      .filter((r) => r.branch === branch)
+      .map(toPanelBranchPrice),
   });
 }
 
@@ -1054,7 +1167,9 @@ async function branchPriceSettled(
   const now = await readAtBranch(id, branch);
   if (!now) return deny(404, "not_found");
   const held = write
-    ? now.prices.find((r) => r.effectiveFrom === write.effectiveFrom)
+    ? now.prices.find(
+        (r) => r.branch === branch && r.effectiveFrom === write.effectiveFrom,
+      )
     : undefined;
   return held && write && sameBranchPrice(held, write)
     ? branchPriceAnswer(now.view, branch, now.prices, now.content, signer)

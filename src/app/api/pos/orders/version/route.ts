@@ -12,8 +12,8 @@ import { listBranchAvailability } from "@/lib/admin/menu-availability";
 import { listBranchPrices } from "@/lib/admin/menu-branch-prices";
 import { listMenuItemsForPanel } from "@/lib/admin/store";
 import { TAG_MENU, TAG_ORDERS } from "@/lib/cache/tags";
-import type { BranchPriceRow } from "@/lib/panel/branch-prices-core";
-import { chooseBranch, HOME_BRANCH } from "@/lib/panel/branches";
+import { priceRowsQuery, splitPriceRows } from "@/lib/panel/branch-prices-core";
+import { chooseBranch } from "@/lib/panel/branches";
 import { digestOf, panelOrdersDigest } from "@/lib/panel/orders-feed";
 import {
   signedBy,
@@ -107,24 +107,34 @@ import {
  * and (23 Kas 2026) its own price rows, future ones too:
  * a row the panel writes for tomorrow moves the till's marker now, and the
  * read the till then makes tells it when to sync again (`nextPriceAt`).
- * Another branch's row is not in it. A branch without price rows (the home
- * branch has none) digests as before.
+ * Another branch's row is not in it. A branch without price rows digests as
+ * before. Tuzla's scheduled prices (3 Ara 2026, the home rows not yet folded
+ * into the base) price every branch's base, so they are in every branch's
+ * digest; with none it is as before.
  */
 async function branchMenuDigest(branch: string): Promise<string> {
-  const [items, rows, prices] = await Promise.all([
+  const [items, rows, readRows] = await Promise.all([
     listMenuItemsForPanel(),
     listBranchAvailability(branch),
-    branch === HOME_BRANCH
-      ? Promise.resolve([] as BranchPriceRow[])
-      : listBranchPrices(branch),
+    listBranchPrices(branch, undefined, priceRowsQuery(branch)),
   ]);
+  const split = splitPriceRows(readRows, branch);
+  const prices = [...split.own, ...split.home];
   const byId = (a: { id: string }, b: { id: string }) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  // A home row at another branch says so: the branch's own row at the same
+  // instant is another row. The branch's own rows digest as before.
   const priceRows = prices
-    .map((p) => [p.menuItemId, p.effectiveFrom, p.priceMinor, p.priceMinorL])
+    .map((p) => [
+      p.menuItemId,
+      p.effectiveFrom,
+      p.priceMinor,
+      p.priceMinorL,
+      ...(p.branch === branch ? [] : [p.branch]),
+    ])
     .sort((a, b) => {
-      const ka = `${a[0]}|${a[1]}`;
-      const kb = `${b[0]}|${b[1]}`;
+      const ka = `${a[0]}|${a[1]}|${a[4] ?? ""}`;
+      const kb = `${b[0]}|${b[1]}|${b[4] ?? ""}`;
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
   return digestOf({

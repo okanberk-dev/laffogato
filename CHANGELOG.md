@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.6.0 (3 Aralık 2026)
+
+- Asil yönetim panelinden ileri bir saate ("Yarın 05:00" gibi) planlanan fiyat artık Tuzla'da da Marina'daki gibi o saatte geçerli olur: sitede, uygulamada, masanın QR menüsünde ve siparişte; Marina'da kendi fiyatı olmayan ürün de Tuzla'nın yeni fiyatını alır.
+
 ## 0.5.2 (3 Aralık 2026)
 
 - Marina'daki masa siparişinin e-postaları (ödeme alındı, iptal, iade) artık Tuzla köşkünün değil Marina'nın adını, adresini, saatini ve yol tarifini yazar ("Marina şubesinde sizi bekliyoruz"); Tuzla siparişlerinin e-postası değişmedi.

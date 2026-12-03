@@ -278,14 +278,16 @@ async function lafposHours(hours: number) {
 }
 
 describe("ölçüm: açık iş gününde kasanın veritabanını uyandırması", () => {
-  it("önce saatte 8 istek ve 28 okuma; sonra (ilk saatten sonra) 2 istek ve 7 okuma", async () => {
+  it("önce saatte 8 istek ve 32 okuma; sonra (ilk saatten sonra) 2 istek ve 8 okuma", async () => {
     cache.on = false;
     const before = await lafposHours(3);
-    // Çekim 4 okuma (sayı, liste, çağrılar, `closed`), menü 3.
+    // Çekim 4 okuma (sayı, liste, çağrılar, `closed`), menü 4 (3 Ara
+    // 2026'dan beri Tuzla'nın tabana işlenmemiş zamanlı fiyatları da, aynı
+    // istekte: uyanma sayısı aynı).
     expect(before).toEqual([
-      { requests: 8, reads: 28, signal: 0 },
-      { requests: 8, reads: 28, signal: 0 },
-      { requests: 8, reads: 28, signal: 0 },
+      { requests: 8, reads: 32, signal: 0 },
+      { requests: 8, reads: 32, signal: 0 },
+      { requests: 8, reads: 32, signal: 0 },
     ]);
 
     cache.on = true;
@@ -299,11 +301,11 @@ describe("ölçüm: açık iş gününde kasanın veritabanını uyandırması",
     // Kas 2026'dan beri şubenin fiyat satırları): işaretin ilk sorusu
     // canlı, ikincisi saklanır. Fiyat satırları aynı istekte okunur: uyanma
     // sayısı aynı.
-    expect(after[0]).toEqual({ requests: 7, reads: 29, signal: 2 });
+    expect(after[0]).toEqual({ requests: 7, reads: 32, signal: 2 });
     // Sonra saatte bir canlı okuma (emniyet ağı), uç başına; sürüm
     // sinyalinin saatlik turu yok.
-    expect(after[1]).toEqual({ requests: 2, reads: 7, signal: 0 });
-    expect(after[2]).toEqual({ requests: 2, reads: 7, signal: 0 });
+    expect(after[1]).toEqual({ requests: 2, reads: 8, signal: 0 });
+    expect(after[2]).toEqual({ requests: 2, reads: 8, signal: 0 });
   });
 });
 
@@ -677,7 +679,8 @@ describe("GET /api/pos/orders/version: şubenin işareti (23 Kas 2026)", () => {
     vi.setSystemTime(Date.now() + MIN);
     const priced = await marina();
     expect(priced.menu).not.toBe(first.menu);
-    // Tuzla (ana şube) şube fiyatı okumaz; özeti aynı kalır.
+    // Marina'nın satırı Tuzla'nın özetine girmez (Tuzla yalnız kendi
+    // bekleyen zamanlı fiyatlarını okur, 3 Ara 2026); özeti aynı kalır.
     expect((await tuzla()).menu).toBe(tuzlaFirst.menu);
     expect(branchPrices.listBranchPrices).not.toHaveBeenCalledWith("tuzla");
   });
@@ -716,7 +719,8 @@ describe("GET /api/mobile/v1/menu: 'değişmedi' veritabanına gitmez", () => {
     await settle();
     expect((await menu()).status).toBe(200);
     expect((await menu()).status).toBe(200);
-    expect(dbReads()).toBe(6);
+    // Menü, ayarlar, Satışta ve Tuzla'nın bekleyen zamanlı fiyatları (3 Ara 2026).
+    expect(dbReads()).toBe(8);
   });
 
   it("aynı ETag ikinci soruşta veritabanına gitmeden 304 alır", async () => {
@@ -752,7 +756,7 @@ describe("GET /api/mobile/v1/menu: 'değişmedi' veritabanına gitmez", () => {
     const changed = await menu(first.etag);
     expect(changed.status).toBe(200);
     expect(changed.etag).not.toBe(first.etag);
-    expect(dbReads()).toBe(reads + 3);
+    expect(dbReads()).toBe(reads + 4);
   });
 
   it("ayarlar değişince (pub:site düşer) de yeniden okunur", async () => {
@@ -764,7 +768,7 @@ describe("GET /api/mobile/v1/menu: 'değişmedi' veritabanına gitmez", () => {
     const reads = dbReads();
     cache.expire("pub:site");
     expect((await menu(first.etag)).status).toBe(304);
-    expect(dbReads()).toBe(reads + 3);
+    expect(dbReads()).toBe(reads + 4);
   });
 
   it("hatırlanandan başka bir ETag veritabanından yanıtlanır", async () => {
@@ -777,7 +781,7 @@ describe("GET /api/mobile/v1/menu: 'değişmedi' veritabanına gitmez", () => {
     const stale = await menu('"eski-bir-etag"');
     expect(stale.status).toBe(200);
     expect(stale.etag).toBe(first.etag);
-    expect(dbReads()).toBe(reads + 3);
+    expect(dbReads()).toBe(reads + 4);
   });
 });
 
@@ -833,10 +837,16 @@ describe("GET /api/mobile/v1/menu?branch=marina: ETag şubenin sonraki fiyat an�
     expect((await marina(after.etag)).status).toBe(304);
     expect(dbReads()).toBe(settled);
 
-    // Tuzla'nın (şube söylemeyen) menüsü bundan etkilenmez: fiyat satırı okunmaz.
+    // Tuzla'nın (şube söylemeyen) menüsü bundan etkilenmez: Marina'nın
+    // satırı okunmaz, yalnız Tuzla'nın bekleyen zamanlı fiyatları (3 Ara 2026).
     branchPrices.listBranchPrices.mockClear();
     expect((await menu()).status).toBe(200);
-    expect(branchPrices.listBranchPrices).not.toHaveBeenCalled();
+    expect(branchPrices.listBranchPrices).toHaveBeenCalledTimes(1);
+    expect(branchPrices.listBranchPrices).toHaveBeenCalledWith(
+      "tuzla",
+      undefined,
+      { pendingOnly: true },
+    );
   });
 });
 
