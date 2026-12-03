@@ -89,7 +89,7 @@ export async function insertBranchPrice(
   { ok: true; row: BranchPriceRow } | { ok: false; reason: "stale" | "gone" }
 > {
   // A new row is never applied: `"appliedAt"` is only ever set by
-  // `claimHomePrice`, so it is not in the insert at all.
+  // `foldHomePrice`, so it is not in the insert at all.
   const { appliedAt: _applied, ...fields } = row;
   void _applied;
   const written: BranchPriceRow = {
@@ -130,26 +130,57 @@ export async function deleteFutureBranchPrice(
   return ((data as unknown[] | null) ?? []).length > 0;
 }
 
+/** One row `foldHomePrice` marked applied. */
+export interface FoldedHomePrice {
+  menuItemId: string;
+  effectiveFrom: string;
+  /** The row's writer ("panel:<name>"), the audit actor. */
+  createdBy: string;
+  /** The item's name, for the audit row. */
+  name: string;
+  /** The base before and after the call. */
+  previousMinor: number;
+  previousMinorL: number;
+  priceMinor: number;
+  priceMinorL: number;
+  /** True on the one row whose price this call wrote into the base. */
+  written: boolean;
+}
+
 /**
- * Claims a home row for folding into the base (3 Ara 2026,
- * home-prices.ts): sets `"appliedAt"` only while it is still null, so of
- * two runs at once exactly one gets true and writes the base. False: the
- * row is gone or another run claimed it.
+ * Folds an item's due home rows into its base price in one transaction
+ * (3 Ara 2026; db/migrations/20261203130000_apply_due_home_price.sql):
+ * the item's row locked, every due row not yet applied marked applied, the
+ * latest one's price written unless a later row was applied before. [] when
+ * nothing was due (or the item is gone). The call is a menu write
+ * (src/lib/cache/tags.ts `RPC_TAGS`): `pub:menu` expires, the panel is
+ * pinged and LafPOS's menu marker moves.
  */
-export async function claimHomePrice(
+export async function foldHomePrice(
   menuItemId: string,
   branch: string,
-  effectiveFrom: string,
-  at: Date,
-): Promise<boolean> {
-  const { data, error } = await getDb()
-    .from(TABLES.menuItemBranchPrices)
-    .update({ appliedAt: at.toISOString() })
-    .eq("menuItemId", menuItemId)
-    .eq("branch", branch)
-    .eq("effectiveFrom", effectiveFrom)
-    .eq("appliedAt", null)
-    .select("menuItemId");
-  checkErr(error, "menuBranchPrices.claim");
-  return ((data as unknown[] | null) ?? []).length > 0;
+  now: Date,
+): Promise<FoldedHomePrice[]> {
+  const at = now.toISOString();
+  const { data, error } = await getDb().rpcRows<Record<string, unknown>>(
+    "apply_due_home_price",
+    {
+      p_item: menuItemId,
+      p_branch: branch,
+      p_now: at,
+      p_applied_at: at,
+    },
+  );
+  checkErr(error, "menuBranchPrices.fold");
+  return (data ?? []).map((r) => ({
+    menuItemId: String(r.item_id ?? ""),
+    effectiveFrom: String(r.effective_from ?? ""),
+    createdBy: String(r.created_by ?? ""),
+    name: String(r.item_name ?? ""),
+    previousMinor: Number(r.previous_minor ?? 0),
+    previousMinorL: Number(r.previous_minor_l ?? 0) || 0,
+    priceMinor: Number(r.price_minor ?? 0),
+    priceMinorL: Number(r.price_minor_l ?? 0) || 0,
+    written: r.written === true,
+  }));
 }

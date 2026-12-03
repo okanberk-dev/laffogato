@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { homePriceWrite } from "@/lib/panel/branch-prices-core";
 import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 
 // Tuzla'nın zamanlı fiyatı uçta ve tabana işlenmesi (docs/PANEL-MENU.md
@@ -32,6 +33,8 @@ type Item = {
 const db = vi.hoisted(() => ({
   rows: [] as Row[],
   items: [] as Item[],
+  /** Base prices written by the fold (the SQL function's step 4). */
+  baseWrites: 0,
 }));
 
 const store = vi.hoisted(() => ({
@@ -54,7 +57,7 @@ const prices = vi.hoisted(() => ({
   listBranchPrices: vi.fn(),
   insertBranchPrice: vi.fn(),
   deleteFutureBranchPrice: vi.fn(),
-  claimHomePrice: vi.fn(),
+  foldHomePrice: vi.fn(),
 }));
 const panelImages = vi.hoisted(() => ({ listMenuImagesForPanel: vi.fn() }));
 const audit = vi.hoisted(() => ({ safeAudit: vi.fn() }));
@@ -164,6 +167,7 @@ beforeEach(() => {
   }
   db.items = [{ ...latte }, { ...cake }];
   db.rows = [];
+  db.baseWrites = 0;
 
   store.listMenuItemsForPanel.mockImplementation(async () =>
     db.items.map((i) => ({ ...i })),
@@ -248,18 +252,54 @@ beforeEach(() => {
       return true;
     },
   );
-  prices.claimHomePrice.mockImplementation(
-    async (id: string, branch: string, from: string, at: Date) => {
-      const r = db.rows.find(
-        (x) =>
-          x.menuItemId === id &&
-          x.branch === branch &&
-          x.effectiveFrom === from &&
-          !x.appliedAt,
+  // `apply_due_home_price` (SQL, one transaction) over the tables in memory;
+  // the real function runs in fold-db.test.ts against Postgres.
+  prices.foldHomePrice.mockImplementation(
+    async (id: string, branch: string, now: Date) => {
+      const it = db.items.find((i) => i.id === id);
+      if (!it) return [];
+      const at = now.toISOString();
+      const due = db.rows.filter(
+        (r) =>
+          r.menuItemId === id &&
+          r.branch === branch &&
+          !r.appliedAt &&
+          r.effectiveFrom <= at,
       );
-      if (!r) return false;
-      r.appliedAt = at.toISOString();
-      return true;
+      const latest = due
+        .filter((r) => r.priceMinor !== null)
+        .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+        .at(-1);
+      if (!latest) return [];
+      const newest = db.rows
+        .filter(
+          (r) => r.menuItemId === id && r.branch === branch && r.appliedAt,
+        )
+        .map((r) => r.effectiveFrom)
+        .sort()
+        .at(-1);
+      const previous = { m: it.priceMinor, l: it.priceMinorL };
+      let written = false;
+      if (!newest || newest < latest.effectiveFrom) {
+        const fields = homePriceWrite(it, latest);
+        if (Object.keys(fields).length > 0) {
+          Object.assign(it, fields, { updatedAt: at });
+          db.baseWrites++;
+          written = true;
+        }
+      }
+      for (const r of due) r.appliedAt = at;
+      return due.map((r) => ({
+        menuItemId: id,
+        effectiveFrom: r.effectiveFrom,
+        createdBy: r.createdBy,
+        name: it.name,
+        previousMinor: previous.m,
+        previousMinorL: previous.l,
+        priceMinor: it.priceMinor,
+        priceMinorL: it.priceMinorL,
+        written: written && r === latest,
+      }));
     },
   );
 });
@@ -328,12 +368,14 @@ describe("okuma: writes.homeBranchPrice ve Tuzla'nın satırları", () => {
       priceMinor: 14000,
       priceMinorL: 16000,
     });
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledWith(
+    expect(db.baseWrites).toBe(1);
+    // Tek çağrı, tek işlem (apply_due_home_price).
+    expect(prices.foldHomePrice).toHaveBeenCalledWith(
       "mnu-0007",
-      { priceMinor: 14000, priceMinorL: 16000 },
-      { priceMinor: 13000, priceMinorL: 15000 },
+      "tuzla",
+      new Date(Date.parse(LATER) + 10 * MIN),
     );
+    expect(store.setMenuItemSaleFields).not.toHaveBeenCalled();
     expect(store.markMenuPricesChanged).toHaveBeenCalledWith(new Date(LATER));
     expect(audit.safeAudit).toHaveBeenCalledWith({
       action: "update",
@@ -354,7 +396,7 @@ describe("okuma: writes.homeBranchPrice ve Tuzla'nın satırları", () => {
 
     // İkinci okuma bir şey yazmaz.
     await get("panel");
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
+    expect(db.baseWrites).toBe(1);
     expect(audit.safeAudit).toHaveBeenCalledTimes(1);
   });
 
@@ -378,7 +420,7 @@ describe("okuma: writes.homeBranchPrice ve Tuzla'nın satırları", () => {
     });
     expect(res.body.nextPriceAt).toBe(LATER);
     // İşleme başarısız olsa da (okuma anında yazılamaz) okuma doğru fiyatı verir.
-    prices.claimHomePrice.mockRejectedValue(new Error("db down"));
+    prices.foldHomePrice.mockRejectedValue(new Error("db down"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.setSystemTime(Date.parse(LATER) + MIN);
     res = await get("lafpos");
@@ -530,7 +572,32 @@ describe("POST branchPrice branch: tuzla", () => {
       tuzlaWrite({ priceMinor: 14000, effectiveFrom: at }),
     );
     expect(again.status).toBe(200);
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
+    expect(db.baseWrites).toBe(1);
+  });
+
+  it("işlenmiş Tuzla satırından eski ya da aynı anlı yeni satır: 409 stale, yazılmaz", async () => {
+    // 1 dakika önce geçerli olan satır tabana işlendi; panelin eski görünümü
+    // 5 dakikalık pay içinde 3 dakika öncesine fiyat gönderiyor.
+    db.rows = [row(iso(NOW - MIN), 14000, 0, { appliedAt: iso(NOW - 30_000) })];
+    db.items[0].priceMinor = 14000;
+    for (const effectiveFrom of [iso(NOW - 3 * MIN), iso(NOW - MIN)]) {
+      const res = await post(tuzlaWrite({ priceMinor: 15500, effectiveFrom }));
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({
+        error: "stale",
+        item: expect.objectContaining({ id: "mnu-0007", priceMinor: 14000 }),
+        branchPrices: [
+          expect.objectContaining({ appliedAt: iso(NOW - 30_000) }),
+        ],
+      });
+    }
+    expect(prices.insertBranchPrice).not.toHaveBeenCalled();
+    expect(db.items[0].priceMinor).toBe(14000);
+    // Aynı satırın yeniden gönderimi (zaten işlenmiş) yine başarı.
+    const same = await post(
+      tuzlaWrite({ priceMinor: 14000, effectiveFrom: iso(NOW - MIN) }),
+    );
+    expect(same.status).toBe(200);
   });
 
   it("iptal: henüz gelmemiş satır silinir; tabana işlenmiş satır 409 stale", async () => {
@@ -566,7 +633,7 @@ describe("POST branchPrice branch: tuzla", () => {
   it("Marina'nın yanıtında Tuzla'nın satırları yok; taban Tuzla'nın geçerli fiyatı", async () => {
     db.rows = [row(iso(NOW - HOUR), 14000)];
     // İşlenmeden kalsın: okumanın çözümü görülsün.
-    prices.claimHomePrice.mockResolvedValue(false);
+    prices.foldHomePrice.mockResolvedValue([]);
     const res = await post({
       id: "mnu-0007",
       branch: "marina",
@@ -637,10 +704,11 @@ describe("applyDueHomePrices", () => {
       priceMinor: 14500,
       priceMinorL: 16500,
     });
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
+    expect(db.baseWrites).toBe(1);
+    expect(prices.foldHomePrice).toHaveBeenCalledTimes(1);
     expect(db.rows.map((r) => !!r.appliedAt)).toEqual([true, true, false]);
     expect(await applyDueHomePrices(new Date(NOW))).toEqual([]);
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
+    expect(db.baseWrites).toBe(1);
   });
 
   it("aynı anda iki koşu: satırı yalnız biri alır, taban bir kez yazılır", async () => {
@@ -651,29 +719,25 @@ describe("applyDueHomePrices", () => {
       applyDueHomePrices(new Date(NOW)),
     ]);
     expect([...a, ...b]).toHaveLength(1);
-    expect(store.setMenuItemSaleFields).toHaveBeenCalledTimes(1);
+    expect(db.baseWrites).toBe(1);
     expect(audit.safeAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("taban arada değiştiyse (elle yazım) satır işlenmiş sayılır ama üstüne yazılmaz", async () => {
-    const { applyDueHomePrices } = await import("@/lib/admin/home-prices");
+  it("işleme başarısız olursa satır bekler: okuyucular yine zamanlı fiyatı verir, sonraki koşu işler", async () => {
+    const { applyDueHomePrices, safeApplyDueHomePrices } =
+      await import("@/lib/admin/home-prices");
     db.rows = [row(iso(NOW - HOUR), 14000)];
-    // Okumadan hemen sonra elle yazım geldi.
-    store.getMenuItemForPanel.mockImplementationOnce(async () => {
-      const read = { ...db.items[0] };
-      db.items[0].priceMinor = 15000;
-      return read;
-    });
-    const res = await applyDueHomePrices(new Date(NOW));
-    expect(res).toEqual([
-      {
-        menuItemId: "mnu-0007",
-        effectiveFrom: iso(NOW - HOUR),
-        written: false,
-      },
-    ]);
-    expect(db.items[0].priceMinor).toBe(15000);
+    prices.foldHomePrice.mockRejectedValueOnce(new Error("timeout"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await safeApplyDueHomePrices(new Date(NOW))).toEqual([]);
+    log.mockRestore();
+    expect(db.rows[0].appliedAt).toBeNull();
+    expect(db.items[0].priceMinor).toBe(13000);
     expect(audit.safeAudit).not.toHaveBeenCalled();
+    expect(await applyDueHomePrices(new Date(NOW))).toEqual([
+      { menuItemId: "mnu-0007", effectiveFrom: iso(NOW - HOUR), written: true },
+    ]);
+    expect(db.items[0].priceMinor).toBe(14000);
   });
 
   it("daha yeni bir satır başka koşuda işlendiyse eskisi tabana yazılmaz", async () => {
@@ -690,7 +754,7 @@ describe("applyDueHomePrices", () => {
         written: false,
       },
     ]);
-    expect(store.setMenuItemSaleFields).not.toHaveBeenCalled();
+    expect(db.baseWrites).toBe(0);
   });
 
   it("fiyat listesinin tarihi geri gitmez", async () => {

@@ -186,6 +186,12 @@ export function splitPriceRows<T extends BranchPriceRow>(
  * base L; a single-size item stays single-size); else the stored base.
  * `from`: that row's instant, null on the stored base. Tuzla's price, and
  * every other branch's without a row of its own.
+ *
+ * A pending row not later than a row already applied (given among
+ * `homeRows`) is not read: the applied one is the base from its instant on,
+ * and the fold marks the older one applied without writing it
+ * (`apply_due_home_price`). The route refuses such a row (409 `stale`);
+ * one landing in a race with a fold is folded away by the same request.
  */
 export function baseAt(
   item: { priceMinor: number; priceMinorL: number },
@@ -193,7 +199,14 @@ export function baseAt(
   when: Date,
 ): PriceAtBranch {
   const baseL = item.priceMinorL > 0 ? item.priceMinorL : 0;
-  const rule = ruleAt(pendingHomeRows(homeRows ?? []), when);
+  const rows = homeRows ?? [];
+  const applied = latestAppliedAt(rows);
+  const rule = ruleAt(
+    pendingHomeRows(rows).filter(
+      (r) => applied === null || at(r.effectiveFrom) > applied,
+    ),
+    when,
+  );
   if (!rule || rule.priceMinor === null) {
     return { priceMinor: item.priceMinor, priceMinorL: baseL, from: null };
   }
@@ -203,6 +216,21 @@ export function baseAt(
       baseL > 0 ? (rule.priceMinorL > 0 ? rule.priceMinorL : baseL) : 0,
     from: rule.effectiveFrom,
   };
+}
+
+/**
+ * The latest instant among home rows already folded into the base, as ms,
+ * or null: a row at or before it can no longer become the base.
+ */
+export function latestAppliedAt(rows: readonly HomePriceRule[]): number | null {
+  let out: number | null = null;
+  for (const r of rows) {
+    if (r.branch !== undefined && r.branch !== HOME_BRANCH) continue;
+    if (!r.appliedAt) continue;
+    const ms = at(r.effectiveFrom);
+    if (Number.isFinite(ms) && (out === null || ms > out)) out = ms;
+  }
+  return out;
 }
 
 /** An item's price at a branch at `when`, with the base `baseAt` gives. */
@@ -270,7 +298,9 @@ export function dueHomePrices<T extends HomePriceRule & { menuItemId: string }>(
  * The base columns a due home row writes over `item`'s: its M, and its L
  * only when it has one of its own and the item still sells an L (the site
  * may have closed the L since the row was written). Empty when the base
- * already holds that price.
+ * already holds that price. The rule `apply_due_home_price` (SQL,
+ * 20261203130000) applies in step 4; kept here as its pure statement (the
+ * tests' stand-in for the function uses it).
  */
 export function homePriceWrite(
   item: { priceMinor: number; priceMinorL: number },

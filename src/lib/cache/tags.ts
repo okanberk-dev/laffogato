@@ -237,6 +237,12 @@ export const RPC_TAGS: Record<string, readonly CacheTag[]> = {
   karaoke_give_make_good_hour: KARAOKE,
   karaoke_release_make_good_hour: KARAOKE,
 
+  // Tuzla's scheduled price folded into the base (20261203130000): it
+  // writes menu_items and menu_item_branch_prices, both MENU, so a call
+  // expires the menu, pings the panel (`menu.changed`) and moves LafPOS's
+  // menu marker like the panel's own base price write.
+  apply_due_home_price: MENU,
+
   // Legal overrides the /hukuk pages print.
   legal_doc_save: SITE,
   legal_doc_reset: SITE,

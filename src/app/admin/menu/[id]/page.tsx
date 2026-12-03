@@ -22,6 +22,7 @@ import {
 import { EYEBROW, MONO_STYLE } from "@/components/admin/ui/styles";
 import Link from "@/components/link";
 import { requireRole } from "@/lib/admin/auth";
+import { safeApplyDueHomePrices } from "@/lib/admin/home-prices";
 import { imageVersion } from "@/lib/admin/image-bytes";
 import { menuImagePath, servedImage } from "@/lib/admin/image-url";
 import {
@@ -55,6 +56,10 @@ interface PageProps {
 export default async function MenuItemPage({ params }: PageProps) {
   await requireRole("menu");
   const { id } = await params;
+  // Tuzla's scheduled price already due goes into the base first (3 Ara
+  // 2026, home-prices.ts): the page shows the price in force, and the
+  // form loads it as the value its save guards on.
+  await safeApplyDueHomePrices(new Date(), [id]);
   const [item, settings] = await Promise.all([getMenuItem(id), getSettings()]);
   if (!item) notFound();
   const archived = isArchived(item);

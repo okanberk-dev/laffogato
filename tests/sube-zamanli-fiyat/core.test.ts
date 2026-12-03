@@ -4,6 +4,7 @@ import {
   baseAt,
   dueHomePrices,
   homePriceWrite,
+  latestAppliedAt,
   nextPriceAt,
   priceAt,
   priceRowsQuery,
@@ -110,6 +111,36 @@ describe("baseAt: Tuzla'nın o anki tabanı", () => {
       priceMinor: 19000,
       priceMinorL: 0,
     });
+  });
+
+  it("işlenmiş satırdan eski ya da aynı anlı bekleyen satır okunmaz", () => {
+    const applied = row(PAST, 14500, 0, { appliedAt: iso(NOW.getTime()) });
+    // Taban zaten 14500 (işlendi); eski anlı bekleyen satır onu geri almaz.
+    expect(
+      baseAt(
+        { priceMinor: 14500, priceMinorL: 15000 },
+        [applied, row(EARLIER, 14000)],
+        NOW,
+      ),
+    ).toMatchObject({ priceMinor: 14500, from: null });
+    expect(
+      baseAt(
+        { priceMinor: 14500, priceMinorL: 15000 },
+        [applied, row(PAST, 99000)],
+        NOW,
+      ).priceMinor,
+    ).toBe(14500);
+    // İşlenmişten yeni olan okunur.
+    const later = iso(NOW.getTime() - 10 * 60_000);
+    expect(
+      baseAt(
+        { priceMinor: 14500, priceMinorL: 15000 },
+        [applied, row(later, 15000)],
+        NOW,
+      ),
+    ).toMatchObject({ priceMinor: 15000, from: later });
+    expect(latestAppliedAt([applied, row(EARLIER, 1)])).toBe(Date.parse(PAST));
+    expect(latestAppliedAt([row(EARLIER, 1)])).toBeNull();
   });
 
   it("başka şubenin satırı ve null fiyat taban sayılmaz", () => {

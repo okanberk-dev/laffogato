@@ -50,6 +50,7 @@ import {
   branchPricesByItem,
   branchPriceTimeProblem,
   dueHomePrices,
+  latestAppliedAt,
   nextPriceAt,
   pendingHomeRows,
   priceRowsQuery,
@@ -289,9 +290,9 @@ function shape(
   content: ReadContent,
   now: Date = new Date(),
 ) {
-  const homeRows = pendingHomeRows(
-    prices.filter((r) => r.branch === HOME_BRANCH),
-  );
+  // Applied ones too where read (the panel's): `baseAt` takes the pending
+  // ones and skips one not later than an applied one.
+  const homeRows = prices.filter((r) => r.branch === HOME_BRANCH);
   return toPanelMenuItem(
     branch === HOME_BRANCH
       ? withHomePrice(item, homeRows, now)
@@ -440,13 +441,12 @@ export async function GET(request: Request) {
   }
   if (!content) return deny(503, "unavailable");
   const readContent = content;
-  const pending = pendingHomeRows(
-    priceRows.filter((r) => r.branch === HOME_BRANCH),
-  );
-  const here = home
-    ? pending
-    : [...priceRows.filter((r) => r.branch === branch), ...pending];
-  const byItem = branchPricesByItem(here);
+  const homeRows = priceRows.filter((r) => r.branch === HOME_BRANCH);
+  const own = home ? [] : priceRows.filter((r) => r.branch === branch);
+  // The rows that move a price here from now on: the branch's own and the
+  // home rows not yet folded into the base.
+  const here = [...own, ...pendingHomeRows(homeRows)];
+  const byItem = branchPricesByItem([...own, ...homeRows]);
   return NextResponse.json(
     {
       version: PANEL_MENU_VERSION,
@@ -862,6 +862,17 @@ async function writeBranchPrice(
       // Only the site opens an L size, at every branch at once.
       if (write.priceMinorL > 0 && !(read.view.priceMinorL > 0)) {
         return deny(409, "single_size");
+      }
+      // A home row not later than one already folded into the base would
+      // never take effect (that one is the base from its instant on): the
+      // panel's view is older than the site's (3 Ara 2026).
+      const applied = home ? latestAppliedAt(read.prices) : null;
+      if (
+        !held &&
+        applied !== null &&
+        Date.parse(write.effectiveFrom) <= applied
+      ) {
+        return branchPriceStale(read, branch);
       }
       if (held) {
         return sameBranchPrice(held, write)

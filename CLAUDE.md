@@ -1018,8 +1018,8 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   `/menu?branch=`'i şubenin fiyatıyla; şubesiz menü Tuzla'nın (taban). 3 Ara
   2026'dan beri Tuzla adına da (`writes.homeBranchPrice`): Tuzla satırı zamanlı
   taban fiyattır, anı gelince okumada tabanın yerine geçer (`baseAt`) ve bir
-  kez `menu_items`'a işlenir (`appliedAt`, `home-prices.ts`; her taban fiyat
-  yazımından önce). Yeni her müşteri fiyat yolu `priceAt`'ten (`baseAt` +
+  kez, tek işlemde `menu_items`'a işlenir (`appliedAt`, SQL
+  `apply_due_home_price`, `home-prices.ts`; her taban fiyat yazımından önce). Yeni her müşteri fiyat yolu `priceAt`'ten (`baseAt` +
   `priceAtBranch`) geçer, şubenin satırlarını ve Tuzla'nın bekleyenlerini
   `priceRowsQuery` ile tek okumada alır. Ayrıntı `docs/PANEL-MENU.md`
   "Şube fiyatı".

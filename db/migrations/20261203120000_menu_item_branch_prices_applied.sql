@@ -44,8 +44,11 @@ begin
 end
 $$;
 
--- The rows not yet folded into the base (few: the home branch's scheduled
--- prices), read by every menu, order and panel read.
+-- The rows with no "appliedAt": the home branch's scheduled prices not yet
+-- folded into the base, but also every other branch's row (those never get
+-- one). Every menu, order and panel read asks for the first kind
+-- (`branch = 'tuzla' and "appliedAt" is null`), which this index serves
+-- without reading the home branch's applied history.
 create index if not exists menu_item_branch_prices_pending_idx
   on public.menu_item_branch_prices (branch, "effectiveFrom")
   where "appliedAt" is null;

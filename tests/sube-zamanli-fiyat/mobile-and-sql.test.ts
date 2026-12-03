@@ -6,7 +6,7 @@ import type { CompiledQuery } from "@/lib/db/sql";
 // Uygulamanın menüsü (`readMobileMenu`, /api/mobile/v1 biçimi aynı, yalnız
 // değer) Tuzla'nın zamanlı fiyatını anı gelince gösterir ve ETag'i o ana
 // kadar tutar (`validUntil`); veri katmanının SQL'i (`listBranchPrices`
-// seçenekleri, `claimHomePrice`, iptal) derlenerek denetlenir.
+// seçenekleri, `foldHomePrice`, iptal) derlenerek denetlenir.
 
 const store = vi.hoisted(() => ({
   listMenuItems: vi.fn(),
@@ -166,22 +166,52 @@ describe("veri katmanının SQL'i", () => {
     expect(rows.map((r) => r.appliedAt)).toEqual([iso(NOW.getTime()), null]);
   });
 
-  it("claimHomePrice yalnız appliedAt boşken; iptal işlenmiş satırı silmez; ekleme appliedAt yazmaz", async () => {
-    const { claimHomePrice, deleteFutureBranchPrice, insertBranchPrice } =
+  it("foldHomePrice tek çağrı (apply_due_home_price, rpcRows); menünün yazımı sayılır; iptal işlenmiş satırı silmez; ekleme appliedAt yazmaz", async () => {
+    const { foldHomePrice, deleteFutureBranchPrice, insertBranchPrice } =
       await import("@/lib/admin/menu-branch-prices");
-    sql.rows = [{ menuItemId: "mnu-0007" }];
-    expect(
-      await claimHomePrice("mnu-0007", "tuzla", iso(NOW.getTime()), NOW),
-    ).toBe(true);
-    const claim = sql.seen.at(-1)!;
-    expect(claim.text).toMatch(
-      /^UPDATE "menu_item_branch_prices" SET "appliedAt"/,
+    sql.rows = [
+      {
+        item_id: "mnu-0007",
+        effective_from: iso(NOW.getTime() - HOUR),
+        created_by: "panel:Ayşe",
+        item_name: "Latte",
+        previous_minor: 13000,
+        previous_minor_l: 15000,
+        price_minor: 14000,
+        price_minor_l: 15000,
+        written: true,
+      },
+    ];
+    expect(await foldHomePrice("mnu-0007", "tuzla", NOW)).toEqual([
+      {
+        menuItemId: "mnu-0007",
+        effectiveFrom: iso(NOW.getTime() - HOUR),
+        createdBy: "panel:Ayşe",
+        name: "Latte",
+        previousMinor: 13000,
+        previousMinorL: 15000,
+        priceMinor: 14000,
+        priceMinorL: 15000,
+        written: true,
+      },
+    ]);
+    const call = sql.seen.at(-1)!;
+    expect(call.text).toBe(
+      'SELECT * FROM "apply_due_home_price"("p_item" => $1, "p_branch" => $2, "p_now" => $3, "p_applied_at" => $4)',
     );
-    expect(claim.text).toContain('"appliedAt" IS NULL');
+    expect(call.params).toEqual([
+      "mnu-0007",
+      "tuzla",
+      NOW.toISOString(),
+      NOW.toISOString(),
+    ]);
+    // The call expires the menu like a menu_items write: ping and marker.
+    const { tagsForWrite, TAG_MENU } = await import("@/lib/cache/tags");
+    expect(tagsForWrite({ fn: "apply_due_home_price" })).toEqual([TAG_MENU]);
+    expect(tagsForWrite({ fn: "apply_due_home_price" })).toEqual(
+      tagsForWrite({ table: "menu_items" }),
+    );
     sql.rows = [];
-    expect(
-      await claimHomePrice("mnu-0007", "tuzla", iso(NOW.getTime()), NOW),
-    ).toBe(false);
 
     await deleteFutureBranchPrice("mnu-0007", "tuzla", iso(NOW.getTime()), NOW);
     expect(sql.seen.at(-1)?.text).toContain('"appliedAt" IS NULL');

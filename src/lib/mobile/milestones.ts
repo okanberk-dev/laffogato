@@ -1,5 +1,6 @@
 import "server-only";
 
+import { listBranchPrices } from "@/lib/admin/menu-branch-prices";
 import { listMenuItems } from "@/lib/admin/store";
 import {
   grantCoupon,
@@ -9,6 +10,8 @@ import {
 } from "@/lib/customer/coupons";
 import { getDb, TABLES, type DbError } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
+import { baseAt, branchPricesByItem } from "@/lib/panel/branch-prices-core";
+import { HOME_BRANCH } from "@/lib/panel/branches";
 import { notArchived } from "@/lib/panel/menu-archive-core";
 
 import {
@@ -80,8 +83,27 @@ export async function grantMilestoneGifts(
   if (todo.length === 0) return [];
 
   const db = getDb();
-  // S4: an archived item is no gift, whatever its flag says.
-  const menu = notArchived(await listMenuItems());
+  // S4: an archived item is no gift, whatever its flag says. The gift is
+  // worth what the item sells for at Tuzla now (the app's branch): its
+  // scheduled price once due (3 Ara 2026, branch-prices-core.ts `baseAt`).
+  // Unread scheduled prices fall back to the stored base, as before.
+  const [items, homeRows] = await Promise.all([
+    listMenuItems(),
+    listBranchPrices(HOME_BRANCH, undefined, { pendingOnly: true }).catch(
+      (err: unknown) => {
+        console.error("[milestones] scheduled prices not read", err);
+        return [];
+      },
+    ),
+  ]);
+  const homeByItem = branchPricesByItem(
+    homeRows.filter((r) => r.branch === HOME_BRANCH),
+  );
+  const at = new Date();
+  const menu = notArchived(items).map((it) => ({
+    ...it,
+    priceMinor: baseAt(it, homeByItem.get(it.id), at).priceMinor,
+  }));
   const granted: MilestoneGrant[] = [];
   for (const spec of todo) {
     const now = new Date().toISOString();
