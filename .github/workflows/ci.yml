@@ -76,6 +76,11 @@ jobs:
       - name: Report tests (karaoke revenue)
         run: npm run test:rapor-karaoke
 
+      # TUT-1 (3 Dec 2026): a Marina order's mail names Marina, the order
+      # CSV carries the branch; no database, no network.
+      - name: Branch format tests (TUT-1)
+        run: npm run test:tut1
+
       # The version file and the changelog agree (SUR1): package.json's
       # version is CHANGELOG.md's newest section; no database, no network.
       - name: Version tests

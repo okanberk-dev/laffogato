@@ -13,6 +13,7 @@ import {
 } from "./order-channel";
 import { orderPaymentState, refundedMinor } from "./order-actions";
 import { orderStatusLabel } from "./order-ui";
+import { branchLabel, branchOf } from "@/lib/panel/branches";
 import type { AdminOrder } from "./store";
 import {
   invoiceKdvBreakdown,
@@ -49,6 +50,10 @@ export const ORDER_CSV_HEADER = [
   // (ASK-COUPON). Empty on an order placed before lines carried a rate.
   "KDV",
   "KDV dökümü",
+  // 3 Ara 2026 (TUT-1): where the order was made, so a Marina table order
+  // and a Tuzla one are told apart. Last, so the columns before keep their
+  // places in a sheet built on the old file.
+  "Şube",
 ];
 
 /** "1250,50": kuruş as lira with a decimal comma, no currency sign. */
@@ -110,6 +115,7 @@ export function orderCsvRow(
           .map((r) => `${kdvRateLabel(r.ratePct)}: ${lira(r.taxMinor)}`)
           .join(" · ")
       : "",
+    branchLabel(branchOf(order)),
   ];
 }
 

@@ -5,6 +5,13 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.5.2 (3 Aralık 2026)
+
+- Marina'daki masa siparişinin e-postaları (ödeme alındı, iptal, iade) artık Tuzla köşkünün değil Marina'nın adını, adresini, saatini ve yol tarifini yazar ("Marina şubesinde sizi bekliyoruz"); Tuzla siparişlerinin e-postası değişmedi.
+- Sipariş listesinden indirilen CSV'nin sonuna "Şube" sütunu eklendi; diğer sütunların yeri değişmedi.
+- Ziyaret sayfasında Marina kartı da Tuzla'daki gibi "Şu an açık / kapalı" satırını gösterir.
+- Mobil uygulama ayarlarındaki yardım metni düzeltildi: Canlı durum'da her şubenin kendi Açık / Kapalı anahtarı var.
+
 ## 0.5.1 (3 Aralık 2026)
 
 - Raporlar'da sitede kartla ödenen karaoke ön ödemesi artık Net ciro, Brüt ciro ve İade'ye ve grafiğe sayılır (ödendiği güne yazılır); kutucukların altında cironun ne kadarının karaoke olduğu yazar. Sipariş sayısı ve ortalama sepet yalnız siparişlerden hesaplanır; köşkte elle eklenen rezervasyon sayılmaz. Genel bakıştaki 14 günlük ciro da karaokeyi içerir.

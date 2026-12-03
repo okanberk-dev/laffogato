@@ -337,8 +337,8 @@ function OrderingTab({ config }: { config: MobileAppConfig }) {
             Kafe siparişi anahtarı Tuzla&apos;nındır: Marina&apos;nın masa
             siparişini kapatmaz. Masaya sipariş anahtarı iki şubede ortaktır.
             Marina masası kendi saatine bakar ({MARINA_BRANCH.hoursLabel});
-            Canlı durum&apos;daki elle Açık / Kapalı yalnız Tuzla&apos;ya
-            uygulanır.
+            Canlı durum&apos;da her şubenin kendi elle Açık / Kapalı anahtarı
+            vardır, biri ötekini kapatmaz.
           </p>
         </Field>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
