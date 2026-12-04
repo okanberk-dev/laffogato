@@ -5,6 +5,12 @@ import {
   karaokeEndInstant,
 } from "@/lib/mobile/karaoke-time";
 
+import {
+  BRANCH_FILTER_PARAM,
+  inBranchView,
+  viewIncludesHome,
+  viewIncludesKaraoke,
+} from "./branch-filter";
 import { dayAnchor, inIstanbulDay, istanbulToday } from "./day-close-core";
 import { karaokeDetailHref } from "./karaoke-panel";
 import { REFUND_DESTINATION_LABELS } from "./order-actions";
@@ -136,6 +142,17 @@ export interface DayCloseSoldOut {
 
 export interface DayCloseSummary {
   day: string;
+  /**
+   * The branch the sheet is narrowed to (`?sube=`, 4 Dec 2026); null for
+   * every branch (Tümü), as the sheet always was.
+   */
+  branch: string | null;
+  /**
+   * The sheet counts the Tuzla köşk's own: the karaoke room, the till's
+   * stamps and the shop's stock (branch-filter.ts). False at another
+   * branch, where those sections say they are Tuzla's instead of 0.
+   */
+  includesHome: boolean;
   /** The day is today: karaoke may still be to come, stock may move. */
   isToday: boolean;
   /** Raporlar's tiles for the day: `headlineFrom` of the day's orders. */
@@ -155,8 +172,13 @@ export interface DayCloseSummary {
   ordersHref: string;
 }
 
-function ordersHref(day: string, channel?: string): string {
+function ordersHref(
+  day: string,
+  branch: string | null,
+  channel?: string,
+): string {
   const q = new URLSearchParams();
+  if (branch) q.set(BRANCH_FILTER_PARAM, branch);
   if (channel) q.set("kanal", channel);
   q.set("bas", day);
   q.set("bit", day);
@@ -176,10 +198,18 @@ export function dayCloseSummary(
   rows: DayCloseRows,
   day: string,
   now: Date,
+  /** One branch (`?sube=`); null: every branch, as before. */
+  branch: string | null = null,
 ): DayCloseSummary {
   const anchor = dayAnchor(day);
   const inDay = reportPeriodFilter("day", 1, anchor);
-  const orders = rows.orders.filter((o) => inDay(o.createdAt));
+  const orders = rows.orders.filter(
+    (o) => inDay(o.createdAt) && inBranchView(o.branch, branch),
+  );
+  // The köşk's own (karaoke, the till's stamps, the shop's stock) count
+  // under Tümü and Tuzla; at another branch they are none, not Tuzla's.
+  const includesHome = viewIncludesHome(branch);
+  const karaokeRows = viewIncludesKaraoke(branch) ? rows : null;
 
   const channels: DayCloseChannelRow[] = CHANNELS.map((c) => ({
     key: c.key,
@@ -187,7 +217,7 @@ export function dayCloseSummary(
     placed: 0,
     counted: 0,
     netMinor: 0,
-    href: ordersHref(day, c.param),
+    href: ordersHref(day, branch, c.param),
   }));
   const byStatus = new Map<AdminOrderStatus, number>();
   for (const o of orders) {
@@ -210,6 +240,7 @@ export function dayCloseSummary(
   // (the tiles' İade is the refunds ON today's orders, as in Raporlar).
   const refunds: DayCloseRefundRow[] = [];
   for (const o of rows.refunded) {
+    if (!inBranchView(o.branch, branch)) continue;
     (o.refunds ?? []).forEach((r, i) => {
       if (!inIstanbulDay(r.createdAt, day)) return;
       refunds.push({
@@ -226,7 +257,7 @@ export function dayCloseSummary(
       });
     });
   }
-  for (const b of rows.karaokeMoney) {
+  for (const b of karaokeRows?.karaokeMoney ?? []) {
     // Refunds recorded by hand are steps of their own: each on its day,
     // whatever the booking became since (an hour sold again after a late
     // share went back makes it owe more; what went back stays that day's).
@@ -280,7 +311,12 @@ export function dayCloseSummary(
   }
   refunds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
-  const money = karaokeRevenueFrom(rows.karaokeMoney, "day", 1, anchor);
+  const money = karaokeRevenueFrom(
+    karaokeRows?.karaokeMoney ?? [],
+    "day",
+    1,
+    anchor,
+  );
   const karaoke: DayCloseKaraoke = {
     done: 0,
     doneHours: 0,
@@ -292,7 +328,7 @@ export function dayCloseSummary(
     netMinor: money.periodNetMinor,
     paidCount: money.periodCount,
   };
-  for (const b of rows.bookings) {
+  for (const b of karaokeRows?.bookings ?? []) {
     if (b.date !== day) continue;
     const end = karaokeEndInstant(b).getTime();
     const payment = b.paymentStatus || "none";
@@ -314,7 +350,7 @@ export function dayCloseSummary(
   }
 
   const stamps: DayCloseStamps = { given: 0, corrected: 0 };
-  for (const s of rows.stamps) {
+  for (const s of includesHome ? rows.stamps : []) {
     if (!inIstanbulDay(s.createdAt, day)) continue;
     if (s.kind === "earn" && s.source === "counter") {
       stamps.given += s.delta;
@@ -334,7 +370,7 @@ export function dayCloseSummary(
     string,
     { productId: string; name: string; outAt: string; last: number }
   >();
-  const moves = rows.stockMoves
+  const moves = (includesHome ? rows.stockMoves : [])
     .filter((m) => inIstanbulDay(m.createdAt, day))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   for (const m of moves) {
@@ -363,6 +399,8 @@ export function dayCloseSummary(
 
   return {
     day,
+    branch,
+    includesHome,
     isToday: day === istanbulToday(now),
     headline: headlineFrom(orders),
     placed: orders.length,
@@ -373,7 +411,7 @@ export function dayCloseSummary(
     karaoke,
     stamps,
     soldOut,
-    ordersHref: ordersHref(day),
+    ordersHref: ordersHref(day, branch),
   };
 }
 
@@ -381,6 +419,7 @@ export function dayCloseSummary(
 export async function loadDayClose(
   day: string,
   now: Date,
+  branch: string | null = null,
 ): Promise<DayCloseSummary> {
-  return dayCloseSummary(await dayCloseRows(day), day, now);
+  return dayCloseSummary(await dayCloseRows(day), day, now, branch);
 }

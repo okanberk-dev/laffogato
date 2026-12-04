@@ -1,14 +1,21 @@
 import { PageHeader, formatDateTime } from "@/components/admin/forms";
 import { BUTTON, PageShell } from "@/components/admin/ui";
+import { SegmentedLinks } from "@/components/admin/ui/segmented";
 import { cx } from "@/components/laffogato/cx";
 import Link from "@/components/link";
 import { requireRole } from "@/lib/admin/auth";
+import {
+  BRANCH_FILTER_ALL_LABEL,
+  BRANCH_FILTER_PARAM,
+  branchFilterOptions,
+  branchViewLabel,
+  parseBranchFilter,
+} from "@/lib/admin/branch-filter";
 import { stockLinks } from "@/lib/admin/dashboard-core";
 import { loadDayClose } from "@/lib/admin/day-close";
 import {
   DAY_CLOSE_MAX_DAYS_BACK,
   DAY_CLOSE_PARAM,
-  DAY_CLOSE_PATH,
   dayCloseHref,
   dayCloseLabel,
   istanbulToday,
@@ -33,18 +40,21 @@ interface PageProps {
  * the day's revenue. Read-only: nothing on it changes anything.
  *
  * The day is the köşk's (CLAUDE.md rule 22); `?gun=` opens an earlier one,
- * for a closing after midnight.
+ * for a closing after midnight. `?sube=` narrows the sheet to one branch
+ * (4 Dec 2026, TUT-1): the same sheet from that branch's orders and
+ * refunds; the karaoke room, the till's stamps and the shop's stock are
+ * Tuzla's (branch-filter.ts). Without it, every branch, as before.
  */
 export default async function DayClosePage({ searchParams }: PageProps) {
   const session = await requireRole("reports");
   const now = new Date();
   const today = istanbulToday(now);
-  const day = parseDayCloseDay(
-    firstParam(await searchParams, DAY_CLOSE_PARAM),
-    now,
-  );
-  const summary = await loadDayClose(day, now);
+  const sp = await searchParams;
+  const day = parseDayCloseDay(firstParam(sp, DAY_CLOSE_PARAM), now);
+  const branch = parseBranchFilter(firstParam(sp, BRANCH_FILTER_PARAM));
+  const summary = await loadDayClose(day, now, branch);
   const label = dayCloseLabel(day);
+  const branchName = branchViewLabel(branch);
   const earliest = shiftDay(today, -DAY_CLOSE_MAX_DAYS_BACK);
   const links = stockLinks(session.role);
 
@@ -52,11 +62,30 @@ export default async function DayClosePage({ searchParams }: PageProps) {
     <PageShell width="detail">
       <PageHeader
         title="Gün sonu"
-        meta={<span>{label}</span>}
+        meta={<span>{branchName ? `${branchName} · ${label}` : label}</span>}
         description="Günün siparişleri, iadeleri, karaokesi, damgaları ve stoğu tek sayfada."
         primary={<PrintButton />}
+        action={
+          <SegmentedLinks
+            label="Şube"
+            options={[
+              { value: null, label: BRANCH_FILTER_ALL_LABEL },
+              ...branchFilterOptions(),
+            ].map((o) => ({
+              // Another branch keeps the day.
+              href: dayCloseHref(day, now, o.value),
+              label: o.label,
+              current: o.value === branch,
+            }))}
+          />
+        }
         help={
           <>
+            <p>
+              Şube seçersen sayfa yalnız o şubenin siparişlerini ve iadelerini
+              sayar; karaoke, kasa damgaları ve mağaza stoğu Tuzla köşkünündür.
+              &quot;Tümü&quot; bütün şubeleri birlikte sayar.
+            </p>
             <p>
               Gün, köşkün saatiyle 00:00 ile 24:00 arasıdır. Gece yarısından
               sonra kapanıyorsan önceki güne geç.
@@ -85,7 +114,7 @@ export default async function DayClosePage({ searchParams }: PageProps) {
       <nav aria-label="Gün" className="mb-5 flex flex-wrap gap-2 print:hidden">
         {day > earliest ? (
           <Link
-            href={dayCloseHref(shiftDay(day, -1), now)}
+            href={dayCloseHref(shiftDay(day, -1), now, branch)}
             className={cx(BUTTON.ghost, "whitespace-nowrap")}
           >
             Önceki gün
@@ -94,13 +123,13 @@ export default async function DayClosePage({ searchParams }: PageProps) {
         {day !== today ? (
           <>
             <Link
-              href={DAY_CLOSE_PATH}
+              href={dayCloseHref(today, now, branch)}
               className={cx(BUTTON.ghost, "whitespace-nowrap")}
             >
               Bugün
             </Link>
             <Link
-              href={dayCloseHref(shiftDay(day, 1), now)}
+              href={dayCloseHref(shiftDay(day, 1), now, branch)}
               className={cx(BUTTON.ghost, "whitespace-nowrap")}
             >
               Sonraki gün
@@ -111,7 +140,7 @@ export default async function DayClosePage({ searchParams }: PageProps) {
 
       <DayCloseSheet
         summary={summary}
-        dayLabel={label}
+        dayLabel={branchName ? `${branchName} · ${label}` : label}
         printedAt={formatDateTime(now.toISOString())}
         productHref={links.product}
       />

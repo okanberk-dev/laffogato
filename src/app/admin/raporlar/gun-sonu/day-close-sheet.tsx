@@ -311,111 +311,120 @@ export function DayCloseSheet({
         )}
       </Section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 print:gap-3">
-        <Section title="Karaoke" className={KEEP_WHOLE}>
-          <Figures
-            rows={[
-              {
-                label: "Yapıldı",
-                value: karaoke.done,
-              },
-              { label: "Odada geçen saat", value: karaoke.doneHours },
-              summary.isToday && { label: "Sırada", value: karaoke.upcoming },
-              { label: "Onay bekliyor", value: karaoke.requested },
-              { label: "Gelmedi", value: karaoke.noShow },
-              { label: "İptal", value: karaoke.cancelled },
-              karaoke.unpaid > 0 && {
-                label: "Ödenmeden kapanan",
-                value: karaoke.unpaid,
-              },
-              {
-                label: "Ön ödeme (net)",
-                value: (
-                  <>
-                    <Money minor={karaoke.netMinor} />
-                    <span className="block text-xs font-normal text-[var(--admin-text-soft)]">
-                      {karaoke.paidCount} rezervasyon
-                    </span>
-                  </>
-                ),
-                strong: true,
-              },
-              {
-                // Raporlar's bar for the day: the orders' net and this one.
-                label: "Siparişlerle birlikte günün neti",
-                value: (
-                  <>
-                    <Money
-                      minor={headline.netRevenueMinor + karaoke.netMinor}
-                    />
-                    <span className="block text-xs font-normal text-[var(--admin-text-soft)]">
-                      Raporlar&apos;ın bu günü
-                    </span>
-                  </>
-                ),
-              },
-            ]}
-          />
-        </Section>
-
-        <Section title="Kasa damgaları" className={KEEP_WHOLE}>
-          <Figures
-            rows={[
-              { label: "Verilen damga", value: stamps.given },
-              stamps.corrected > 0 && {
-                label: "Düzeltme",
-                value: `−${stamps.corrected}`,
-              },
-              {
-                label: "Net",
-                value: stamps.given - stamps.corrected,
-                strong: true,
-              },
-            ]}
-          />
-        </Section>
-
-        <Section
-          title="Stokta biten"
-          className={cx(KEEP_WHOLE, "sm:col-span-2 xl:col-span-1")}
-        >
-          {summary.soldOut.length === 0 ? (
-            <p className={QUIET}>Bu gün stoğu biten ürün yok.</p>
-          ) : (
-            <ul className="divide-y divide-[var(--admin-border)] text-sm">
-              {summary.soldOut.map((s) => {
-                const href = productHref(s.productId);
-                return (
-                  <li key={s.key} className="py-2 first:pt-0 last:pb-0">
-                    <div className="break-words">
-                      {href ? (
-                        <Link href={href} className={LINK}>
-                          {s.name}
-                        </Link>
-                      ) : (
-                        s.name
-                      )}
-                    </div>
-                    <div className="mt-1 flex items-center gap-2">
-                      <span
-                        className="text-xs text-[var(--admin-text-soft)]"
-                        style={NUMERIC_STYLE}
-                      >
-                        {s.time}
+      {summary.includesHome ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 print:gap-3">
+          <Section title="Karaoke" className={KEEP_WHOLE}>
+            <Figures
+              rows={[
+                {
+                  label: "Yapıldı",
+                  value: karaoke.done,
+                },
+                { label: "Odada geçen saat", value: karaoke.doneHours },
+                summary.isToday && { label: "Sırada", value: karaoke.upcoming },
+                { label: "Onay bekliyor", value: karaoke.requested },
+                { label: "Gelmedi", value: karaoke.noShow },
+                { label: "İptal", value: karaoke.cancelled },
+                karaoke.unpaid > 0 && {
+                  label: "Ödenmeden kapanan",
+                  value: karaoke.unpaid,
+                },
+                {
+                  label: "Ön ödeme (net)",
+                  value: (
+                    <>
+                      <Money minor={karaoke.netMinor} />
+                      <span className="block text-xs font-normal text-[var(--admin-text-soft)]">
+                        {karaoke.paidCount} rezervasyon
                       </span>
-                      {s.stillOut ? (
-                        <Badge tone="warning">Stok 0</Badge>
-                      ) : (
-                        <Badge>Dolduruldu</Badge>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Section>
-      </div>
+                    </>
+                  ),
+                  strong: true,
+                },
+                {
+                  // Raporlar's bar for the day: the orders' net and this one.
+                  label: "Siparişlerle birlikte günün neti",
+                  value: (
+                    <>
+                      <Money
+                        minor={headline.netRevenueMinor + karaoke.netMinor}
+                      />
+                      <span className="block text-xs font-normal text-[var(--admin-text-soft)]">
+                        Raporlar&apos;ın bu günü
+                      </span>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          </Section>
+
+          <Section title="Kasa damgaları" className={KEEP_WHOLE}>
+            <Figures
+              rows={[
+                { label: "Verilen damga", value: stamps.given },
+                stamps.corrected > 0 && {
+                  label: "Düzeltme",
+                  value: `−${stamps.corrected}`,
+                },
+                {
+                  label: "Net",
+                  value: stamps.given - stamps.corrected,
+                  strong: true,
+                },
+              ]}
+            />
+          </Section>
+
+          <Section
+            title="Stokta biten"
+            className={cx(KEEP_WHOLE, "sm:col-span-2 xl:col-span-1")}
+          >
+            {summary.soldOut.length === 0 ? (
+              <p className={QUIET}>Bu gün stoğu biten ürün yok.</p>
+            ) : (
+              <ul className="divide-y divide-[var(--admin-border)] text-sm">
+                {summary.soldOut.map((s) => {
+                  const href = productHref(s.productId);
+                  return (
+                    <li key={s.key} className="py-2 first:pt-0 last:pb-0">
+                      <div className="break-words">
+                        {href ? (
+                          <Link href={href} className={LINK}>
+                            {s.name}
+                          </Link>
+                        ) : (
+                          s.name
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span
+                          className="text-xs text-[var(--admin-text-soft)]"
+                          style={NUMERIC_STYLE}
+                        >
+                          {s.time}
+                        </span>
+                        {s.stillOut ? (
+                          <Badge tone="warning">Stok 0</Badge>
+                        ) : (
+                          <Badge>Dolduruldu</Badge>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+        </div>
+      ) : (
+        // Another branch than Tuzla (`?sube=`): these are the Tuzla köşk's
+        // own, so the sheet says so rather than print a row of zeros.
+        <p className={QUIET}>
+          Karaoke, kasa damgaları ve mağaza stoğu Tuzla köşkünündür; bu şubenin
+          sayfasında yer almaz.
+        </p>
+      )}
 
       {/* An internal summary, not the till's end-of-day (Z) report or any
           other fiscal record (VUK m.229, m.233): it must not pass for one,

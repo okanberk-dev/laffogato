@@ -3,6 +3,7 @@
 // `dayCloseRows`); this half is what a link, the palette or a test needs
 // without the database.
 
+import { withBranchParam } from "./branch-filter";
 import { istanbulDayStartIso } from "./order-filters";
 import type { AdminSection } from "./roles";
 
@@ -108,11 +109,21 @@ export function parseDayCloseDay(raw: unknown, now: Date): string {
   return raw;
 }
 
-/** The sheet's address for a day; today's is the bare path. */
-export function dayCloseHref(day: string, now: Date): string {
-  return day === istanbulToday(now)
-    ? DAY_CLOSE_PATH
-    : `${DAY_CLOSE_PATH}?${DAY_CLOSE_PARAM}=${day}`;
+/**
+ * The sheet's address for a day; today's is the bare path. `branch` keeps
+ * the branch the sheet is narrowed to (`?sube=`); null or absent: Tümü.
+ */
+export function dayCloseHref(
+  day: string,
+  now: Date,
+  branch: string | null = null,
+): string {
+  return withBranchParam(
+    day === istanbulToday(now)
+      ? DAY_CLOSE_PATH
+      : `${DAY_CLOSE_PATH}?${DAY_CLOSE_PARAM}=${day}`,
+    branch,
+  );
 }
 
 /** "19 Ekim 2026 Pazartesi": the day as the sheet names it. */

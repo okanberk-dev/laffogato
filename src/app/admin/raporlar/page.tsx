@@ -10,6 +10,14 @@ import {
   NUMERIC_STYLE,
 } from "@/components/admin/ui/styles";
 import { requireRole } from "@/lib/admin/auth";
+import {
+  BRANCH_FILTER_ALL_LABEL,
+  branchFilterOptions,
+  branchViewLabel,
+  parseBranchFilter,
+  viewIncludesKaraoke,
+  withBranchParam,
+} from "@/lib/admin/branch-filter";
 import { dashboardDelta } from "@/lib/admin/dashboard-core";
 import { DAY_CLOSE_PATH } from "@/lib/admin/day-close-core";
 import {
@@ -29,7 +37,11 @@ export const metadata = { title: "Admin · Raporlar" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {
-  searchParams: Promise<{ g?: string | string[]; m?: string | string[] }>;
+  searchParams: Promise<{
+    g?: string | string[];
+    m?: string | string[];
+    sube?: string | string[];
+  }>;
 }
 
 const G_OPTIONS: Array<{
@@ -78,6 +90,10 @@ const G_OPTIONS: Array<{
  * of the page. Net, gross and refunds carry it now, on the day it was paid;
  * the order count and the basket stay the orders' own, and a line under the
  * strip says how much of the net is karaoke.
+ *
+ * `?sube=` narrows the page to one branch (4 Dec 2026, TUT-1): the same
+ * figures from that branch's orders; karaoke only at the room's branch
+ * (Tuzla). Without it, every branch together, as before.
  */
 export default async function ReportsPage({ searchParams }: PageProps) {
   await requireRole("reports");
@@ -88,10 +104,14 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   // The card tab the chart draws (Innex: the answer on the tab).
   const metric = parseReportMetric(sp.m);
   const spec = REPORT_METRICS[metric];
+  // One branch's figures, or every branch's (Tümü, the default).
+  const branch = parseBranchFilter(sp.sube);
+  const hasKaraoke = viewIncludesKaraoke(branch);
+  const branchName = branchViewLabel(branch);
 
   const [overview, top] = await Promise.all([
-    reportsOverview(opt.value, opt.count),
-    topProducts(opt.value, opt.count, 5),
+    reportsOverview(opt.value, opt.count, branch),
+    topProducts(opt.value, opt.count, 5, branch),
   ]);
   const { compared, buckets, karaoke } = overview;
   const karaokeNow = overview.karaokeShare.current;
@@ -190,7 +210,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   // Each figure is a tab: the chart under the strip draws it per bucket.
   const tabs: KpiCell[] = cells.map((cell) => ({
     ...cell,
-    href: reportsHref(opt.value, cell.key as ReportMetric),
+    href: reportsHref(opt.value, cell.key as ReportMetric, branch),
     current: cell.key === metric,
   }));
 
@@ -206,25 +226,45 @@ export default async function ReportsPage({ searchParams }: PageProps) {
             düşülür. Sitede kartla ödenen karaoke ön ödemeleri de ciroya
             dahildir (ödendiği günde); köşkte ödenen, elle eklenen rezervasyon
             dahil değildir. Sipariş sayısı ve ortalama sepet yalnız
-            siparişlerden hesaplanır.
+            siparişlerden hesaplanır. Şube seçersen rakamlar yalnız o şubenin
+            siparişlerindendir; karaoke Tuzla köşkünündür. &quot;Tümü&quot;
+            bütün şubeleri birlikte sayar.
           </p>
         }
         action={
-          <SegmentedLinks
-            label="Dönem"
-            options={G_OPTIONS.map((o) => ({
-              // Another period keeps the figure the chart draws.
-              href: reportsHref(o.value, metric),
-              label: o.label,
-              current: o.value === opt.value,
-            }))}
-          />
+          <div className="flex max-w-full flex-wrap gap-2">
+            <SegmentedLinks
+              label="Şube"
+              options={[
+                { value: null, label: BRANCH_FILTER_ALL_LABEL },
+                ...branchFilterOptions(),
+              ].map((o) => ({
+                // Another branch keeps the period and the figure.
+                href: reportsHref(opt.value, metric, o.value),
+                label: o.label,
+                current: o.value === branch,
+              }))}
+            />
+            <SegmentedLinks
+              label="Dönem"
+              options={G_OPTIONS.map((o) => ({
+                // Another period keeps the figure the chart draws.
+                href: reportsHref(o.value, metric, branch),
+                label: o.label,
+                current: o.value === opt.value,
+              }))}
+            />
+          </div>
         }
-        secondary={{ href: DAY_CLOSE_PATH, label: "Gün sonu" }}
+        secondary={{
+          // Today's sheet, for the same branch.
+          href: withBranchParam(DAY_CLOSE_PATH, branch),
+          label: "Gün sonu",
+        }}
       />
 
       <KpiStrip
-        label={`${opt.label}: özet`}
+        label={`${branchName ? `${branchName} · ` : ""}${opt.label}: özet`}
         cells={tabs}
         linkScroll={false}
         className={karaokeNow.netMinor > 0 ? "mb-2" : "mb-5"}
@@ -320,35 +360,42 @@ export default async function ReportsPage({ searchParams }: PageProps) {
 
         <Card className="min-w-0">
           <h2 className={CARD_TITLE}>Karaoke ön ödemesi</h2>
-          <div className="mt-3 flex flex-col gap-3">
-            <div className="min-w-0">
-              <div className={EYEBROW} style={MONO_STYLE}>
-                Bu dönemde, net · ciroya dahil
+          {hasKaraoke ? (
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="min-w-0">
+                <div className={EYEBROW} style={MONO_STYLE}>
+                  Bu dönemde, net · ciroya dahil
+                </div>
+                <div
+                  className="mt-1 text-2xl font-semibold text-[var(--admin-text)]"
+                  style={NUMERIC_STYLE}
+                >
+                  {formatTRY(karaoke.periodNetMinor)}
+                </div>
+                <p className="mt-1 text-xs text-[var(--admin-text-soft)]">
+                  {karaoke.periodCount} rezervasyon ({period})
+                </p>
               </div>
-              <div
-                className="mt-1 text-2xl font-semibold text-[var(--admin-text)]"
-                style={NUMERIC_STYLE}
-              >
-                {formatTRY(karaoke.periodNetMinor)}
-              </div>
-              <p className="mt-1 text-xs text-[var(--admin-text-soft)]">
-                {karaoke.periodCount} rezervasyon ({period})
+              <p className="min-w-0 border-t border-[var(--admin-divider)] pt-3 text-xs text-[var(--admin-text-soft)]">
+                Tüm zamanlar: net{" "}
+                <span style={NUMERIC_STYLE}>{formatTRY(karaoke.netMinor)}</span>{" "}
+                · {karaoke.paidCount} ödenmiş rezervasyon · tahsil edilen{" "}
+                <span style={NUMERIC_STYLE}>
+                  {formatTRY(karaoke.collectedMinor)}
+                </span>{" "}
+                · iade edilen{" "}
+                <span style={NUMERIC_STYLE}>
+                  {formatTRY(karaoke.refundedMinor)}
+                </span>
               </p>
             </div>
-            <p className="min-w-0 border-t border-[var(--admin-divider)] pt-3 text-xs text-[var(--admin-text-soft)]">
-              Tüm zamanlar: net{" "}
-              <span style={NUMERIC_STYLE}>{formatTRY(karaoke.netMinor)}</span> ·{" "}
-              {karaoke.paidCount} ödenmiş rezervasyon · tahsil edilen{" "}
-              <span style={NUMERIC_STYLE}>
-                {formatTRY(karaoke.collectedMinor)}
-              </span>{" "}
-              · iade edilen{" "}
-              <span style={NUMERIC_STYLE}>
-                {formatTRY(karaoke.refundedMinor)}
-              </span>
+          ) : (
+            <p className="mt-3 text-sm text-[var(--admin-text-soft)]">
+              Karaoke odası Tuzla köşkünde; {branchName} şubesinin karaoke ön
+              ödemesi yok.
             </p>
-          </div>
-          {karaoke.refundPendingMinor > 0 ? (
+          )}
+          {hasKaraoke && karaoke.refundPendingMinor > 0 ? (
             <p className="mt-2 text-xs text-[var(--admin-danger-ink)]">
               {formatTRY(karaoke.refundPendingMinor)} için iade başlatıldı,
               sonucu bekleniyor; nete dahil.
