@@ -8,6 +8,7 @@ import {
   type DayOfWeek,
   type WeeklyHours,
 } from "@/lib/admin/store";
+import { DAY_LABELS } from "@/lib/admin/days";
 import { getDb, TABLES } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
 import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
@@ -298,10 +299,35 @@ export function branchClosedForOrder(
   const at = scheduledAt ?? now;
   const opens = nextOpenChangeAt(hours, "auto", at, 7 * DAY_MS);
   if (!opens) return { branch, opensAt: null };
-  const { minutes } = istanbulClock(opens);
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
-  return { branch, opensAt: `${hh}:${mm}` };
+  const open = istanbulClock(opens);
+  const hh = String(Math.floor(open.minutes / 60)).padStart(2, "0");
+  const mm = String(open.minutes % 60).padStart(2, "0");
+  return {
+    branch,
+    opensAt: `${openingDayWord(istanbulClock(at), open)}${hh}:${mm}`,
+  };
+}
+
+/**
+ * The day before an opening time, when the time alone would mislead
+ * (4 Ara 2026: a week the panel writes can close a whole day). Nothing when
+ * it opens later today, or tomorrow at a clock time already gone today
+ * ("23:30 · açılış 10:00" reads as tomorrow, as it always has); "yarın "
+ * when tomorrow at a time still to come today; the day's name ("Çarşamba ")
+ * when further away.
+ */
+function openingDayWord(
+  at: { date: string; minutes: number },
+  open: { date: string; minutes: number; day: DayOfWeek },
+): string {
+  if (open.date === at.date) return "";
+  const days = Math.round(
+    (Date.parse(`${open.date}T00:00:00Z`) -
+      Date.parse(`${at.date}T00:00:00Z`)) /
+      DAY_MS,
+  );
+  if (days === 1) return open.minutes < at.minutes ? "" : "yarın ";
+  return `${DAY_LABELS[open.day]} `;
 }
 
 /** Monday-Friday and Saturday-Sunday, in `DAYS_OF_WEEK` order. */

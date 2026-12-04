@@ -242,11 +242,12 @@ export function sameWeeklyHours(
   b: WeeklyHours | null,
 ): boolean {
   if (!a || !b) return a === b;
+  // A stored week missing a day (an old row) is simply not the same week.
   return DAYS_OF_WEEK.every(
     (d) =>
-      a[d].open === b[d].open &&
-      a[d].close === b[d].close &&
-      a[d].closed === b[d].closed,
+      a[d]?.open === b[d]?.open &&
+      a[d]?.close === b[d]?.close &&
+      a[d]?.closed === b[d]?.closed,
   );
 }
 

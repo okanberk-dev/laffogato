@@ -5,8 +5,9 @@ import { dailyWeeklyHours } from "@/lib/mobile/branch-hours";
 import { signedHeaders } from "@/lib/panel/karaoke-sync-core";
 
 // İmzalı `GET` / `POST /api/panel/hours` (docs/PANEL-HOURS.md). Ayarlar
-// bellekte: `getSettings` ve `updateSettings` taklit, `writeBranchHours`
-// gerçek kod.
+// bellekte: `getSettings` ve `updateSettings` taklit; `writeBranchHours`
+// mağazadakinin aynısı, kararı veren `planBranchHours` gerçek kod (mağazanın
+// iç çağrıları taklit edilemiyor).
 
 const mem = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
@@ -45,7 +46,13 @@ vi.mock("@/lib/admin/store", async (importOriginal) => {
     const settings = await updateSettings(plan.update);
     return { before: plan.before, after: plan.after, changed: true, settings };
   };
-  return { ...actual, getSettings, updateSettings, writeBranchHours };
+  return {
+    ...actual,
+    getSettings,
+    getPublicSettings: getSettings,
+    updateSettings,
+    writeBranchHours,
+  };
 });
 vi.mock("@/lib/admin/audit", () => audit);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

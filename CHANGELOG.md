@@ -7,7 +7,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 
 ## 0.8.0 (4 Aralık 2026)
 
-- Marina'nın açılış saatleri artık Asil yönetim panelinden gün gün düzenlenebilir. Girilen saatler hemen geçerli olur: masadan sipariş o saatlere göre alınır, ziyaret sayfası, mobil uygulama ve sipariş e-postaları yeni saati yazar. Panelden saat girilene kadar Marina bugünkü gibi her gün 10:00 - 23:00 açık sayılır.
+- Marina'nın açılış saatleri artık Asil yönetim panelinden gün gün düzenlenebilir. Girilen saatler masadan siparişte hemen geçerli olur; ziyaret sayfası, sipariş e-postaları ve mobil uygulama (birkaç dakika içinde) yeni saati yazar. Kapalı bir gün sipariş denenirse ileti açılış gününü de söyler ("açılış yarın 11:00"). Panelden saat girilene kadar Marina bugünkü gibi her gün 10:00 - 23:00 açık sayılır.
 
 ## 0.6.0 (3 Aralık 2026)
 

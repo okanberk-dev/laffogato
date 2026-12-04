@@ -51,6 +51,9 @@ Tuzla önce, sonra sitenin tanıdığı şubeler (`SITE_BRANCHES`). `source`:
 - `actor` (isteğe bağlı, en çok 80 karakter) olay kaydına `panel:<actor>` diye yazılır.
 - Yanıt: `{ ok: true, branch, changed, hours: <GET'teki öğe> }`. Aynı hafta yeniden gönderilirse `changed: false`,
   yazım ve olay kaydı yok (idempotent).
+- Kapalı iletisi gün söyler (4 Ara 2026): bugün açılacaksa "açılış 11:00", yarın şimdiki saatten sonra açılacaksa
+  "açılış yarın 11:00", daha ileri bir günse "açılış Çarşamba 11:00".
+- Panelden ilk kayıt, saat değişmese de satırı "Her gün 10:00 - 23:00" yapar (günleri sahip girmiş sayılır).
 - Hatalar: 401 imza, 413 gövde 8 KB'tan büyük, 503 `not_configured` / `unavailable` (ayarlar okunamadı ya da
   yazılamadı: panel yeniden dener).
 
@@ -62,7 +65,9 @@ alan, son yazan kazanır. Öteki şubenin haftası `settings."branchHours"`'tad�
 ## Kim okur
 
 Kural tek yerde, `src/lib/mobile/branch-hours.ts` `branchHoursView`: panelin yazdığı hafta, yoksa kodun satırı,
-yoksa (şube bilinmiyorsa) Tuzla'nın saatleri. Yazım anında geçerli olur:
+yoksa (şube bilinmiyorsa) Tuzla'nın saatleri. Sipariş kabulü, `/masa` ve `live-status` yazım anında, önbellekli
+okumalar (`/ziyaret`, e-posta) önbellek düşünce hemen; uygulamanın `/bootstrap`'ı CDN önbelleği yüzünden en çok
+~5 dakika gecikebilir (Tuzla'nın saatlerinde de böyle):
 
 - Masa siparişinin kabulü (`placeAppOrder`, 409 `cafe_closed` ve "açılış HH:MM" iletisi) ve `/masa/<kod>` başlığı.
 - `GET /api/mobile/v1/live-status?branch=` (`isOpen`, `hours`) ve `/bootstrap` `branches[]` (`hours`, `hoursLabel`,

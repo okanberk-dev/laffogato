@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { busyAt } from "@/lib/admin/change-marker";
+import { branchHoursVars } from "@/lib/email/venue";
 import type { WeeklyHours } from "@/lib/admin/days";
 import {
   branchHoursView,
@@ -208,6 +209,34 @@ describe("okuyucular panelin haftasına uyar", () => {
         STORED,
       ),
     ).toEqual({ branch: "marina", opensAt: "11:00" });
+    // Kapalı pazartesi sabahı "yarın 11:00" der; 14:00'te saat yeter.
+    expect(
+      branchClosedForOrder(
+        "marina",
+        TUZLA,
+        "auto",
+        null,
+        istanbul(MON, "09:00"),
+        STORED,
+      ),
+    ).toEqual({ branch: "marina", opensAt: "yarın 11:00" });
+    // Pazartesi ve salı kapalıysa açılış günün adıyla.
+    const twoDays = {
+      marina: {
+        weeklyHours: { ...MARINA, tue: { ...MARINA.tue, closed: true } },
+        updatedAt: "",
+      },
+    };
+    expect(
+      branchClosedForOrder(
+        "marina",
+        TUZLA,
+        "auto",
+        null,
+        istanbul(MON, "14:00"),
+        twoDays,
+      ),
+    ).toEqual({ branch: "marina", opensAt: "Çarşamba 11:00" });
     // Cumartesi gece yarısından sonra 00:30 hâlâ açık (01:00'e kadar).
     expect(
       branchClosedForOrder(
@@ -291,5 +320,18 @@ describe("okuyucular panelin haftasına uyar", () => {
     expect(m1.hours).toHaveLength(7);
     // Tuzla'nın kaydı değişmez.
     expect(after[0]).toEqual(before[0]);
+  });
+});
+
+describe("şube siparişinin e-postasındaki saat satırı", () => {
+  it("panel yazmadıkça boş (kodun satırı kalır), yazınca panelin haftası", () => {
+    const none = { weeklyHours: TUZLA, branchHours: {} };
+    const written = { weeklyHours: TUZLA, branchHours: STORED };
+    expect(branchHoursVars("marina", none, branchHoursLabel)).toEqual({});
+    expect(branchHoursVars("tuzla", written, branchHoursLabel)).toEqual({});
+    expect(branchHoursVars(null, written, branchHoursLabel)).toEqual({});
+    expect(branchHoursVars("marina", written, branchHoursLabel)).toEqual({
+      KOSK_SAAT: "Pzt Kapalı · Sal-Cum 11:00 - 22:00 · Cmt-Paz 11:00 - 01:00",
+    });
   });
 });
