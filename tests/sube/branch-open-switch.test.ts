@@ -188,6 +188,9 @@ describe("Şubenin kendi satırı (göçsüz)", () => {
       noise: "high",
       power: false,
       note: "Gece etkinliği",
+      // The switch is not a room report: it does not renew the report's age
+      // (4 Ara 2026, ROOM_REPORT_MAX_AGE_MIN).
+      updatedAt: "2026-11-30T10:00:00.000Z",
     });
     expect(mem.rows.has("branch:marina")).toBe(false);
     expect(await getBranchOverrides(["tuzla", "marina"])).toEqual({
@@ -204,7 +207,7 @@ describe("Şubenin kendi satırı (göçsüz)", () => {
 });
 
 describe("GET /live-status", () => {
-  it("şubesiz çağrı Tuzla'nın bugünkü yanıtı; yalnız `branch` eklendi", async () => {
+  it("şubesiz çağrı Tuzla'nın yanıtı; hiç bildirilmemiş oda null (4 Ara 2026)", async () => {
     const { res, body } = await live();
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("public, s-maxage=30");
@@ -216,9 +219,9 @@ describe("GET /live-status", () => {
       updatedAgoMinutes: null,
       freeTables: null,
       totalTables: 20,
-      wifi: "stable",
-      noise: "medium",
-      power: true,
+      wifi: null,
+      noise: null,
+      power: null,
       note: "",
       hours: { weekday: "09:00 - 01:00", weekend: "09:00 - 01:00" },
       karaoke: { available: true, label: "Rezervasyonla" },

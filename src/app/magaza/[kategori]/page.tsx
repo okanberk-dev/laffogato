@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { LaffogatoApp } from "@/components/laffogato/app";
 import { SeoContent } from "@/components/laffogato/seo-content";
 import { getActiveCustomer } from "@/lib/customer/auth";
-import { FAQ } from "@/lib/seo/faq";
+import { siteFaq } from "@/lib/seo/faq";
+import { siteHoursLines } from "@/lib/seo/hours-text";
 import { SHOP_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { breadcrumbLd, productListLd } from "@/lib/seo/structured-data";
 import { isDegradedRequest } from "@/lib/db/health";
@@ -109,7 +110,7 @@ export default async function MagazaCategoryPage({ params }: RouteParams) {
         products={products}
         settings={footerSettings(settings)}
         menu={menu}
-        seoSlot={<SeoContent faq={FAQ} contact={venueContact(settings)} />}
+        seoSlot={<SeoContent faq={siteFaq(siteHoursLines(settings))} contact={venueContact(settings)} />}
         wishlist={customer?.wishlist}
         isAuthenticated={!!customer}
         freeShippingThreshold={Math.round(

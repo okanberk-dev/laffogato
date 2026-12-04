@@ -1122,8 +1122,8 @@ kurar (O28).
 
 ```jsonc
 { "branch": "tuzla", "isOpen": true, "openLabel": "Şu an açık", "updatedAt": "…", "updatedAgoMinutes": 2,
-  "freeTables": 9, "totalTables": 20, "wifi": "stable" | "slow" | "down", "noise": "low" | "medium" | "high",
-  "power": true, "note": "Çalışmaya uygun — priz var, gürültü düşük",
+  "freeTables": 9, "totalTables": 20, "wifi": "stable" | "slow" | "down" | null, "noise": "low" | "medium" | "high" | null,
+  "power": true | null, "note": "Çalışmaya uygun — priz var, gürültü düşük",   // null / "": bildirim yok ya da 24 saatten eski (4 Ara 2026)
   "hours": { "weekday": "09:00 - 01:00", "weekend": "09:00 - 01:00" },
   "karaoke": { "available": true, "label": "Rezervasyonla" } }
 ```
@@ -1152,9 +1152,10 @@ Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin sat�
 >   kendi anahtarı; Tuzla'nın saatleri ve anahtarı Marina'ya uygulanmaz, Marina'nınki
 >   Tuzla'ya. `karaoke` yalnız köşkündür (başka şubede `available: false`, "Şu an yok").
 >   `totalTables` başka şubede `0` (sayı tutulmaz), `freeTables` her şubede `null`;
->   `wifi`, `noise`, `power`, `note` şubenin satırındaki değerlerdir ve panel bu
->   şubeler için yalnız Açık / Kapalı yazdığından varsayılandır: uygulama başka şube
->   için yalnız `isOpen`, `openLabel` ve `hours`'a güvenmelidir.
+>   panel bu şubeler için yalnız Açık / Kapalı yazar, oda bildirimi yoktur: 4 Ara
+>   2026'dan beri `wifi`, `noise`, `power` **`null`**, `note` ve `updatedAt` `""`,
+>   `updatedAgoMinutes` `null` (aşağıda "Oda bildirimi bir gün geçerli"); uygulama başka
+>   şube için yalnız `isOpen`, `openLabel` ve `hours`'a güvenmelidir.
 > - Masa siparişi şubenin anahtarına uyar (§3 "Şube"): Marina elle kapalıyken Marina
 >   masasından sipariş **409** `cafe_closed`, "Marina şu an sipariş almıyor. Bir
 >   görevliye sorabilirsin."; Tuzla etkilenmez.
@@ -1167,6 +1168,22 @@ Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin sat�
 >   siparişindeki `cafe_closed` için sunucunun `message` alanı gösterilmeli (ya da şube
 >   adını kullanan bir metin yazılmalı). `live-status` istemcide `Partial` okunur; yeni
 >   `branch` alanı eski uygulamayı bozmaz.
+> **4 Ara 2026: oda bildirimi bir gün geçerli (alan silinmedi; `wifi`, `noise`, `power` `null` da olabilir).**
+> `wifi`, `noise`, `power` ve `note` köşkün vardiyasının Canlı durum'a elle girdiği oda bildirimidir;
+> bunu otomatik yazan yok. Tuzla'nın son bildirimi 23 Eki 2026'daydı ve uygulama 42 gün boyunca
+> "Wi-Fi stabil · Sakin"i bugünün bilgisi gibi gösterdi. Artık bildirim **24 saat** (`ROOM_REPORT_MAX_AGE_MIN`)
+> geçerlidir; daha eskiyse ya da hiç yapılmadıysa `wifi`, `noise`, `power` **`null`**, `note` `""` gider.
+> `updatedAt` ve `updatedAgoMinutes` bildirimin yaşını söylemeye devam eder (hiç yoksa `""` / `null`).
+> Şubenin Açık / Kapalı anahtarı bildirimi tazelemez: `updatedAt` yalnız Ortam kaydıyla değişir.
+> Başka şubede oda bildirimi yoktur: hep `null` / `""` (iki şube aynı biçimde "bildirilmedi" der).
+>
+> - **Eski uygulamalar bozulmaz:** `src/data/http.ts` `fetchLiveStatus` 14 Eki 2026'dan beri (lafmobil
+>   `584a80d5`, mağazaya çıkan ilk sürüm 1.1.0'dan önce) listede olmayan `wifi` / `noise` değerini ve
+>   boolean olmayan `power`'ı `null` okur; ana sayfa kartı bunları yazmaz, Canlı durum ekranı "Bilinmiyor"
+>   der, "çalışmaya uygun" hükmü çizilmez. Uygulamanın tipi zaten `WifiLevel | null`.
+> - Uygulamada değişiklik gerekmez. İstenirse Canlı durum ekranı `updatedAgoMinutes` doluyken alanlar
+>   `null` ise "Son bildirim N gün önce" diyebilir.
+
 Cache: `public, s-maxage=30` — `stale-while-revalidate` **yok**: panel personele "uygulama
 30 saniyede görür" diyor, iki dakikalık SWR penceresi bunu yalan yapıyordu.
 

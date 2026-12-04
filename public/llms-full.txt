@@ -10,7 +10,7 @@ Bu dosya, L'Affogato web sitesinin (https://laffogato.net) içeriğinin LLM ve g
 
 L'Affogato, 1897 yılında İtalya Bologna şehrinin Via Galliera 21 adresinde Giancarlo Mancuso tarafından kurulan İtalyan kahve ve gelato barıdır. 1994'te aileye ait yenilebilir waffle kup glaze kaplama patentlendi. 2008'de Sicilya'nın Bronte bölgesindeki üç aile çiftliğiyle pistacchio için doğrudan tedarik anlaşması imzalandı.
 
-2026 yılında dördüncü kuşak Eda Mancuso (Bolonyalı baba, İstanbullu anne), ailesinin markasının ilk yurt dışı şubesini İstanbul Tuzla'da açtı. Kasım 2026'da ikinci şube L'Affogato Marina, Viaport Marina Tuzla'da (Cami Mah., 34940 Tuzla / İstanbul) açıldı; 10:00 - 23:00 arası açıktır ve köşkle aynı menüden servis eder. Marina içindeki tam birim ve şubenin telefonu henüz yayımlanmadı; girildiğinde laffogato.net/ziyaret sayfasında görünür. Uygulamadan gel-al siparişi ve karaoke odası yalnız Tuzla köşkü içindir.
+2026 yılında dördüncü kuşak Eda Mancuso (Bolonyalı baba, İstanbullu anne), ailesinin markasının ilk yurt dışı şubesini İstanbul Tuzla'da açtı. Kasım 2026'da ikinci şube L'Affogato Marina, Viaport Marina Tuzla'da (Cami Mah., 34940 Tuzla / İstanbul) açıldı; saatleri köşkünkinden ayrıdır ve köşkle aynı menüden servis eder. Marina içindeki tam birim ve şubenin telefonu henüz yayımlanmadı; girildiğinde laffogato.net/ziyaret sayfasında görünür. Uygulamadan gel-al siparişi ve karaoke odası yalnız Tuzla köşkü içindir.
 
 İmza ritüelimiz: yenilebilir waffle kup içinde tek scoop fior di latte gelato üzerine çift shot Sirena espresso. Espresso eridikçe gelato karışır, sonunda kupayı yiyebilirsiniz. Kaşığa gerek yoktur. Slogan: "Drink it. Eat the cup."
 
@@ -43,13 +43,12 @@ Mekan özellikleri:
 
 ## ÇALIŞMA SAATLERİ
 
-- Tuzla köşkü, her gün: 09:00 — 02:00
-- L'Affogato Marina (Viaport Marina Tuzla): 10:00 - 23:00
+- Tuzla köşkü ve L'Affogato Marina (Viaport Marina Tuzla): her şubenin kendi saatleri vardır; güncel saatler laffogato.net/ziyaret sayfasında, her şubenin kartında.
 - Karaoke odası (yalnız Tuzla köşkü, üst kat): 12:00 - 24:00
 
-Kapanış saati ertesi sabaha sarkar: gece 02:00, bir sonraki günün ilk saatidir.
+Gece yarısını geçen bir kapanış ertesi sabaha sarkar: o saat bir sonraki günün ilk saatleridir.
 
-Tüm yıl açığız; tek istisna 1 Ocak günüdür. 31 Aralık gecesi servis 1 Ocak saat 02:00'de biter, 1 Ocak günü kapalıyız.
+Tüm yıl açığız; tek istisna 1 Ocak günüdür. 31 Aralık gecesinin servisi 1 Ocak'ın ilk saatlerinde biter, 1 Ocak günü kapalıyız.
 
 ---
 
@@ -282,7 +281,7 @@ Eda Mancuso — Founder & Roaster. Bolonyalı baba, İstanbullu anne. 1897'de b�
 Cevap: Tuzla'da 200 yıllık, restore edilmiş Rum köşkü, Menemenci Cumhur'un yanı; Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1, 34940 Tuzla / İstanbul. Marmaray Tuzla 6 dk, E-5 / TEM Tuzla çıkışı 4 dk, Sabiha Gökçen Havalimanı 15 dk. Ücretsiz vale park hizmeti.
 
 **Soru: Çalışma saatleri nedir?**
-Cevap: Her gün 09:00 - 02:00; kapanış ertesi sabaha sarkar. Tüm yıl açık.
+Cevap: Tuzla köşkünün ve L'Affogato Marina'nın saatleri ayrıdır; güncel saatler laffogato.net/ziyaret sayfasında. Tüm yıl açık, yalnız 1 Ocak günü kapalı.
 
 **Soru: L'Affogato nedir, menüde nasıl servis ediliyor?**
 Cevap: Bir top dondurma üzerine sıcak espresso dökülerek hazırlanan İtalyan klasiği; evin imza içeceği, 280₺. Matcha sevenler için Matcha Affogato da menüde: buzlu matcha latte üzerine bir top dondurma ve matcha tozu, 245₺.

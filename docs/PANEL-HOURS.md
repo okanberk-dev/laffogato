@@ -28,7 +28,7 @@ Tuzla önce, sonra sitenin tanıdığı şubeler (`SITE_BRANCHES`). `source`:
 
 | Değer | Anlamı |
 | --- | --- |
-| `settings` | Tuzla'nın haftası (`settings.weeklyHours`; Ayarlar › Saatler ya da bu uç yazar) |
+| `settings` | Tuzla'nın haftası (`settings.weeklyHours`; 4 Ara 2026 akşamından beri yalnız bu uç yazar) |
 | `panel` | Bu ucun yazdığı hafta (`updatedAt` yazıldığı an) |
 | `site` | Panel henüz yazmadı: sitenin kodundaki satır (Marina 10:00 - 23:00, her gün) |
 | `none` | Site bu şube için saat bilmiyor (`weeklyHours: null`); masa siparişi Tuzla'nın saatine bakar (eskisi gibi) |
@@ -57,8 +57,11 @@ Tuzla önce, sonra sitenin tanıdığı şubeler (`SITE_BRANCHES`). `source`:
 - Hatalar: 401 imza, 413 gövde 8 KB'tan büyük, 503 `not_configured` / `unavailable` (ayarlar okunamadı ya da
   yazılamadı: panel yeniden dener).
 
-Tuzla'nın haftası `settings.weeklyHours`'a (ve `openingHours` metnine) yazılır: Ayarlar › Saatler'deki form ile aynı
-alan, son yazan kazanır. Öteki şubenin haftası `settings."branchHours"`'tadır (göç
+Tuzla'nın haftası `settings.weeklyHours`'a (ve `openingHours` metnine) yazılır. **Tek yazan bu uçtur** (4 Ara 2026
+akşamı, denetim A9): sitenin Ayarlar › Saatler sekmesi salt okurdur, her şubenin haftasını ve kaynağını gösterir ve
+"Asil yönetim panelinden düzenlenir" der; eskiden aynı alanı yazan `saveHoursAction` kaldırıldı (önceden iki yazan
+vardı, son kaydeden geçerdi). `source: "settings"` değeri sözleşme gereği aynı kaldı; anlamı artık "Tuzla'nın haftası,
+panelden yazılır". Öteki şubenin haftası `settings."branchHours"`'tadır (göç
 `20261204090000_branch_hours.sql`). Bir yazım sütunun tamamını okuyup yazar: aynı anda iki şubeye iki yazım biri
 ötekini ezebilir; panel her kaydedişte bir şube yazar ve yanıttaki haftayı gösterir.
 
@@ -74,6 +77,14 @@ okumalar (`/ziyaret`, e-posta) önbellek düşünce hemen; uygulamanın `/bootst
   `opensAt`, `closesAt`, `yesterdayClosesAt`). Biçim aynı, yalnız değerler panelin haftası.
 - `/ziyaret`'te şubenin kartı (satır ve "Şu an açık / kapalı").
 - Şubenin sipariş e-postalarında saat satırı (`[KOSK_SAAT]`).
+- Saat söyleyen yazılı metinler (4 Ara 2026 akşamı, denetim A8): anasayfa, `/menu/<kategori>` ve `/magaza/<kategori>`
+  SSS'si ve anasayfanın FAQPage JSON-LD'si, Marina rehberi (`/rehber/tuzla-marina-kafe`, sayfa ve JSON-LD) ve
+  `/ziyaret` açıklaması (metadata). Metin sayı değil token yazar (`{{TUZLA_SAAT}}`, `{{MARINA_SAAT}}`), sayfa onu
+  `src/lib/seo/hours-text.ts` `siteHoursLines(settings)` ile doldurur (Tuzla `hoursLabel`, öteki şube
+  `branchHoursLabel(branchHoursView(...))`: uygulamanın ve alt bilginin satırı). `public/llms.txt` ve
+  `public/llms-full.txt` statik dosyalardır, ayarı okuyamaz: saat yazmazlar, `/ziyaret`'e yönlendirirler.
+  `/hukuk/sirket-bilgileri`'ndeki "Kafe çalışma saatleri" satırı hâlâ kodun sabitidir (`LEGAL_ENTITY.cafeHours`):
+  hukuk metni değişikliği ayrı iştir.
 - Sitenin panelinde Mobil › Canlı durum ve sipariş zilinin uyku aralığı.
 
 Elle Açık / Kapalı anahtarı (Canlı durum) değişmedi: haftanın üstündedir.
@@ -81,4 +92,4 @@ Elle Açık / Kapalı anahtarı (Canlı durum) değişmedi: haftanın üstünded
 Geri alma: kodu geri al; sütun kalabilir (kod okumaz) ya da
 `alter table public.settings drop column if exists "branchHours";`.
 
-Testler `tests/sube-saatleri/` (`npm run test:sube-saatleri`, CI'da).
+Testler `tests/sube-saatleri/` (`npm run test:sube-saatleri`, CI'da; metinler `metinler.test.ts`).

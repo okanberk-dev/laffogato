@@ -1035,7 +1035,13 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   `GET`/`POST /api/panel/hours` ile okur ve yazar (`settings."branchHours"`;
   Tuzla'nınki `weeklyHours`). Panel yazmadıkça Marina kodun satırıyla
   (10:00 - 23:00). Kural `src/lib/mobile/branch-hours.ts`; ayrıntı
-  `docs/PANEL-HOURS.md`.
+  `docs/PANEL-HOURS.md`. **Tek yazan panel** (aynı gün akşam): sitenin
+  Ayarlar › Saatler sekmesi salt okur, `saveHoursAction` yok. Saat yazan
+  metinler (SSS ve FAQPage JSON-LD, Marina rehberi, `/ziyaret` açıklaması)
+  sayı değil token yazar (`{{TUZLA_SAAT}}`, `{{MARINA_SAAT}}`) ve
+  `src/lib/seo/hours-text.ts` onu aynı kuralla doldurur; `public/llms*.txt`
+  statik olduğu için saat yazmaz, `/ziyaret`'e yönlendirir. Yeni bir metin
+  saat söyleyecekse token kullanır (`tests/sube-saatleri/metinler.test.ts`).
 - Seçenek ücreti (ekstra shot, şurup, ücretli süt) menü kalemlerinin
   fiyatından (S8: `mnu-0081`, `mnu-0080`, `mnu-0082`), sabit yedek.
 - Testler `tests/sube/` (`npm run test:sube`; `TEST_DATABASE_URL` ile gerçek
@@ -1397,7 +1403,7 @@ durum bozulmaya uygundur.
   rakamı), karakter karakter okunan kimlik ve Markdown `CODE_STYLE`.
   Düzenler Innex döneminden kaldı (`docs/ADMIN.md` "Innex düzenleri";
   Innex tarifi `docs/ADMIN-INNEX.md` artık tarihçe). Üst çubukta köşk çipi
-  yok: köşkün açık/kapalısı Ayarlar → Saatler'den kendiliğinden gelir
+  yok: köşkün açık/kapalısı şubenin saatinden (Asil yönetim paneli) kendiliğinden gelir
   (Canlı durum her şube için kendi elle Açık / Kapalı seçimini sunar, 1 Ara
   2026: varsayılan `auto`, Tuzla ve Marina ayrı satır; Ortam formu ona
   dokunmaz; `docs/PANEL-ORDERS.md`); boş masa da

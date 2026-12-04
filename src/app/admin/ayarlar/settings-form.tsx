@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useId,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -21,6 +20,12 @@ import { TONE_RULE } from "@/components/admin/ui/tone";
 import { useUnsavedFlag } from "@/components/admin/ui/unsaved-guard";
 import { DAYS_OF_WEEK, DAY_LABELS, type DayOfWeek } from "@/lib/admin/days";
 import { ADMIN_ROLES, ROLE_LABELS } from "@/lib/admin/roles";
+import {
+  branchHoursView,
+  type BranchHoursSource,
+} from "@/lib/mobile/branch-hours";
+import { HOME_BRANCH, branchLabel } from "@/lib/panel/branches";
+import { OTHER_BRANCHES } from "@/lib/seo/branches";
 import type { AdminSettings } from "@/lib/admin/store";
 import type { EmailHealth } from "@/lib/email/health";
 import { MENU_PRICES_DATE_FIELD } from "@/lib/menu/price-list";
@@ -35,7 +40,6 @@ import {
 import {
   saveEmailSenderAction,
   saveGeneralAction,
-  saveHoursAction,
   saveNotificationsAction,
   saveSeoAction,
   saveShippingAction,
@@ -57,7 +61,6 @@ import {
   DirtyReportContext,
   SaveBar,
   SettingsField,
-  SettingsFieldError,
   SettingsTabForm,
   useSettingsForm,
 } from "./settings-ui";
@@ -380,91 +383,79 @@ function GeneralTab({ settings }: { settings: AdminSettings }) {
   );
 }
 
+/**
+ * Read only since 4 Ara 2026: a branch's week has one writer, the köşk's
+ * panel (Asil yönetim paneli › Şube › Açılış saatleri, signed POST
+ * /api/panel/hours, docs/PANEL-HOURS.md). Tuzla's week used to be saved here
+ * too, the last save winning over the panel's; the tab now shows each
+ * branch's week as the site reads it (`branchHoursView`) and says where it
+ * is changed.
+ */
 function HoursTab({ settings }: { settings: AdminSettings }) {
-  const form = useSettingsForm(saveHoursAction, { tab: "hours" });
-  const baseId = useId();
+  const branches = [HOME_BRANCH, ...OTHER_BRANCHES.map((b) => b.id)];
   return (
-    <SettingsTabForm form={form}>
-      <Section
-        title="Haftalık çalışma saatleri"
-        description="Sitenin alt bilgisinde, anasayfada, ziyaret sayfasında, e-postaların altında ve uygulamada görünür. Gece yarısından sonra kapanıyorsan kapanışa 00:00 ya da 02:00 gibi bir saat yaz: açılıştan erken bir kapanış ertesi güne sayılır."
-      >
-        <div className="grid gap-3">
-          {DAYS_OF_WEEK.map((day: DayOfWeek) => {
-            const hour = settings.weeklyHours[day];
-            const dayLabelId = `${baseId}-${day}`;
-            return (
-              // One group per day, named by the day: the boxes inside are
-              // "Açılış", "Kapanış", "Kapalı" seven times over, and a screen
-              // reader used to hear them with no day at all.
-              <div
-                key={day}
-                role="group"
-                aria-labelledby={dayLabelId}
-                className="grid gap-2 border-b border-[var(--admin-border)] pb-3 last:border-b-0 sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:gap-3"
-              >
-                <span
-                  id={dayLabelId}
-                  className="text-sm font-medium text-[var(--admin-text)] sm:pb-3"
-                >
-                  {DAY_LABELS[day]}
-                </span>
-                <div className="grid grid-cols-2 gap-2 sm:contents">
-                  <TimeBox
-                    name={`${day}-open`}
-                    caption="Açılış"
-                    ariaLabel={`${DAY_LABELS[day]} açılış`}
-                    defaultValue={hour.open}
-                  />
-                  <TimeBox
-                    name={`${day}-close`}
-                    caption="Kapanış"
-                    ariaLabel={`${DAY_LABELS[day]} kapanış`}
-                    defaultValue={hour.close}
-                  />
-                </div>
-                <Checkbox
-                  name={`${day}-closed`}
-                  label="Kapalı"
-                  aria-label={`Kapalı: ${DAY_LABELS[day]}`}
-                  defaultChecked={hour.closed}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <SaveBar form={form} />
-      </Section>
-    </SettingsTabForm>
+    <Section
+      title="Haftalık çalışma saatleri"
+      description="Şubelerin açılış saatleri Asil yönetim panelinden düzenlenir (şubenin sayfası › Açılış saatleri); burada yalnız görünür. Sitenin alt bilgisi, anasayfa, ziyaret sayfası, SSS, rehber, e-postalar, uygulama ve masa siparişi bu saatleri kullanır. Açılıştan erken bir kapanış ertesi güne sayılır."
+    >
+      <div className="grid gap-5">
+        {branches.map((branch) => {
+          const view = branchHoursView(
+            branch,
+            settings.weeklyHours,
+            settings.branchHours,
+          );
+          const week = view.weeklyHours;
+          return (
+            <div key={branch} className="grid gap-2">
+              <h3 className="text-sm font-semibold text-[var(--admin-text)]">
+                {branchLabel(branch)}
+              </h3>
+              <p className="text-xs text-[var(--admin-text-mute)]">
+                {HOURS_SOURCE_TEXT[view.source](view.siteLabel)}
+              </p>
+              {week ? (
+                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {DAYS_OF_WEEK.map((day: DayOfWeek) => (
+                    <div
+                      key={day}
+                      className="flex flex-col gap-0.5 rounded-lg bg-[var(--admin-surface-2)] px-3 py-2.5"
+                    >
+                      <dt className="text-xs text-[var(--admin-text-mute)]">
+                        {DAY_LABELS[day]}
+                      </dt>
+                      <dd
+                        className="text-sm font-medium whitespace-nowrap text-[var(--admin-text)]"
+                        style={{ fontVariantNumeric: "tabular-nums" }}
+                      >
+                        {week[day].closed
+                          ? "Kapalı"
+                          : `${week[day].open} - ${week[day].close}`}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
-function TimeBox({
-  name,
-  caption,
-  ariaLabel,
-  defaultValue,
-}: {
-  name: string;
-  caption: string;
-  ariaLabel: string;
-  defaultValue: string;
-}) {
-  return (
-    <div className="grid min-w-0 gap-1">
-      <label className="grid gap-1">
-        <span className="text-xs text-[var(--admin-text-mute)]">{caption}</span>
-        <TextInput
-          type="time"
-          name={name}
-          aria-label={ariaLabel}
-          defaultValue={defaultValue}
-        />
-      </label>
-      <SettingsFieldError name={name} />
-    </div>
-  );
-}
+/** Where a branch's week comes from, in the panel's words (hours card). */
+const HOURS_SOURCE_TEXT: Record<
+  BranchHoursSource,
+  (siteLabel: string) => string
+> = {
+  settings: () => "Asil yönetim panelinden girilir.",
+  panel: () => "Asil yönetim panelinden girildi.",
+  site: (label) =>
+    `Panelden saat girilmedi: sitedeki varsayılan${label ? ` (${label})` : ""} geçerli.`,
+  none: () =>
+    "Site bu şubenin saatini bilmiyor; masa siparişi Tuzla'nın saatine bakar.",
+};
 
 /**
  * What each default covers, and the rate the law gives it (src/lib/utils/kdv.ts;

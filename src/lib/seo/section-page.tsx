@@ -23,8 +23,15 @@ import type { Metadata } from "next";
 import { loadAppProps } from "@/lib/seo/app-props";
 import { JsonLd } from "@/lib/seo/json-ld";
 
-export function pageMetadata(route: Route): Metadata {
-  const seo = PAGE_SEO[route];
+/**
+ * `description` replaces the page's written one: /ziyaret passes its own with
+ * the köşk's hours from the settings (`visitDescription`).
+ */
+export function pageMetadata(
+  route: Route,
+  { description }: { description?: string } = {},
+): Metadata {
+  const seo = { ...PAGE_SEO[route], ...(description ? { description } : {}) };
   return {
     title: seo.title,
     description: seo.description,

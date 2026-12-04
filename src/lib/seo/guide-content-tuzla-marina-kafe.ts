@@ -10,8 +10,10 @@ import type { GuideSource } from "./guide-content";
  *
  * Only what the site knows about the branch is said (src/lib/seo/branches.ts
  * MARINA_BRANCH): it opened in November 2026, it is in Viaport Marina Tuzla
- * (Cami Mahallesi, 34940 Tuzla), it is open 10:00 - 23:00 (no days were
- * named, so none are printed). Its unit and phone are not known yet; the
+ * (Cami Mahallesi, 34940 Tuzla). Its hours, and the köşk's, are tokens
+ * filled from the week the köşk's panel keeps (src/lib/seo/hours-text.ts;
+ * 4 Ara 2026): a number written here went stale the day the panel changed
+ * it. Its unit and phone are not known yet; the
  * text says so and points at /ziyaret, which fills in the day they are
  * entered. Its karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026). The menu is the köşk's:
@@ -39,7 +41,7 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
     "tuzla kahveci",
   ],
   readingMinutes: 4,
-  updatedAt: "2026-11-22",
+  updatedAt: "2026-12-04",
   sections: [
     {
       heading: "L'Affogato Marina nerede?",
@@ -51,11 +53,11 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
     {
       heading: "Saatler",
       paragraphs: [
-        "L'Affogato Marina 10:00 ile 23:00 arasında açıktır. Tuzla köşkü ise 09:00'da açılır ve gece 02:00'ye kadar hizmet verir; gece geç saatte gelecekseniz köşkü tercih edin.",
+        "İki şubenin saatleri ayrıdır. L'Affogato Marina'nın saatleri: {{MARINA_SAAT}}. Tuzla köşkünün saatleri: {{TUZLA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasında her şubenin kartında yazar.",
       ],
       table: [
-        { key: "L'Affogato Marina", value: "10:00 - 23:00" },
-        { key: "Tuzla köşkü", value: "09:00 - 02:00" },
+        { key: "L'Affogato Marina", value: "{{MARINA_SAAT}}" },
+        { key: "Tuzla köşkü", value: "{{TUZLA_SAAT}}" },
       ],
     },
     {
@@ -82,8 +84,8 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
         "İkisi aynı mutfağın iki adresidir. Seçim çoğu zaman günün planına göre yapılır.",
       ],
       bullets: [
-        "Tuzla köşkü: Postane Mahallesi'nde 200 yıllık bir Rum köşkü, bahçe terası, gece 02:00'ye kadar açık, üst katta karaoke odası. Marmaray Tuzla'ya yürüyerek yaklaşık 6 dakika.",
-        "L'Affogato Marina: Viaport Marina Tuzla'da, 10:00 - 23:00 arası açık. Marinada yürüyüş ya da tekne gününün devamında kahve ve affogato için.",
+        "Tuzla köşkü: Postane Mahallesi'nde 200 yıllık bir Rum köşkü, bahçe terası, üst katta karaoke odası; saatler: {{TUZLA_SAAT}}. Marmaray Tuzla'ya yürüyerek yaklaşık 6 dakika.",
+        "L'Affogato Marina: Viaport Marina Tuzla'da; saatler: {{MARINA_SAAT}}. Marinada yürüyüş ya da tekne gününün devamında kahve ve affogato için.",
       ],
     },
   ],
@@ -94,7 +96,7 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
     },
     {
       q: "L'Affogato Marina kaçta açılıyor, kaçta kapanıyor?",
-      a: "10:00'da açılır, 23:00'te kapanır.",
+      a: "Saatleri: {{MARINA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasındaki Marina kartında yazar.",
     },
     {
       q: "Marina şubesinin menüsü Tuzla köşküyle aynı mı?",
