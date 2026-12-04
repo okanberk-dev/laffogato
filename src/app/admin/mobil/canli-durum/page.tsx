@@ -16,6 +16,7 @@ import {
   isCafeOpenNow,
   istanbulClock,
   nextOpenChangeAt,
+  ROOM_REPORT_MAX_AGE_MIN,
   VENUE_TIMEZONE,
 } from "@/lib/mobile/venue";
 import { HOME_BRANCH, branchLabel, siteBranches } from "@/lib/panel/branches";
@@ -50,6 +51,23 @@ function nextChangeText(at: Date | null, openNow: boolean, now: Date): string {
         ? "yarın "
         : `${DAY_LABELS[day.day]} `;
   return `${openNow ? "Kapanış" : "Açılış"} ${when}${CLOCK.format(at)}`;
+}
+
+/**
+ * The Ortam form's saved line. The app shows the room report for a day
+ * (`ROOM_REPORT_MAX_AGE_MIN`, toLiveStatus); an older one, or none, it shows
+ * as not reported, and the line says so, so the shift knows a save brings
+ * it back.
+ */
+function roomReportLine(updatedAt: string, now: Date): string {
+  const hidden =
+    "uygulama Wi-Fi, gürültü, priz ve notu göstermiyor. Kaydedince bir gün boyunca görünür.";
+  if (!updatedAt) return `Henüz hiç kaydedilmedi: ${hidden}`;
+  const saved = `Son güncelleme: ${formatDateTime(updatedAt)}`;
+  const ageMin = (now.getTime() - Date.parse(updatedAt)) / 60_000;
+  return ageMin > ROOM_REPORT_MAX_AGE_MIN
+    ? `${saved}. Bir günden eski: ${hidden}`
+    : saved;
 }
 
 function dayHours(
@@ -118,7 +136,7 @@ export default async function AdminVenueStatusPage() {
           actions={
             canEditHours ? (
               <Link href="/admin/ayarlar?sekme=hours" className={BUTTON.ghost}>
-                Saatleri düzenle
+                Saatleri gör
               </Link>
             ) : null
           }
@@ -199,7 +217,8 @@ export default async function AdminVenueStatusPage() {
           </ul>
           <p className="mt-4 text-xs text-[var(--admin-text-mute)]">
             Yukarıdaki hafta, {branchLabel(HOME_BRANCH)} köşkünün saatleridir
-            (Ayarlar › Saatler); uygulama ve kafe siparişi bu saatleri izler,
+            (Asil yönetim panelinden girilir); uygulama ve kafe siparişi bu
+            saatleri izler,
             site de aynı saatleri gösterir. Gece yarısını geçen kapanış (ör.
             02:00) önceki günün devamı sayılır. Elle seçim yalnız o şubeyi
             etkiler: Marina’yı kapatmak Tuzla’yı kapatmaz.
@@ -207,11 +226,7 @@ export default async function AdminVenueStatusPage() {
         </Section>
 
         <VenueStatusForm
-          savedAt={
-            status.updatedAt
-              ? `Son güncelleme: ${formatDateTime(status.updatedAt)}`
-              : "Henüz hiç güncellenmedi; varsayılanlar gösteriliyor."
-          }
+          savedAt={roomReportLine(status.updatedAt, now)}
           defaults={{
             wifi: status.wifi,
             noise: status.noise,

@@ -90,9 +90,16 @@ export interface LiveStatus {
   /** Always `null` since 22 Kas 2026: the panel no longer counts tables. */
   freeTables: number | null;
   totalTables: number;
-  wifi: VenueWifi;
-  noise: VenueNoise;
-  power: boolean;
+  /**
+   * The room report (Wi-Fi, noise, power, note): what the köşk's shift
+   * last saved in Canlı durum. `null` (the note "") when no report is
+   * younger than `ROOM_REPORT_MAX_AGE_MIN`, or for a branch nobody reports
+   * on (4 Ara 2026): the app then shows them as not reported instead of a
+   * six-week-old "Wi-Fi stabil".
+   */
+  wifi: VenueWifi | null;
+  noise: VenueNoise | null;
+  power: boolean | null;
   note: string;
   hours: { weekday: string; weekend: string };
   karaoke: { available: boolean; label: string };
@@ -334,6 +341,14 @@ function openingDayWord(
 const WEEKDAYS: DayOfWeek[] = ["mon", "tue", "wed", "thu", "fri"];
 const WEEKEND_DAYS: DayOfWeek[] = ["sat", "sun"];
 
+/**
+ * How long the room report (Wi-Fi, noise, power, note) stands: a day. It
+ * says how the room is now; one shift's save covers that shift and the
+ * next morning, an older one is not a report (4 Ara 2026: Tuzla's was 42
+ * days old and the app printed it as today's).
+ */
+export const ROOM_REPORT_MAX_AGE_MIN = 24 * 60;
+
 function minutesSince(iso: string, now: Date): number | null {
   if (!iso) return null;
   const t = Date.parse(iso);
@@ -347,8 +362,11 @@ function minutesSince(iso: string, now: Date): number | null {
  * `branch` (1 Ara 2026) names whose answer it is: the home branch's is the
  * köşk's, as it has always been. Another branch's `isOpen` and `hours` are
  * its own (`branchWeeklyHours` and its own override row); it has no karaoke
- * room and no table count, and its Wi-Fi, noise, power and note are what its
- * row holds (the panel writes only its Açık / Kapalı: the row's defaults).
+ * room, no table count and no room report: its Wi-Fi, noise and power are
+ * `null`, its note and `updatedAt` "" (the panel writes only its Açık /
+ * Kapalı). The köşk's room report stands for `ROOM_REPORT_MAX_AGE_MIN`;
+ * older, it reads the same way, `updatedAt` still saying when it was made
+ * (4 Ara 2026: the two branches answer alike when nobody has reported).
  */
 export function toLiveStatus(
   status: VenueStatus,
@@ -362,22 +380,30 @@ export function toLiveStatus(
     ? settings.weeklyHours
     : branchWeeklyHours(branch, settings.weeklyHours, settings.branchHours);
   const isOpen = isCafeOpenNow(weeklyHours, status.manualOverride, now);
+  // The room report is the köşk's: the panel writes another branch's
+  // Açık / Kapalı and nothing about its room, so there is no report to age
+  // (its `updatedAt` is when the switch moved). Tuzla's counts while it is
+  // younger than a day; the switch does not renew it (setBranchOverride).
+  const updatedAt = home ? status.updatedAt : "";
+  const updatedAgoMinutes = minutesSince(updatedAt, now);
+  const reported =
+    updatedAgoMinutes !== null && updatedAgoMinutes <= ROOM_REPORT_MAX_AGE_MIN;
   return {
     branch,
     isOpen,
     openLabel: isOpen ? "Şu an açık" : "Şu an kapalı",
-    updatedAt: status.updatedAt,
-    updatedAgoMinutes: minutesSince(status.updatedAt, now),
+    updatedAt,
+    updatedAgoMinutes,
     // Always null since 22 Kas 2026 (operator: "boş masa sayısını da
     // kaldır"): nobody enters the count any more, and null is the value the
     // app already reads as "nobody reported" (it then shows no free-table
     // line). The field stays on the wire: v1 only adds.
     freeTables: null,
     totalTables: home ? status.totalTables : 0,
-    wifi: status.wifi,
-    noise: status.noise,
-    power: status.power,
-    note: status.note,
+    wifi: reported ? status.wifi : null,
+    noise: reported ? status.noise : null,
+    power: reported ? status.power : null,
+    note: reported ? status.note : "",
     // Grouped runs, not Monday and Saturday standing in for the rest: the
     // owner sets each day separately in Ayarlar → Saatler, and a longer Friday
     // used to be invisible here.
@@ -533,8 +559,14 @@ export function venuePatchColumns(
 export async function patchVenueStatus(
   patch: VenueStatusPatch,
   now: Date = new Date(),
+  { stamp = true }: { stamp?: boolean } = {},
 ): Promise<VenueStatus | null> {
-  const set = { ...venuePatchColumns(patch), updatedAt: now.toISOString() };
+  // `stamp: false` leaves `updatedAt` alone: the Açık / Kapalı switch is not
+  // a room report and must not make an old one look fresh (toLiveStatus).
+  const set = {
+    ...venuePatchColumns(patch),
+    ...(stamp ? { updatedAt: now.toISOString() } : {}),
+  };
   const sb = getDb();
   const update = async () => {
     let q = sb.from(TABLES.venueStatus).update(set).eq("id", "main");
@@ -638,8 +670,9 @@ export async function getBranchVenueStatus(
 /**
  * Writes one branch's override and nothing else of the branch's row.
  *
- * Tuzla: `patchVenueStatus`, one UPDATE of that column (and `updatedAt`), so
- * the Wi-Fi, noise and note a colleague just saved are not put back. Another
+ * Tuzla: `patchVenueStatus`, one UPDATE of that column alone, so the Wi-Fi,
+ * noise and note a colleague just saved are not put back; `updatedAt` stays
+ * the room report's time (4 Ara 2026, `ROOM_REPORT_MAX_AGE_MIN`). Another
  * branch: an upsert of its own row, which holds nothing but the override
  * (and the defaults the live-status payload needs).
  */
@@ -650,7 +683,9 @@ export async function setBranchOverride(
 ): Promise<VenueStatus> {
   const manualOverride = pick(override, VENUE_OVERRIDES, "auto");
   if (branch === HOME_BRANCH) {
-    const saved = await patchVenueStatus({ manualOverride }, now);
+    const saved = await patchVenueStatus({ manualOverride }, now, {
+      stamp: false,
+    });
     if (!saved)
       throw new Error("setBranchOverride: the köşk's row was refused");
     return saved;

@@ -5,14 +5,7 @@ import { z } from "zod";
 
 import { fieldErrorsFromIssues } from "@/lib/admin/action-result";
 import { listEnvAdminContacts, requireRole } from "@/lib/admin/auth";
-import { DAY_LABELS } from "@/lib/admin/days";
-import {
-  DAYS_OF_WEEK,
-  getSettings,
-  updateSettings,
-  type DayOfWeek,
-  type WeeklyHours,
-} from "@/lib/admin/store";
+import { getSettings, updateSettings } from "@/lib/admin/store";
 import { ADMIN_ROLES } from "@/lib/admin/roles";
 import { branchLabel, siteBranches } from "@/lib/panel/branches";
 import { listAdminUsers } from "@/lib/admin/users";
@@ -58,25 +51,6 @@ import {
   GENERAL_LIMITS,
   type SettingsState,
 } from "./settings-core";
-
-/**
- * "HH:MM" (or "H:MM") within 00:00-23:59, normalised; null for anything
- * else, which the action turns into the form's error.
- *
- * It used to clamp: "24:00", "99:99" or a hand-made POST came out as a
- * stored "24:00" / "24:59", and garbage became "00:00" - a midnight close
- * the operator never typed. A close at midnight is "00:00": the hours
- * reader treats a close not later than the open as running past midnight.
- */
-function parseTime(raw: unknown): string | null {
-  const s = String(raw ?? "").trim();
-  const m = /^(\d{1,2}):(\d{2})$/.exec(s);
-  if (!m) return null;
-  const h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (h > 23 || min > 59) return null;
-  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-}
 
 /** The first refusal of a zod parse, and every field's own message. */
 function refuseIssues(
@@ -198,46 +172,9 @@ export async function saveGeneralAction(
   return ok("general", "Genel bilgiler kaydedildi.", moved);
 }
 
-export async function saveHoursAction(
-  _prev: SettingsState,
-  formData: FormData,
-): Promise<SettingsState> {
-  await requireRole("settings");
-  const before = await getSettings();
-  const weekly: WeeklyHours = {} as WeeklyHours;
-  const summary: string[] = [];
-  for (const day of DAYS_OF_WEEK) {
-    const closed = formData.get(`${day}-closed`) === "on";
-    const rawOpen = String(formData.get(`${day}-open`) ?? "").trim();
-    const rawClose = String(formData.get(`${day}-close`) ?? "").trim();
-    // A day ticked "Kapalı" may have its time boxes cleared; it keeps the
-    // hours it had rather than failing the whole form over them.
-    const kept = before.weeklyHours?.[day as DayOfWeek];
-    const open =
-      closed && !rawOpen ? (kept?.open ?? "00:00") : parseTime(rawOpen);
-    const close =
-      closed && !rawClose ? (kept?.close ?? "00:00") : parseTime(rawClose);
-    if (open === null || close === null) {
-      const label = DAY_LABELS[day as DayOfWeek] ?? day;
-      return refuse(
-        `${label}: saatler 00:00 ile 23:59 arasında olmalı (ss:dd). Gece yarısı kapanış için 00:00 yaz.`,
-        open === null ? `${day}-open` : `${day}-close`,
-      );
-    }
-    weekly[day as DayOfWeek] = { open, close, closed };
-    summary.push(closed ? `${day} Kapalı` : `${day} ${open}-${close}`);
-  }
-  if (!changedKeys(before, { weeklyHours: weekly })) return NO_CHANGE;
-  await updateSettings({
-    weeklyHours: weekly,
-    openingHours: summary.join(" · "),
-  });
-  revalidateAll();
-  return ok("hours", "Çalışma saatleri kaydedildi.", {
-    before: { openingHours: before.openingHours },
-    after: { openingHours: summary.join(" · ") },
-  });
-}
+// Ayarlar › Saatler has no save since 4 Dec 2026: a branch's week has one
+// writer, the köşk's panel (signed POST /api/panel/hours, docs/PANEL-HOURS.md).
+// The tab shows the weeks read-only (settings-form.tsx `HoursTab`).
 
 /**
  * The KDV defaults (Ayarlar > Vergi): one whole-number rate per kind of sale,

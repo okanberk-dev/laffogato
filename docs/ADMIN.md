@@ -273,7 +273,8 @@ not Canlı durum'dan gelir (`GET /api/mobile/v1/live-status`).
   yarısını geçen kapanış (ör. 02:00) önceki günün devamıdır. Canlı durum
   bunu yalnız gösterir: şu anki durum, bir sonraki açılış ya da kapanış
   ("Kapanış 23:00", "Açılış yarın 09:00"), haftanın saatleri (bugün koyu)
-  ve sahip için "Saatleri düzenle" (`/admin/ayarlar?sekme=hours`). Her
+  ve sahip için "Saatleri gör" (`/admin/ayarlar?sekme=hours`; saatler 4 Ara
+  2026'dan beri yalnız Asil yönetim panelinden yazılır). Her
   kayıt `manualOverride: "auto"` yazar; migration
   `20261121120000_venue_open_by_hours.sql` kayıtlı satırı bir kez `auto`'ya
   döndürdü. Kafe siparişi (`cafe_closed`) ve zilin yoğunluk penceresi aynı
@@ -301,6 +302,16 @@ not Canlı durum'dan gelir (`GET /api/mobile/v1/live-status`).
 - **Ortam:** Wi-Fi, gürültü, priz ve not (en fazla 200 karakter), tek bir
   `UPDATE` ile (`patchVenueStatus`). Her kayıt olay kaydına bir satır yazar
   (`venue_status`, kim, ne). Ortam formu açık/kapalı seçimine dokunmaz.
+- **Ortam bir gün geçerli** (4 Ara 2026, akşam denetimi A10). Bu bilgiyi
+  yalnız köşkün vardiyası elle girer; otomatik yazan yok (kasa ve Asil
+  yönetim paneli yazmaz). Son kayıt 23 Ekim 2026'daydı ve uygulama onu
+  42 gün "bugünün" bilgisi gibi gösterdi. Artık bir günden eski (ya da hiç
+  yapılmamış) kayıtta uygulamaya Wi-Fi, gürültü ve priz `null`, not boş
+  gider (uygulama "bildirilmedi" gösterir); `updatedAt` kaydın yaşını
+  söylemeye devam eder. Şubenin Açık / Kapalı anahtarı kaydı tazelemez
+  (`updatedAt`'e dokunmaz). Formun altındaki satır kaydın eskidiğini ve
+  uygulamanın bunu göstermediğini yazar. Marina'nın ortamı hiç girilmez:
+  Marina'nın yanıtı hep "bildirilmedi"dir (sözleşme §6).
 - Uygulama yeni durumu en geç 30 saniyede görür (uç `s-maxage=30`).
 
 ## Klavye kısayolları

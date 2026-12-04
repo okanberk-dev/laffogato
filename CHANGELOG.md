@@ -5,6 +5,12 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.8.1 (4 Aralık 2026)
+
+- Şubelerin açılış saatleri artık yalnız Asil yönetim panelinden değişir. Sitenin yönetim panelindeki Ayarlar › Saatler sekmesi Tuzla'nın ve Marina'nın haftasını gösterir ama kaydetmez; önceden Tuzla'nın saati iki yerden yazılabiliyor, son kaydeden geçiyordu.
+- Panelden girilen saat sitenin yazılı metinlerine de yansır: sıkça sorulan sorular (arama motorlarına verilen hâli de), Tuzla Marina rehberi ve ziyaret sayfasının arama açıklaması. Yapay zekâ araçlarına verilen site özetleri saat yazmaz, ziyaret sayfasına yönlendirir. 1 Ocak kapanışı artık yalnız Tuzla köşkü için söylenir; panelde haftada kapalı bir gün varken sıkça sorulan sorular "tüm yıl hizmet veriyoruz" demez.
+- Uygulamanın canlı durum bilgisi (Wi-Fi, gürültü, priz, not) bir günden eskiyse artık "bilinmiyor" görünür; Tuzla'da 23 Ekim'den kalma bilgi bugünün bilgisi gibi gösteriliyordu. Sitenin yönetim panelindeki Canlı durum formu bilginin eskidiğini yazar; kaydedilince bir gün boyunca görünür. Şubenin Açık / Kapalı anahtarı bu bilgiyi tazelemez. Marina için bu bilgi girilmediğinden Marina hep "bilinmiyor" der.
+
 ## 0.8.0 (4 Aralık 2026)
 
 - Marina'nın açılış saatleri artık Asil yönetim panelinden gün gün düzenlenebilir. Girilen saatler masadan siparişte hemen geçerli olur; ziyaret sayfası, sipariş e-postaları ve mobil uygulama (birkaç dakika içinde) yeni saati yazar. Kapalı bir gün sipariş denenirse ileti açılış gününü de söyler ("açılış yarın 11:00"). Panelden saat girilene kadar Marina bugünkü gibi her gün 10:00 - 23:00 açık sayılır.

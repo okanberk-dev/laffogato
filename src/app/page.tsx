@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { LaffogatoApp } from "@/components/laffogato/app";
 import { SeoContent } from "@/components/laffogato/seo-content";
-import { FAQ } from "@/lib/seo/faq";
+import { siteFaq } from "@/lib/seo/faq";
+import { siteHoursLines } from "@/lib/seo/hours-text";
 import { SITE, openGraphDefaults } from "@/lib/seo/site";
 import { siteGraphLd } from "@/lib/seo/structured-data";
 import { accountClosureNotice } from "@/lib/customer/account-closure";
@@ -113,7 +114,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       <LaffogatoApp
         {...appProps}
         notice={notice}
-        seoSlot={<SeoContent faq={FAQ} contact={contact} />}
+        seoSlot={<SeoContent faq={siteFaq(siteHoursLines(settings))} contact={contact} />}
         // The karaoke section says what the panel says: the room's size,
         // hours, price and the top tier's discount (presentation only; the
         // booking re-reads every one of them on the server).

@@ -4,9 +4,12 @@ import type { Metadata } from "next";
 
 import Link from "@/components/link";
 import { guideGraphLd, recipeStepId } from "@/lib/seo/guide-structured-data";
+import { guideWithHours } from "@/lib/seo/guide-hours";
 import { GUIDES, findGuide, relatedGuides } from "@/lib/seo/guides";
+import { siteHoursLines } from "@/lib/seo/hours-text";
 import { SITE, brandedTitle, metaDescription } from "@/lib/seo/site";
 import { JsonLd } from "@/lib/seo/json-ld";
+import { getSiteSettings } from "@/lib/seo/site-data";
 
 /** Static at build time: the guides are code, not database rows. */
 export function generateStaticParams() {
@@ -53,8 +56,11 @@ export default async function GuidePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const guide = findGuide(slug);
-  if (!guide) notFound();
+  const found = findGuide(slug);
+  if (!found) notFound();
+  // A guide that names a branch's hours says the week the köşk's panel keeps
+  // (hours-text.ts); the layout already read these settings in this request.
+  const guide = guideWithHours(found, siteHoursLines(await getSiteSettings()));
 
   const related = relatedGuides(guide);
 

@@ -91,8 +91,9 @@ export const PAGE_SEO: Record<Route, PageSeo> = {
     route: "visit",
     path: ROUTE_PATHS.visit,
     title: "Ziyaret - Tuzla, İstanbul",
-    description:
-      "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. Atatürk Cad. No: 28, Tuzla. Her gün 09:00 - 02:00 açık, üst katta karaoke odası.",
+    // The hours are not written here: /ziyaret's metadata adds the köşk's
+    // week from the settings (`visitDescription`, src/app/ziyaret/page.tsx).
+    description: visitDescription(null),
     keywords: ["Tuzla kafe adres", "Tuzla affogato yer", "Tuzla köşk kafe"],
     breadcrumbLabel: "Ziyaret · Tuzla",
     priority: 0.85,
@@ -436,4 +437,19 @@ export function allSeoRoutes(): Array<{
     ...menuCats,
     ...shopCats,
   ];
+}
+
+/**
+ * /ziyaret's description with the köşk's hours as the settings say them
+ * (`siteHoursLines(settings).tuzla`, "Her gün 09:00 - 02:00"); without them
+ * the sentence leaves the hours out rather than print a number the panel may
+ * have changed.
+ */
+export function visitDescription(tuzlaHours: string | null): string {
+  const base =
+    "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. Atatürk Cad. No: 28, Tuzla.";
+  const hours = tuzlaHours?.trim();
+  return hours
+    ? `${base} Saatler: ${hours.replace(/^Her gün/, "her gün")}; üst katta karaoke odası.`
+    : `${base} Saatler, yol tarifi ve üst kattaki karaoke odası.`;
 }

@@ -20,7 +20,8 @@
  * <script type="application/ld+json"> via dangerouslySetInnerHTML.
  */
 
-import { FAQ, type FaqEntry } from "./faq";
+import { siteFaq, type FaqEntry } from "./faq";
+import { siteHoursLines } from "./hours-text";
 import { SHOP_CATEGORY_ROUTES } from "./pages";
 import { SITE } from "./site";
 import {
@@ -34,6 +35,7 @@ import {
   type WeeklyHours,
 } from "@/lib/admin/days";
 import { LEGAL_ENTITY, LEGAL_ADDRESS_LINE } from "@/lib/legal/entity";
+import type { BranchHoursMap } from "@/lib/mobile/branch-hours";
 
 type Json = Record<string, unknown>;
 
@@ -70,6 +72,8 @@ function imageUrl(images: string[] | undefined): string {
  */
 export interface LdSettings {
   weeklyHours: WeeklyHours;
+  /** Other branches' weeks from the köşk's panel: the SSS says them too. */
+  branchHours?: BranchHoursMap;
   shippingFlatMinor: number;
   shippingFreeThresholdMinor: number;
 }
@@ -702,7 +706,7 @@ export function singleProductLd(
   };
 }
 
-function faqLd(entries: FaqEntry[] = FAQ): Json {
+function faqLd(entries: FaqEntry[]): Json {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -868,7 +872,9 @@ export function siteGraphLd(
       websiteLd(),
       menuLd(menu),
       productListLd(products, settings),
-      faqLd(),
+      // The hours in the answers are the settings' (hours-text.ts), the
+      // same the page's own SSS block prints.
+      faqLd(siteFaq(siteHoursLines(settings))),
       aboutPageLd(),
       howToAffogatoLd(),
       speakableLd(),
