@@ -3,6 +3,7 @@
 // under it draws the chosen one per bucket (`?m=`), so the strip and the
 // chart answer the same question.
 
+import { BRANCH_FILTER_PARAM } from "./branch-filter";
 import type { RevenueBucket } from "./store";
 
 export type ReportMetric = "net" | "gross" | "refund" | "orders" | "basket";
@@ -83,8 +84,14 @@ export function parseReportMetric(
  * Raporlar's address for a period and a figure: net is the page's own
  * (no `m`), so the period links of a net view stay as they were.
  */
-export function reportsHref(granularity: string, metric: ReportMetric): string {
+export function reportsHref(
+  granularity: string,
+  metric: ReportMetric,
+  /** One branch (`?sube=`, branch-filter.ts); null or absent: Tümü. */
+  branch: string | null = null,
+): string {
   const q = new URLSearchParams({ g: granularity });
   if (metric !== "net") q.set(REPORT_METRIC_PARAM, metric);
+  if (branch) q.set(BRANCH_FILTER_PARAM, branch);
   return `/admin/raporlar?${q.toString()}`;
 }

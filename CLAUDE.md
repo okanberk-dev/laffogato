@@ -1024,6 +1024,11 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   `priceRowsQuery` ile tek okumada alır. Ayrıntı `docs/PANEL-MENU.md`
   "Şube fiyatı".
 - `GET /api/panel/sales`'a `&branch=` ve `byBranch`.
+- Sitenin panelinde şube süzgeci (4 Ara 2026, TUT-1): Raporlar, Gün sonu ve
+  Siparişler `?sube=tuzla|marina` ile tek şubeyi gösterir; yoksa "Tümü"
+  (bugünkü görünüm). Kural tek yerde (`src/lib/admin/branch-filter.ts`):
+  sipariş `orders.branch`'e göre; karaoke, kasa damgası ve mağaza stoğu
+  Tuzla'nındır. Testler `tests/sube-suzgec/` (CI'da).
 - Seçenek ücreti (ekstra shot, şurup, ücretli süt) menü kalemlerinin
   fiyatından (S8: `mnu-0081`, `mnu-0080`, `mnu-0082`), sabit yedek.
 - Testler `tests/sube/` (`npm run test:sube`; `TEST_DATABASE_URL` ile gerçek
