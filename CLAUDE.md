@@ -1026,6 +1026,11 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   `priceRowsQuery` ile tek okumada alır. Ayrıntı `docs/PANEL-MENU.md`
   "Şube fiyatı".
 - `GET /api/panel/sales`'a `&branch=` ve `byBranch`.
+- Sitenin panelinde şube süzgeci (4 Ara 2026, TUT-1): Raporlar, Gün sonu ve
+  Siparişler `?sube=tuzla|marina` ile tek şubeyi gösterir; yoksa "Tümü"
+  (bugünkü görünüm). Kural tek yerde (`src/lib/admin/branch-filter.ts`):
+  sipariş `orders.branch`'e göre; karaoke, kasa damgası ve mağaza stoğu
+  Tuzla'nındır. Testler `tests/sube-suzgec/` (CI'da).
 - Şubenin açılış saatleri (4 Ara 2026): köşkün paneli imzalı
   `GET`/`POST /api/panel/hours` ile okur ve yazar (`settings."branchHours"`;
   Tuzla'nınki `weeklyHours`). Panel yazmadıkça Marina kodun satırıyla

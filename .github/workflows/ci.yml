@@ -81,6 +81,12 @@ jobs:
       - name: Branch format tests (TUT-1)
         run: npm run test:tut1
 
+      # The branch filter of Raporlar, Gün sonu and the order list (4 Dec
+      # 2026): ?sube= read, carried by the links, the sheet counted per
+      # branch; no database, no network.
+      - name: Branch filter tests
+        run: npm run test:sube-suzgec
+
       # A branch's opening hours from the köşk's panel (4 Dec 2026): the
       # pure core, the readers and the signed /api/panel/hours over
       # settings in memory; no database, no network.

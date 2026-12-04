@@ -2,9 +2,15 @@
 // page parses, the FilterBar draws and the store turns into SQL, so the
 // chips on screen and the query that ran can never disagree.
 //
-//   ?q=  durum=  kanal=  tur=  teslimat=  odeme=  bas=  bit=  dikkat=1
-//   sirala=  yon=  sayfa=
+//   ?q=  durum=  sube=  kanal=  tur=  teslimat=  odeme=  bas=  bit=
+//   dikkat=1  sirala=  yon=  sayfa=
 
+import {
+  BRANCH_FILTER_ALL_LABEL,
+  BRANCH_FILTER_PARAM,
+  branchFilterOptions,
+  parseBranchFilter,
+} from "./branch-filter";
 import {
   parseFilters,
   parsePage,
@@ -31,6 +37,15 @@ export const ORDER_FILTER_FIELDS: readonly FilterField[] = [
     label: "Ara",
     placeholder: "Sipariş no, ad ya da e-posta",
     maxLength: 80,
+  },
+  // Tuzla or Marina alone (4 Dec 2026, TUT-1): the same list, one branch's
+  // orders. Absent: every branch, as before (branch-filter.ts).
+  {
+    type: "select",
+    name: BRANCH_FILTER_PARAM,
+    label: "Şube",
+    options: branchFilterOptions(),
+    allLabel: BRANCH_FILTER_ALL_LABEL,
   },
   {
     type: "select",
@@ -146,6 +161,8 @@ export interface OrderListQuery {
   channel: "web" | "app" | "manual" | null;
   kind: OrderKind | null;
   fulfillment: OrderFulfillment | null;
+  /** One branch's orders (`orders.branch`); null or absent: every branch. */
+  branch?: string | null;
   payment: "paid" | "unpaid" | "refunded" | "counted" | null;
   attention: boolean;
   /** createdAt >= this instant (the first day's Istanbul midnight). */
@@ -244,6 +261,7 @@ export function parseOrderListParams(sp: SearchParamsInput): ParsedOrderList {
           : null,
     kind: (values.tur as OrderKind | undefined) ?? null,
     fulfillment: (values.teslimat as OrderFulfillment | undefined) ?? null,
+    branch: parseBranchFilter(values[BRANCH_FILTER_PARAM]),
     payment:
       odeme === "odendi"
         ? "paid"

@@ -9,6 +9,10 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 
 - Marina'nın açılış saatleri artık Asil yönetim panelinden gün gün düzenlenebilir. Girilen saatler masadan siparişte hemen geçerli olur; ziyaret sayfası, sipariş e-postaları ve mobil uygulama (birkaç dakika içinde) yeni saati yazar. Kapalı bir gün sipariş denenirse ileti açılış gününü de söyler ("açılış yarın 11:00"). Panelden saat girilene kadar Marina bugünkü gibi her gün 10:00 - 23:00 açık sayılır.
 
+## 0.7.0 (4 Aralık 2026)
+
+- Raporlar, Gün sonu ve Siparişler'de şube seçilebilir: "Tümü" (varsayılan, bugünkü görünüm), "Tuzla" ya da "Marina". Seçilen şubenin rakamları aynı biçimde, yalnız o şubenin siparişlerinden hesaplanır; seçim adreste durur, dönem ve gün değişince korunur. Karaoke, kasa damgaları ve mağaza stoğu Tuzla köşkünün olduğu için Marina'da sayılmaz, sayfa bunu yazar.
+
 ## 0.6.0 (3 Aralık 2026)
 
 - Asil yönetim panelinden ileri bir saate ("Yarın 05:00" gibi) planlanan fiyat artık Tuzla'da da Marina'daki gibi o saatte geçerli olur: sitede, uygulamada, masanın QR menüsünde ve siparişte; Marina'da kendi fiyatı olmayan ürün de Tuzla'nın yeni fiyatını alır.

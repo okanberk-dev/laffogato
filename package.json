@@ -29,6 +29,7 @@
     "test:surum": "vitest run --config tests/surum/vitest.config.mts",
     "test:rapor-karaoke": "vitest run --config tests/rapor-karaoke/vitest.config.mts",
     "test:tut1": "vitest run --config tests/tut1/vitest.config.mts",
+    "test:sube-suzgec": "vitest run --config tests/sube-suzgec/vitest.config.mts",
     "test:sube-saatleri": "vitest run --config tests/sube-saatleri/vitest.config.mts",
     "test:efatura": "vitest run --config tests/efatura/vitest.config.mts",
     "db:migrate": "node scripts/db-migrate.mjs",

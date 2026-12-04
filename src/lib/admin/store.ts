@@ -135,6 +135,7 @@ import {
   foodLabelOf,
   type FoodLabelText,
 } from "@/lib/shop/food-label";
+import { viewIncludesKaraoke } from "./branch-filter";
 import { imageVersion } from "./image-bytes";
 import type { MoveOutcome } from "./list-order";
 import { compareMenuRows } from "./menu-panel";
@@ -2574,6 +2575,7 @@ function withOrderQuery<Q extends OrderFilterable<Q>>(
   }
   if (query.kind) out = out.eq("kind", query.kind);
   if (query.fulfillment) out = out.eq("fulfillment", query.fulfillment);
+  if (query.branch) out = out.eq("branch", query.branch);
   if (query.payment === "paid") out = out.neq("paidAt", "");
   else if (query.payment === "unpaid") out = out.eq("paidAt", "");
   else if (query.payment === "refunded") out = out.neq("refunds", []);
@@ -8308,10 +8310,13 @@ async function reportOrders<K extends keyof AdminOrder>(
   ctx: string,
   /** Only orders placed at or after this instant (`reportPeriodSince`). */
   since?: string,
+  /** Only this branch's orders (`?sube=`, branch-filter.ts); null: all. */
+  branch: string | null = null,
 ): Promise<Pick<AdminOrder, K>[]> {
   await ensureSeed();
   let q = getDb().from(TABLES.orders).select(columns.join(", "));
   if (since) q = q.gte("createdAt", since);
+  if (branch) q = q.eq("branch", branch);
   return rows<Pick<AdminOrder, K>>(
     await q.order("orderNo", { ascending: false }),
     ctx,
@@ -8536,12 +8541,15 @@ export async function topProducts(
   granularity: BucketGranularity,
   count: number,
   limit = 5,
+  /** One branch's orders (`?sube=`); null: every branch. */
+  branch: string | null = null,
 ): Promise<TopProductRow[]> {
   const now = new Date();
   const orders = await reportOrders(
     ["status", "createdAt", "totalMinor", "refunds", "items"],
     "topProducts",
     reportPeriodSince(granularity, count, now),
+    branch,
   );
   return topProductsFrom(orders, granularity, count, now, limit);
 }
@@ -8962,10 +8970,15 @@ export interface ReportsOverview {
 /**
  * Raporlar's figures for a period: the orders of twice the period (the
  * tiles' comparison) and the collected bookings, read once each.
+ *
+ * `branch` narrows them to one branch (`?sube=`, 4 Dec 2026): its orders,
+ * and the karaoke room's bookings only at the room's branch (Tuzla); at
+ * another branch there is no karaoke to add. Null reads every branch.
  */
 export async function reportsOverview(
   granularity: BucketGranularity,
   count: number,
+  branch: string | null = null,
 ): Promise<ReportsOverview> {
   const now = new Date();
   const [orders, bookings] = await Promise.all([
@@ -8973,8 +8986,11 @@ export async function reportsOverview(
       ["status", "createdAt", "totalMinor", "refunds"],
       "reportsOverview",
       reportPeriodSince(granularity, count * 2, now),
+      branch,
     ),
-    karaokeRevenueRows("reportsOverview"),
+    viewIncludesKaraoke(branch)
+      ? karaokeRevenueRows("reportsOverview")
+      : Promise.resolve([]),
   ]);
   return reportsOverviewFrom(orders, bookings, granularity, count, now);
 }
@@ -9046,12 +9062,15 @@ export function karaokeRevenueFrom(
 
 /** An order as the Gün sonu sheet counts it. */
 export type DayCloseOrder = RevenueOrder &
-  Pick<AdminOrder, "id" | "orderNo" | "channel" | "kind" | "source">;
+  Pick<
+    AdminOrder,
+    "id" | "orderNo" | "channel" | "kind" | "source" | "branch"
+  >;
 
 /** An order that carries a refund: the day's refunds are read off its ledger. */
 export type DayCloseRefundedOrder = Pick<
   AdminOrder,
-  "id" | "orderNo" | "refunds"
+  "id" | "orderNo" | "refunds" | "branch"
 >;
 
 /** A booking on the day's calendar, as far as the evening's tally goes. */
@@ -9127,7 +9146,7 @@ export async function dayCloseRows(day: string): Promise<DayCloseRows> {
       sb
         .from(TABLES.orders)
         .select(
-          "id, orderNo, status, createdAt, totalMinor, refunds, channel, kind, source",
+          "id, orderNo, status, createdAt, totalMinor, refunds, channel, kind, source, branch",
         )
         .gte("createdAt", istanbulDayStartIso(day, -1))
         .lt("createdAt", istanbulDayStartIso(day, 2))
@@ -9135,7 +9154,7 @@ export async function dayCloseRows(day: string): Promise<DayCloseRows> {
         .then((r) => rows<DayCloseOrder>(r, `${ctx}.orders`)),
       sb
         .from(TABLES.orders)
-        .select("id, orderNo, refunds")
+        .select("id, orderNo, refunds, branch")
         .neq("refunds", [])
         .then((r) => rows<DayCloseRefundedOrder>(r, `${ctx}.refunds`)),
       sb
