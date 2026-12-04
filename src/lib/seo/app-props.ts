@@ -1,11 +1,17 @@
 import "server-only";
 
-import { DAYS_OF_WEEK, DAY_LABELS } from "@/lib/admin/store";
+import {
+  DAYS_OF_WEEK,
+  DAY_LABELS,
+  type AdminSettings,
+} from "@/lib/admin/store";
 import { LOCATION } from "@/components/laffogato/data";
 import { addressLines } from "@/lib/utils/format";
 import { getActiveCustomer } from "@/lib/customer/auth";
 import { isDegradedRequest } from "@/lib/db/health";
-import { istanbulDay } from "@/lib/mobile/menu-mapper";
+import { branchHoursView } from "@/lib/mobile/branch-hours";
+import { branchHoursLabel, istanbulDay } from "@/lib/mobile/menu-mapper";
+import { OTHER_BRANCHES } from "@/lib/seo/branches";
 import { footerSettings, venueContact } from "@/lib/seo/contact";
 import {
   getSiteContentForSite,
@@ -161,7 +167,41 @@ export async function loadAppProps({
             h.closed ? "Kapalı" : `${h.open} - ${h.close}`,
           ] as [string, string];
         }),
+        branchHours: visitBranchHours(settings),
       },
     },
   };
+}
+
+/**
+ * The visit page's branch cards, for each branch whose week the köşk's panel
+ * wrote (4 Ara 2026, `settings.branchHours`): its line and its day rows, the
+ * same shape as the köşk's. A branch still on its line in seo/branches.ts is
+ * left out: the card draws that line itself, as before.
+ */
+function visitBranchHours(
+  settings: Pick<AdminSettings, "weeklyHours" | "branchHours">,
+): Record<string, { hoursLabel: string; hours: [string, string][] }> {
+  const out: Record<string, { hoursLabel: string; hours: [string, string][] }> =
+    {};
+  for (const b of OTHER_BRANCHES) {
+    const view = branchHoursView(
+      b.id,
+      settings.weeklyHours,
+      settings.branchHours,
+    );
+    if (view.source !== "panel" || !view.weeklyHours) continue;
+    const week = view.weeklyHours;
+    out[b.id] = {
+      hoursLabel: branchHoursLabel(view),
+      hours: DAYS_OF_WEEK.map((d) => {
+        const h = week[d];
+        return [
+          DAY_LABELS[d],
+          h.closed ? "Kapalı" : `${h.open} - ${h.close}`,
+        ] as [string, string];
+      }),
+    };
+  }
+  return out;
 }

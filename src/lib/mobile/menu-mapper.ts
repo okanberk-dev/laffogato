@@ -55,6 +55,7 @@ import {
   type HappyHourDays,
   type MobileAppConfig,
 } from "./app-config";
+import { branchHoursView, type BranchHoursView } from "./branch-hours";
 import { optionGroupsFor, type OptionGroup } from "./customization";
 
 /**
@@ -733,7 +734,8 @@ export function buildBootstrap(
     | "courierFeeMinor"
     | "mobileApp"
     | "isShopOpen"
-  >,
+  > &
+    Partial<Pick<AdminSettings, "branchHours">>,
   site: BootstrapSite,
   now: Date = new Date(),
   /** Karar 177: fA'L's AI reading (`falAiEnabled`), always false since 27 Oct 2026. */
@@ -774,14 +776,17 @@ export function buildBootstrap(
   };
 }
 
-/** A branch's own opening hours as a seven-day table (the same hours every day). */
-function dailyWeeklyHours(daily: { open: string; close: string }): WeeklyHours {
-  return Object.fromEntries(
-    DAYS_OF_WEEK.map((d) => [
-      d,
-      { open: daily.open, close: daily.close, closed: false },
-    ]),
-  ) as WeeklyHours;
+/**
+ * A branch's one-line hours: the site's own line while the panel has
+ * written no week for it ("10:00 - 23:00", no days named), else the week's
+ * label, the same as Tuzla's (`hoursLabel`: "Her gün 10:00 - 23:00", or
+ * runs of days). "" when the branch has no hours of its own.
+ */
+export function branchHoursLabel(view: BranchHoursView): string {
+  if (view.source === "site") return view.siteLabel;
+  return view.weeklyHours && view.source !== "none"
+    ? hoursLabel(view.weeklyHours)
+    : "";
 }
 
 /**
@@ -792,13 +797,16 @@ function dailyWeeklyHours(daily: { open: string; close: string }): WeeklyHours {
  * read too), listed only when this deployment knows its id (`SITE_BRANCHES`),
  * so the list never offers a branch `GET /menu?branch=` would answer 400 to.
  * A branch the site has no public record for (one that only uses the panel
- * and the till) is not listed: there is no site or app for it. No database read: the list changes with a release, not a click.
+ * and the till) is not listed: there is no site or app for it. The list
+ * changes with a release, not a click; a branch's hours are the settings'
+ * (`branchHours`, written by the köşk's panel, 4 Ara 2026).
  */
 export function buildBootstrapBranches(
   settings: Pick<
     AdminSettings,
     "phone" | "weeklyHours" | "mobileApp" | "address"
-  >,
+  > &
+    Partial<Pick<AdminSettings, "branchHours">>,
   site: BootstrapSite,
   now: Date,
   branchIds: readonly string[],
@@ -822,12 +830,24 @@ export function buildBootstrapBranches(
   };
   const others = OTHER_BRANCHES.filter(
     (b) => b.id !== HOME_BRANCH && branchIds.includes(b.id),
-  ).map((b) => toBootstrapBranch(b, now));
+  ).map((b) =>
+    toBootstrapBranch(
+      b,
+      now,
+      // The week the köşk's panel wrote for it (4 Ara 2026), else its line
+      // in seo/branches.ts: the same rule as its table orders' hours.
+      branchHoursView(b.id, settings.weeklyHours, settings.branchHours),
+    ),
+  );
   return [home, ...others];
 }
 
-function toBootstrapBranch(b: SiteBranch, now: Date): BootstrapBranch {
-  const weekly = b.dailyHours ? dailyWeeklyHours(b.dailyHours) : null;
+function toBootstrapBranch(
+  b: SiteBranch,
+  now: Date,
+  view: BranchHoursView,
+): BootstrapBranch {
+  const weekly = view.weeklyHours;
   const today = weekly ? weekly[istanbulDay(now)] : null;
   return {
     id: b.id,
@@ -840,7 +860,7 @@ function toBootstrapBranch(b: SiteBranch, now: Date): BootstrapBranch {
     lat: b.geo?.latitude ?? null,
     lng: b.geo?.longitude ?? null,
     hours: weekly ? weeklyHoursRows(weekly) : [],
-    hoursLabel: b.hoursLabel.trim(),
+    hoursLabel: branchHoursLabel(view),
     opensAt: today && !today.closed ? today.open : "",
     closesAt: today && !today.closed ? today.close : "",
     yesterdayClosesAt: weekly ? yesterdayClosesAt(weekly, now) : "",

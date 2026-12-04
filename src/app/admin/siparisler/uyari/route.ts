@@ -200,6 +200,7 @@ async function busyWindow(now: number): Promise<boolean> {
       overrides[HOME_BRANCH] ?? "auto",
       now,
       overrides,
+      settings.branchHours,
     );
   } catch {
     return true;

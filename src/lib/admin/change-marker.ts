@@ -23,7 +23,10 @@ import {
   type CacheTag,
 } from "@/lib/cache/tags";
 import {
-  branchWeeklyHours,
+  branchHoursView,
+  type BranchHoursMap,
+} from "@/lib/mobile/branch-hours";
+import {
   getBranchOverrides,
   isCafeOpenNow,
   type VenueManualOverride,
@@ -263,19 +266,24 @@ export function busyAt(
   override: VenueManualOverride,
   nowMs: number,
   branchOverrides: Readonly<Record<string, VenueManualOverride>> = {},
+  /** `settings.branchHours`: a branch's week the panel wrote (4 Ara 2026). */
+  stored: BranchHoursMap = {},
 ): boolean {
+  // A branch counts when it has hours of its own (written by the panel or
+  // the site's line), never by Tuzla's stand-in.
+  const others = OTHER_BRANCHES.map((b) =>
+    branchHoursView(b.id, hours, stored),
+  ).filter((v) => v.weeklyHours !== null);
   return ORDER_ALERT_BUSY_OFFSETS_MIN.some((min) => {
     const at = new Date(nowMs + min * 60_000);
     return (
       isCafeOpenNow(hours, override, at) ||
-      OTHER_BRANCHES.some(
-        (b) =>
-          b.dailyHours !== undefined &&
-          isCafeOpenNow(
-            branchWeeklyHours(b.id, hours),
-            branchOverrides[b.id] ?? "auto",
-            at,
-          ),
+      others.some((v) =>
+        isCafeOpenNow(
+          v.weeklyHours as WeeklyHours,
+          branchOverrides[v.branch] ?? "auto",
+          at,
+        ),
       )
     );
   });
@@ -287,6 +295,7 @@ const cachedBusyInputs = presentationCache(
     weeklyHours: WeeklyHours;
     manualOverride: VenueManualOverride;
     branchOverrides: Record<string, VenueManualOverride>;
+    branchHours: BranchHoursMap;
   }> => {
     const [settings, overrides] = await Promise.all([
       getSettings(),
@@ -296,6 +305,7 @@ const cachedBusyInputs = presentationCache(
       weeklyHours: settings.weeklyHours,
       manualOverride: overrides[HOME_BRANCH] ?? "auto",
       branchOverrides: overrides,
+      branchHours: settings.branchHours,
     };
   },
   [TAG_SITE, TAG_VENUE],
@@ -309,9 +319,15 @@ const cachedBusyInputs = presentationCache(
  */
 export async function cachedBusyWindow(nowMs: number): Promise<boolean> {
   try {
-    const { weeklyHours, manualOverride, branchOverrides } =
+    const { weeklyHours, manualOverride, branchOverrides, branchHours } =
       await cachedBusyInputs();
-    return busyAt(weeklyHours, manualOverride, nowMs, branchOverrides);
+    return busyAt(
+      weeklyHours,
+      manualOverride,
+      nowMs,
+      branchOverrides,
+      branchHours,
+    );
   } catch {
     return true;
   }

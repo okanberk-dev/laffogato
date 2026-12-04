@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.8.0 (4 Aralık 2026)
+
+- Marina'nın açılış saatleri artık Asil yönetim panelinden gün gün düzenlenebilir. Girilen saatler hemen geçerli olur: masadan sipariş o saatlere göre alınır, ziyaret sayfası, mobil uygulama ve sipariş e-postaları yeni saati yazar. Panelden saat girilene kadar Marina bugünkü gibi her gün 10:00 - 23:00 açık sayılır.
+
 ## 0.6.0 (3 Aralık 2026)
 
 - Asil yönetim panelinden ileri bir saate ("Yarın 05:00" gibi) planlanan fiyat artık Tuzla'da da Marina'daki gibi o saatte geçerli olur: sitede, uygulamada, masanın QR menüsünde ve siparişte; Marina'da kendi fiyatı olmayan ürün de Tuzla'nın yeni fiyatını alır.

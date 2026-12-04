@@ -64,6 +64,8 @@ async function closedNoteFor(branch: string): Promise<string | null> {
       settings.weeklyHours,
       override,
       null,
+      new Date(),
+      settings.branchHours,
     );
     return closed
       ? cafeClosedMessage(closed.branch, closed.opensAt, closed.manual)

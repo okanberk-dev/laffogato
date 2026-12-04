@@ -24,7 +24,11 @@ import type { InvoiceMail } from "@/lib/invoice/run";
 import { renderEmail, type RenderedEmail, type RenderInput } from "./render";
 import type { EmailTemplateName } from "./templates.generated";
 import { EMAIL_TEXT } from "./text";
-import { branchVenueVars, loadVenueVars } from "./venue";
+import {
+  branchVenueVars,
+  loadBranchHoursVars,
+  loadVenueVars,
+} from "./venue";
 
 /**
  * Minimal transactional e-mail sender.
@@ -938,6 +942,7 @@ export async function sendOrderPaidEmail(
   const stamps = Math.max(0, Math.round(Number(o.stampsEarned ?? 0)) || 0);
   const vars = {
     ...orderVars(o),
+    ...(await loadBranchHoursVars(o.branch)),
     DAMGA_HEDEFI: await stampTarget(),
     DAMGA_SAYISI: stamps > 0 ? String(stamps) : "",
   };
@@ -1117,7 +1122,7 @@ export async function sendOrderCancelledEmail(
     "siparis-iptal",
     o.to,
     {
-      vars: orderVars(o),
+      vars: { ...orderVars(o), ...(await loadBranchHoursVars(o.branch)) },
       loops: { ITEMS: itemRows(o.items) },
       flags: {
         ODEME_ALINDI: o.collected === true,
@@ -1158,6 +1163,7 @@ export async function sendOrderRefundedEmail(
     {
       vars: {
         ...branchVenueVars(d.branch),
+        ...(await loadBranchHoursVars(d.branch)),
         AD: d.customerName.trim(),
         SIPARIS_NO: String(d.orderNo),
         SIPARIS_URL: orderUrl(d.orderNo),

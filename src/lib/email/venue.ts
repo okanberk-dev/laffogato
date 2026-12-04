@@ -78,6 +78,37 @@ export function branchVenueVars(branch?: string | null): TemplateVars {
   };
 }
 
+/**
+ * The hours line of a mail about an order made at `branch`, when the köşk's
+ * panel wrote that branch's week (`settings.branchHours`, 4 Ara 2026):
+ * `{ KOSK_SAAT }`, laid over `branchVenueVars`. {} at the köşk, for a branch
+ * still on its line in seo/branches.ts (`branchVenueVars` has it), and when
+ * the settings cannot be read (the line from the code stands). Dynamic
+ * imports, as in `loadVenueVars`.
+ */
+export async function loadBranchHoursVars(
+  branch?: string | null,
+): Promise<TemplateVars> {
+  if (!branch || branch === HOME_BRANCH || !otherBranchById(branch)) {
+    return {};
+  }
+  try {
+    const [{ getPublicSettings }, { branchHoursView }, { branchHoursLabel }] =
+      await Promise.all([
+        import("@/lib/admin/store"),
+        import("@/lib/mobile/branch-hours"),
+        import("@/lib/mobile/menu-mapper"),
+      ]);
+    const s = await getPublicSettings();
+    const view = branchHoursView(branch, s.weeklyHours, s.branchHours);
+    if (view.source !== "panel") return {};
+    const label = branchHoursLabel(view);
+    return label ? { KOSK_SAAT: label } : {};
+  } catch {
+    return {};
+  }
+}
+
 export const DEFAULT_VENUE_VARS: TemplateVars = venueVars({
   phone: SITE.phone,
   phoneTel: SITE.phoneE164,

@@ -86,7 +86,11 @@ export default async function AdminVenueStatusPage() {
   const now = new Date();
   const today: DayOfWeek = istanbulClock(now).day;
   const branchStates = branches.map((branch) => {
-    const hours = branchWeeklyHours(branch, settings.weeklyHours);
+    const hours = branchWeeklyHours(
+      branch,
+      settings.weeklyHours,
+      settings.branchHours,
+    );
     const mode = overrides[branch] ?? "auto";
     const open = isCafeOpenNow(hours, mode, now);
     return {

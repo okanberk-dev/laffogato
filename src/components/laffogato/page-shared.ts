@@ -69,6 +69,15 @@ export interface PageProps {
     /** Opening hours for the current day (server-computed). */
     todayHours?: string;
     hours: [string, string][];
+    /**
+     * Another branch's hours when the köşk's panel wrote its week (4 Ara
+     * 2026), by branch id: the card's line and its "Şu an açık / kapalı"
+     * rows. A branch absent here shows its line from seo/branches.ts.
+     */
+    branchHours?: Record<
+      string,
+      { hoursLabel: string; hours: [string, string][] }
+    >;
   };
   /**
    * The karaoke room as the panel sets it, for the home page's band and
