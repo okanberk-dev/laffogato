@@ -34,6 +34,11 @@ import {
   splitPriceRows,
 } from "@/lib/panel/branch-prices-core";
 import { HOME_BRANCH } from "@/lib/panel/branches";
+import {
+  normalizeBranchHours,
+  planBranchHours,
+  type StoredBranchHours,
+} from "@/lib/mobile/branch-hours";
 import { pingPanelMenu } from "@/lib/panel/menu-ping";
 import { isArchived, notArchived } from "@/lib/panel/menu-archive-core";
 import {
@@ -679,6 +684,15 @@ export interface AdminSettings {
    * without one uses the general list. `{}` (the default) is the one list.
    */
   orderNotifyBranches: OrderNotifyBranches;
+  /**
+   * Another branch's opening hours, as the köşk's panel wrote them through
+   * the signed `POST /api/panel/hours` (4 Ara 2026; docs/PANEL-HOURS.md):
+   * `{ [branch]: { weeklyHours, updatedAt } }`. A branch without an entry
+   * goes by its line in src/lib/seo/branches.ts (Marina 10:00 - 23:00);
+   * Tuzla's own week is `weeklyHours` above. Read through
+   * `branchHoursView` (src/lib/mobile/branch-hours.ts).
+   */
+  branchHours: Record<string, StoredBranchHours>;
 
   /**
    * Transactional e-mail sender (Resend). Resend only delivers from a domain
@@ -1008,6 +1022,7 @@ function defaultSettings(): AdminSettings {
     orderNotifyRoles: ["owner", "manager", "cashier"],
     orderNotifyEmails: "",
     orderNotifyBranches: {},
+    branchHours: {},
     emailFromName: "L'Affogato",
     emailFromAddress: "",
     emailReplyTo: "",
@@ -4670,6 +4685,8 @@ export async function placeAppOrder(
       settings.weeklyHours,
       override,
       at,
+      new Date(),
+      settings.branchHours,
     );
     if (closed) {
       return {
@@ -6763,6 +6780,9 @@ export async function getSettings(): Promise<AdminSettings> {
     // jsonb too: a damaged value reads as {} (every branch on the general
     // list); the unknown branch ids are ignored where the list is chosen.
     orderNotifyBranches: normalizeNotifyBranches(rest.orderNotifyBranches),
+    // jsonb too: a damaged entry is dropped (that branch goes by its
+    // default hours); Tuzla's entry is never read.
+    branchHours: normalizeBranchHours(rest.branchHours),
     // Online prepayment cannot be switched off (OP-KARAOKE-PREPAY): a row
     // saved before the lock may still say false, and the request mode it
     // would run is gone from the legal texts.
@@ -6788,6 +6808,46 @@ export async function updateSettings(
     pingIfMenuRateMoved(menuRateBefore, after.taxRates);
   }
   return after;
+}
+
+/** What a branch's hours write did (`writeBranchHours`). */
+export interface BranchHoursWrite {
+  /** The week before and after (Tuzla: `weeklyHours`; else the entry). */
+  before: WeeklyHours | null;
+  after: WeeklyHours | null;
+  /** False when the week was already that: nothing written. */
+  changed: boolean;
+  settings: AdminSettings;
+}
+
+/**
+ * Sets one branch's opening hours (4 Ara 2026; the signed
+ * `POST /api/panel/hours`, docs/PANEL-HOURS.md), as `planBranchHours`
+ * decides: Tuzla's week is `settings.weeklyHours`, another branch's its
+ * entry in `settings.branchHours` (`null` takes it out).
+ *
+ * Read, then the whole column written: two writes for two branches in the
+ * same instant could lose one. The panel writes one branch per owner's
+ * save and reads the result back; a lost write shows there and is sent
+ * again.
+ */
+export async function writeBranchHours(
+  branch: string,
+  weeklyHours: WeeklyHours | null,
+  now: Date = new Date(),
+): Promise<BranchHoursWrite> {
+  const before = await getSettings();
+  const plan = planBranchHours(before, branch, weeklyHours, now);
+  if (!plan.update) {
+    return {
+      before: plan.before,
+      after: plan.before,
+      changed: false,
+      settings: before,
+    };
+  }
+  const settings = await updateSettings(plan.update);
+  return { before: plan.before, after: plan.after, changed: true, settings };
 }
 
 /**

@@ -688,7 +688,8 @@ Kurallar:
   - **Şube (1 Ara 2026, yalnız davranış; alan ve kod eklenmedi).** Masa anahtarlardan
     **önce** çözülür (bilinmeyen masa anahtar kapalıyken de `invalid_table`). `tableEnabled`
     iki şubede ortaktır; `cafeEnabled` Tuzla'nındır ve **Marina masasını kapatmaz**. Saat
-    siparişin şubesinin saatidir: Marina 10:00 - 23:00 (her gün), Tuzla'nın saatleri ve
+    siparişin şubesinin saatidir: Marina'nınki köşkün panelinden girilen haftadır, girilmediyse
+    10:00 - 23:00 (her gün; 4 Ara 2026, site `docs/PANEL-HOURS.md`), Tuzla'nın saatleri ve
     elle Açık / Kapalı'sı (`live-status`) Marina'ya uygulanmaz. Her şubenin **kendi**
     elle Açık / Kapalı anahtarı vardır (1 Ara 2026, §6): Marina "Elle kapalı" iken
     Marina masasından sipariş 409 `cafe_closed` alır (sunucunun `message`'ı: "Marina şu
@@ -1146,7 +1147,8 @@ Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin sat�
 >   durumu. Söylenmezse, boşsa ya da `tuzla` ise Tuzla'nın. Sitenin bilmediği ya da
 >   bozuk bir şube **400** `invalid_branch` ("Bu şubenin durumu bulunamadı."). Önbellek
 >   anahtarı sorguyu içerir: bir şubenin yanıtı ötekine verilmez.
-> - Başka şubenin `isOpen` ve `hours` alanları **kendisinindir**: Marina 10:00 - 23:00 ve
+> - Başka şubenin `isOpen` ve `hours` alanları **kendisinindir**: Marina'nın panelden girilen
+>   haftası (girilmediyse 10:00 - 23:00; 4 Ara 2026, alan değişmedi) ve
 >   kendi anahtarı; Tuzla'nın saatleri ve anahtarı Marina'ya uygulanmaz, Marina'nınki
 >   Tuzla'ya. `karaoke` yalnız köşkündür (başka şubede `available: false`, "Şu an yok").
 >   `totalTables` başka şubede `0` (sayı tutulmaz), `freeTables` her şubede `null`;
@@ -1752,6 +1754,9 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
       "hoursLabel": "10:00 - 23:00",
       "opensAt": "10:00", "closesAt": "23:00",
       "yesterdayClosesAt": ""         // 10:00 - 23:00 gece yarısını aşmaz
+      // Panelden hafta girilince (4 Ara 2026) değerler o haftanındır: hoursLabel
+      // Tuzla'nınki gibi ("Her gün 10:00 - 23:00" ya da "Pzt Kapalı · Sal-Paz …"),
+      // kapalı günde opensAt / closesAt "", gece yarısını aşan dünde yesterdayClosesAt dolu.
     }
   ]
   ```
@@ -1796,7 +1801,8 @@ panelde yapılan değişiklik uygulamaya en geç 5 dakikada ulaşır.
   sabittir, bu yüzden önbellekli belgede yanlışlanamaz. Eski sunucuda alan
   yoksa uygulama bugünkü türetmeye (haftalık satırlardan dünün satırı) düşer.
   `branches[]` için aynı `yesterdayClosesAt` her şubede vardır (Tuzla'nınki
-  `venue`'nünle aynı; Marina 10:00 - 23:00 gece yarısını aşmadığı için `""`);
+  `venue`'nünle aynı; Marina'nın varsayılan 10:00 - 23:00'ü gece yarısını aşmadığı için
+  `""`, panelden gece yarısını aşan bir gün girilirse dolu);
   `hoursDay` yalnız `venue`'dedir ve belgenin tamamı için geçerlidir.
 - `addressLines` **iki satırdır**: sokak, sonra ilçe. Ayarlar'daki adres tek bir
   dizedir ve sokak, çevre tarifi ve ilçeyi birlikte taşır, o yüzden sitenin

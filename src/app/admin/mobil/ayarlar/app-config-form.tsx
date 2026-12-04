@@ -24,7 +24,6 @@ import {
   type MobileAppConfig,
   type MobileAppReminder,
 } from "@/lib/mobile/app-config";
-import { MARINA_BRANCH } from "@/lib/seo/branches";
 
 import {
   saveCampaignCardsAction,
@@ -336,9 +335,10 @@ function OrderingTab({ config }: { config: MobileAppConfig }) {
           <p className="mt-1 text-xs text-[var(--admin-text-soft)]">
             Kafe siparişi anahtarı Tuzla&apos;nındır: Marina&apos;nın masa
             siparişini kapatmaz. Masaya sipariş anahtarı iki şubede ortaktır.
-            Marina masası kendi saatine bakar ({MARINA_BRANCH.hoursLabel});
-            Canlı durum&apos;da her şubenin kendi elle Açık / Kapalı anahtarı
-            vardır, biri ötekini kapatmaz.
+            Marina masası kendi saatine bakar (Asil yönetim panelinde şubenin
+            saatleri; girilmediyse 10:00 - 23:00); Canlı durum&apos;da her
+            şubenin kendi elle Açık / Kapalı anahtarı vardır, biri ötekini
+            kapatmaz.
           </p>
         </Field>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">

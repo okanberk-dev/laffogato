@@ -129,6 +129,15 @@ export function LaffogatoApp({
     /** Opening hours for the current day, e.g. "09:00 - 02:00" / "Bugün kapalı". */
     todayHours?: string;
     hours: [string, string][];
+    /**
+     * Another branch's hours when the köşk's panel wrote its week (4 Ara
+     * 2026), by branch id: the card's line and its "Şu an açık / kapalı"
+     * rows. A branch absent here shows its line from seo/branches.ts.
+     */
+    branchHours?: Record<
+      string,
+      { hoursLabel: string; hours: [string, string][] }
+    >;
   };
   /** Free-shipping threshold in major units (₺) - drives the cart progress bar. */
   freeShippingThreshold?: number;

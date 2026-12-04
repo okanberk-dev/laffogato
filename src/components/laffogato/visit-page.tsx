@@ -135,7 +135,11 @@ export function PageVisit({ visit, settings, images }: PageProps) {
               </Link>
             </li>
             {OTHER_BRANCHES.map((b) => (
-              <BranchCard key={b.id} branch={b} />
+              <BranchCard
+                key={b.id}
+                branch={b}
+                hours={visit?.branchHours?.[b.id]}
+              />
             ))}
             <li className="place-card">
               <div className="media ratio-4-3">
@@ -326,7 +330,20 @@ const GALLERY = [
   { src: "/photos/facade-night.webp", alt: "Gece ışıklarıyla köşk cephesi" },
 ] as const;
 
-function BranchCard({ branch }: { branch: SiteBranch }) {
+function BranchCard({
+  branch,
+  hours,
+}: {
+  branch: SiteBranch;
+  /** The week the köşk's panel wrote (4 Ara 2026); absent: the code's line. */
+  hours?: { hoursLabel: string; hours: [string, string][] };
+}) {
+  const hoursLabel = hours ? hours.hoursLabel : branch.hoursLabel;
+  const openRows: [string, string][] | null = hours
+    ? hours.hours
+    : branch.dailyHours
+      ? [["Her gün", `${branch.dailyHours.open} - ${branch.dailyHours.close}`]]
+      : null;
   const lines = branchAddressLines(branch);
   const tel = branchTel(branch);
   const mapUrl = branchMapUrl(branch);
@@ -360,30 +377,17 @@ function BranchCard({ branch }: { branch: SiteBranch }) {
         ) : (
           <p className="t-small">Adresi çok yakında bu sayfada.</p>
         )}
-        {branch.hoursLabel ? (
-          <p className="t-small tabular">{branch.hoursLabel}</p>
-        ) : null}
+        {hoursLabel ? <p className="t-small tabular">{hoursLabel}</p> : null}
         {/* The same "Şu an açık / kapalı" line as the köşk's card (TUT-1). */}
-        {branch.dailyHours ? (
-          <OpenNow
-            rows={[
-              [
-                "Her gün",
-                `${branch.dailyHours.open} - ${branch.dailyHours.close}`,
-              ],
-            ]}
-          />
-        ) : null}
+        {openRows ? <OpenNow rows={openRows} /> : null}
       </div>
       {tel ? (
         <a className="t-small tabular" href={`tel:${tel}`}>
           {branch.phone}
         </a>
       ) : null}
-      {lines.length > 0 && !(branch.hoursLabel && tel) ? (
-        <p className="t-small t-muted">
-          {branchPending(branch.hoursLabel, tel)}
-        </p>
+      {lines.length > 0 && !(hoursLabel && tel) ? (
+        <p className="t-small t-muted">{branchPending(hoursLabel, tel)}</p>
       ) : null}
       <p className="t-small t-muted">
         Uygulamadan gel-al siparişi ve karaoke odası Tuzla köşkü içindir.

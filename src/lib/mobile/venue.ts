@@ -8,11 +8,10 @@ import {
   type DayOfWeek,
   type WeeklyHours,
 } from "@/lib/admin/store";
-import { DAYS_OF_WEEK } from "@/lib/admin/days";
+import { DAY_LABELS } from "@/lib/admin/days";
 import { getDb, TABLES } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
 import { HOME_BRANCH, siteBranches } from "@/lib/panel/branches";
-import { otherBranchById } from "@/lib/seo/branches";
 
 import {
   DAY_BEFORE,
@@ -21,6 +20,7 @@ import {
   parseClock,
   VENUE_TIMEZONE,
 } from "./hours-core";
+import { branchHoursView, type BranchHoursMap } from "./branch-hours";
 import { hoursLabelFor } from "./menu-mapper";
 
 // The clock and the overnight reading live in ./hours-core (pure, shared with
@@ -237,23 +237,21 @@ export function nextOpenChangeAt(
 
 /**
  * The hours an order made at `branch` is taken in. Tuzla's are the
- * settings' (Ayarlar › Saatler); another branch's are its own, from the one
- * place the site keeps them (src/lib/seo/branches.ts `dailyHours`: Marina
- * 10:00 - 23:00, every day). A branch the site knows no hours for (one added
- * through `SITE_BRANCHES` without a release) falls back to Tuzla's posted
- * hours, never to Tuzla's "Şimdi açık / kapalı".
+ * settings' (Ayarlar › Saatler); another branch's are its own: the week the
+ * köşk's panel wrote (`settings.branchHours`, 4 Ara 2026), else the site's
+ * line for it (src/lib/seo/branches.ts `dailyHours`: Marina 10:00 - 23:00,
+ * every day; src/lib/mobile/branch-hours.ts `branchHoursView`). A branch
+ * the site knows no hours for (one added through `SITE_BRANCHES` without a
+ * release) falls back to Tuzla's posted hours, never to Tuzla's "Şimdi
+ * açık / kapalı".
  */
 export function branchWeeklyHours(
   branch: string,
   homeHours: WeeklyHours,
+  /** `settings.branchHours`; absent: none written (the site's lines). */
+  stored: BranchHoursMap = {},
 ): WeeklyHours {
-  if (branch === HOME_BRANCH) return homeHours;
-  const daily = otherBranchById(branch)?.dailyHours;
-  if (!daily) return homeHours;
-  const day = { open: daily.open, close: daily.close, closed: false };
-  return Object.fromEntries(
-    DAYS_OF_WEEK.map((d) => [d, { ...day }]),
-  ) as WeeklyHours;
+  return branchHoursView(branch, homeHours, stored).weeklyHours ?? homeHours;
 }
 
 /** Why an order at a branch was refused; null: it is open. */
@@ -289,9 +287,11 @@ export function branchClosedForOrder(
   override: VenueManualOverride,
   scheduledAt: Date | null,
   now: Date = new Date(),
+  /** `settings.branchHours` (`branchWeeklyHours`). */
+  stored: BranchHoursMap = {},
 ): BranchOrderClosed | null {
   const home = branch === HOME_BRANCH;
-  const hours = branchWeeklyHours(branch, homeHours);
+  const hours = branchWeeklyHours(branch, homeHours, stored);
   if (isCafeOpenForOrder(hours, override, scheduledAt, now)) return null;
   if (home) return { branch, opensAt: null };
   // Closed by hand: the hours cannot say when it opens again.
@@ -299,10 +299,35 @@ export function branchClosedForOrder(
   const at = scheduledAt ?? now;
   const opens = nextOpenChangeAt(hours, "auto", at, 7 * DAY_MS);
   if (!opens) return { branch, opensAt: null };
-  const { minutes } = istanbulClock(opens);
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
-  return { branch, opensAt: `${hh}:${mm}` };
+  const open = istanbulClock(opens);
+  const hh = String(Math.floor(open.minutes / 60)).padStart(2, "0");
+  const mm = String(open.minutes % 60).padStart(2, "0");
+  return {
+    branch,
+    opensAt: `${openingDayWord(istanbulClock(at), open)}${hh}:${mm}`,
+  };
+}
+
+/**
+ * The day before an opening time, when the time alone would mislead
+ * (4 Ara 2026: a week the panel writes can close a whole day). Nothing when
+ * it opens later today, or tomorrow at a clock time already gone today
+ * ("23:30 · açılış 10:00" reads as tomorrow, as it always has); "yarın "
+ * when tomorrow at a time still to come today; the day's name ("Çarşamba ")
+ * when further away.
+ */
+function openingDayWord(
+  at: { date: string; minutes: number },
+  open: { date: string; minutes: number; day: DayOfWeek },
+): string {
+  if (open.date === at.date) return "";
+  const days = Math.round(
+    (Date.parse(`${open.date}T00:00:00Z`) -
+      Date.parse(`${at.date}T00:00:00Z`)) /
+      DAY_MS,
+  );
+  if (days === 1) return open.minutes < at.minutes ? "" : "yarın ";
+  return `${DAY_LABELS[open.day]} `;
 }
 
 /** Monday-Friday and Saturday-Sunday, in `DAYS_OF_WEEK` order. */
@@ -327,14 +352,15 @@ function minutesSince(iso: string, now: Date): number | null {
  */
 export function toLiveStatus(
   status: VenueStatus,
-  settings: Pick<AdminSettings, "weeklyHours" | "karaokeCapacity">,
+  settings: Pick<AdminSettings, "weeklyHours" | "karaokeCapacity"> &
+    Partial<Pick<AdminSettings, "branchHours">>,
   now: Date = new Date(),
   branch: string = HOME_BRANCH,
 ): LiveStatus {
   const home = branch === HOME_BRANCH;
   const weeklyHours = home
     ? settings.weeklyHours
-    : branchWeeklyHours(branch, settings.weeklyHours);
+    : branchWeeklyHours(branch, settings.weeklyHours, settings.branchHours);
   const isOpen = isCafeOpenNow(weeklyHours, status.manualOverride, now);
   return {
     branch,

@@ -11992,3 +11992,32 @@ $$;
 
 insert into public._migrations (name) values ('20261203130000_apply_due_home_price.sql')
   on conflict (name) do nothing;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 20261204090000_branch_hours.sql
+-- ─────────────────────────────────────────────────────────────────────
+-- A branch's opening hours from the köşk's panel (4 Dec 2026;
+-- docs/PANEL-HOURS.md, src/lib/mobile/branch-hours.ts).
+--
+-- Marina's hours were in the code (src/lib/seo/branches.ts, 10:00 - 23:00
+-- every day) and only a release could change them. The panel (lafmaliyet)
+-- now writes a branch's week through the signed POST /api/panel/hours, into
+-- this column:
+--
+--   settings."branchHours"
+--     { "<branch id>": { "weeklyHours": { "mon": { "open": "10:00",
+--       "close": "23:00", "closed": false }, ... }, "updatedAt": "<iso>" } }
+--
+-- A branch without an entry goes by its line in the code, exactly today's
+-- behaviour, so applying this migration changes no branch's hours until the
+-- panel writes one. Tuzla's week stays in settings."weeklyHours".
+--
+-- Schema only: one column, no data written. Re-runnable (`if not exists`); a
+-- replay of the bundle changes nothing. Rollback (every branch back on its
+-- line in the code; the code reads a missing column as {}):
+--   alter table public.settings drop column if exists "branchHours";
+
+alter table public.settings add column if not exists "branchHours" jsonb not null default '{}'::jsonb;
+
+insert into public._migrations (name) values ('20261204090000_branch_hours.sql')
+  on conflict (name) do nothing;

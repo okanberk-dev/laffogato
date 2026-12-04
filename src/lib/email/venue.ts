@@ -24,7 +24,12 @@
  * send paths lay the panel's values over them (`loadVenueVars`).
  */
 
+import type { AdminSettings } from "@/lib/admin/store";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
+import {
+  branchHoursView,
+  type BranchHoursView,
+} from "@/lib/mobile/branch-hours";
 import { HOME_BRANCH } from "@/lib/panel/branches";
 import {
   branchAddressLines,
@@ -76,6 +81,52 @@ export function branchVenueVars(branch?: string | null): TemplateVars {
     ...(b.hoursLabel ? { KOSK_SAAT: b.hoursLabel } : {}),
     ...(map ? { HARITA_URL: map } : {}),
   };
+}
+
+/**
+ * The hours line of a mail about an order made at `branch`, when the köşk's
+ * panel wrote that branch's week (`settings.branchHours`, 4 Ara 2026):
+ * `{ KOSK_SAAT }`, laid over `branchVenueVars`. {} at the köşk and for a
+ * branch still on its line in seo/branches.ts (`branchVenueVars` has it).
+ */
+export function branchHoursVars(
+  branch: string | null | undefined,
+  settings: Pick<AdminSettings, "weeklyHours" | "branchHours">,
+  /** menu-mapper.ts `branchHoursLabel` (passed in: no static import here). */
+  labelOf: (view: BranchHoursView) => string,
+): TemplateVars {
+  if (!branch || branch === HOME_BRANCH || !otherBranchById(branch)) {
+    return {};
+  }
+  const view = branchHoursView(
+    branch,
+    settings.weeklyHours,
+    settings.branchHours,
+  );
+  if (view.source !== "panel") return {};
+  const label = labelOf(view);
+  return label ? { KOSK_SAAT: label } : {};
+}
+
+/**
+ * `branchHoursVars` from the panel's settings. A read that fails keeps the
+ * line from the code. Dynamic imports, as in `loadVenueVars`.
+ */
+export async function loadBranchHoursVars(
+  branch?: string | null,
+): Promise<TemplateVars> {
+  if (!branch || branch === HOME_BRANCH || !otherBranchById(branch)) {
+    return {};
+  }
+  try {
+    const [{ getPublicSettings }, { branchHoursLabel }] = await Promise.all([
+      import("@/lib/admin/store"),
+      import("@/lib/mobile/menu-mapper"),
+    ]);
+    return branchHoursVars(branch, await getPublicSettings(), branchHoursLabel);
+  } catch {
+    return {};
+  }
 }
 
 export const DEFAULT_VENUE_VARS: TemplateVars = venueVars({

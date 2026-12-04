@@ -87,6 +87,12 @@ jobs:
       - name: Branch filter tests
         run: npm run test:sube-suzgec
 
+      # A branch's opening hours from the köşk's panel (4 Dec 2026): the
+      # pure core, the readers and the signed /api/panel/hours over
+      # settings in memory; no database, no network.
+      - name: Branch hours tests
+        run: npm run test:sube-saatleri
+
       # Tuzla's scheduled price (3 Dec 2026): the pure core, the signed
       # /api/panel/menu write and fold-in, and the menu and order readers,
       # over tables in memory; no database, no network.
