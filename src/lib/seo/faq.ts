@@ -29,7 +29,7 @@ const FAQ_SOURCE: FaqEntry[] = [
   },
   {
     q: "Çalışma saatleri nedir?",
-    a: "Tuzla köşkünün saatleri: {{TUZLA_SAAT}}. Tüm yıl hizmet veriyoruz - yalnız 1 Ocak günü kapalıyız; köşkün avlusu yaz aylarında, yüksek tavanlı iç salonları kış aylarında kullanılır. Viaport Marina Tuzla'daki L'Affogato Marina'nın saatleri: {{MARINA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasında.",
+    a: "Tuzla köşkünün saatleri: {{TUZLA_SAAT}}. {{TUZLA_YIL}}; köşkün avlusu yaz aylarında, yüksek tavanlı iç salonları kış aylarında kullanılır. Viaport Marina Tuzla'daki L'Affogato Marina'nın saatleri: {{MARINA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasında.",
   },
   {
     q: "L’Affogato nedir, menüde nasıl servis ediliyor?",
@@ -74,5 +74,25 @@ const FAQ_SOURCE: FaqEntry[] = [
  * each branch's hours filled in (`siteHoursLines(settings)`).
  */
 export function siteFaq(lines: SiteHoursLines): FaqEntry[] {
-  return FAQ_SOURCE.map((e) => ({ q: e.q, a: fillHours(e.a, lines) }));
+  const year = tuzlaYearSentence(lines.tuzla);
+  return FAQ_SOURCE.map((e) => ({
+    q: e.q,
+    a: fillHours(e.a, lines).split(TUZLA_YEAR_TOKEN).join(year),
+  }));
+}
+
+/** Where the hours answer says Tuzla's year (the 1 Ocak closure). */
+const TUZLA_YEAR_TOKEN = "{{TUZLA_YIL}}";
+
+/**
+ * Tuzla's 1 Ocak closure, said of Tuzla alone (Marina's hours follow in the
+ * same answer). "Tüm yıl hizmet veriyoruz" only while the panel's week has no
+ * closed day: a week with one prints "Kapalı" in its line (`hoursLabel`), and
+ * "open all year, closed only on 1 Ocak" would then contradict the line just
+ * before it.
+ */
+function tuzlaYearSentence(tuzlaLine: string): string {
+  return tuzlaLine.includes("Kapalı")
+    ? "Tuzla köşkü 1 Ocak günü de kapalı"
+    : "Tuzla köşkü tüm yıl hizmet veriyor - yalnız 1 Ocak günü kapalı";
 }

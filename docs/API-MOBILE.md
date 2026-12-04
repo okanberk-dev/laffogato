@@ -1177,10 +1177,11 @@ Kaynak: `venue_status` tablosu (Tuzla'nın satırı `main`; başka şubenin sat�
 > Şubenin Açık / Kapalı anahtarı bildirimi tazelemez: `updatedAt` yalnız Ortam kaydıyla değişir.
 > Başka şubede oda bildirimi yoktur: hep `null` / `""` (iki şube aynı biçimde "bildirilmedi" der).
 >
-> - **Eski uygulamalar bozulmaz:** `src/data/http.ts` `fetchLiveStatus` 14 Eki 2026'dan beri (lafmobil
->   `584a80d5`, mağazaya çıkan ilk sürüm 1.1.0'dan önce) listede olmayan `wifi` / `noise` değerini ve
->   boolean olmayan `power`'ı `null` okur; ana sayfa kartı bunları yazmaz, Canlı durum ekranı "Bilinmiyor"
->   der, "çalışmaya uygun" hükmü çizilmez. Uygulamanın tipi zaten `WifiLevel | null`.
+> - **Eski uygulamalar bozulmaz:** `src/data/http.ts` `fetchLiveStatus` 30 Ağu 2026'dan beri (lafmobil
+>   `341b0318`: `raw.wifi ?? null`, `raw.noise ?? null`, boolean olmayan `power` → `null`) `null` gelen
+>   `wifi`, `noise` ve `power`'ı `null` okur; 14 Eki 2026'dan beri (`584a80d5`, mağazaya çıkan ilk sürüm
+>   1.1.0'dan önce) listede olmayan `wifi` / `noise` değerini de `null` okur. Ana sayfa kartı bunları
+>   yazmaz, Canlı durum ekranı "Bilinmiyor" der, "çalışmaya uygun" hükmü çizilmez. Uygulamanın tipi zaten `WifiLevel | null`.
 > - Uygulamada değişiklik gerekmez. İstenirse Canlı durum ekranı `updatedAgoMinutes` doluyken alanlar
 >   `null` ise "Son bildirim N gün önce" diyebilir.
 

@@ -80,6 +80,27 @@ describe("SSS, rehber ve /ziyaret açıklaması", () => {
     }
   });
 
+  it("1 Ocak Tuzla'nındır; haftada kapalı gün varken 'tüm yıl' denmez", () => {
+    const answer = (l: typeof lines) =>
+      siteFaq(l).find((e) => e.q === "Çalışma saatleri nedir?")?.a ?? "";
+    // Marina has a closed Monday; Tuzla is open every day.
+    expect(answer(lines)).toContain(
+      "Tuzla köşkü tüm yıl hizmet veriyor - yalnız 1 Ocak günü kapalı",
+    );
+    const closedMonday = answer(
+      siteHoursLines({
+        weeklyHours: {
+          ...TUZLA,
+          mon: { open: "08:30", close: "01:00", closed: true },
+        },
+      }),
+    );
+    expect(closedMonday).toContain("Pzt Kapalı");
+    expect(closedMonday).toContain("Tuzla köşkü 1 Ocak günü de kapalı");
+    expect(closedMonday).not.toMatch(/tüm yıl|Tüm yıl/);
+    expect(closedMonday).not.toContain("{{");
+  });
+
   it("anasayfanın FAQPage JSON-LD'si sayfadaki SSS ile aynı saati yazar", () => {
     const graph = JSON.stringify(
       siteGraphLd({}, [], {

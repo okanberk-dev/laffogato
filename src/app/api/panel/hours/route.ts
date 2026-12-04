@@ -39,7 +39,8 @@ import {
  *
  * Signed with the panel's key alone (`KARAOKE_SYNC_SECRET`, the same
  * signature as every `/api/panel/*` route); LafPOS's key is 401. Tuzla's
- * week is `settings.weeklyHours` (what Ayarlar › Saatler edits); another
+ * week is `settings.weeklyHours` (written only here; Ayarlar › Saatler
+ * shows it read-only); another
  * branch's is its entry in `settings.branchHours`, `null` taking it out
  * (back to the site's line for it: Marina 10:00 - 23:00). Every reader of a
  * branch's hours goes by the result at once: its table orders, `/masa`,

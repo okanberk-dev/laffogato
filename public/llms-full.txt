@@ -48,7 +48,7 @@ Mekan özellikleri:
 
 Gece yarısını geçen bir kapanış ertesi sabaha sarkar: o saat bir sonraki günün ilk saatleridir.
 
-Tüm yıl açığız; tek istisna 1 Ocak günüdür. 31 Aralık gecesinin servisi 1 Ocak'ın ilk saatlerinde biter, 1 Ocak günü kapalıyız.
+Tuzla köşkü haftalık saatlerinin dışında yalnız 1 Ocak günü kapalıdır: 31 Aralık gecesinin servisi 1 Ocak'ın ilk saatlerinde biter, 1 Ocak günü kapalıyız.
 
 ---
 
@@ -281,7 +281,7 @@ Eda Mancuso — Founder & Roaster. Bolonyalı baba, İstanbullu anne. 1897'de b�
 Cevap: Tuzla'da 200 yıllık, restore edilmiş Rum köşkü, Menemenci Cumhur'un yanı; Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1, 34940 Tuzla / İstanbul. Marmaray Tuzla 6 dk, E-5 / TEM Tuzla çıkışı 4 dk, Sabiha Gökçen Havalimanı 15 dk. Ücretsiz vale park hizmeti.
 
 **Soru: Çalışma saatleri nedir?**
-Cevap: Tuzla köşkünün ve L'Affogato Marina'nın saatleri ayrıdır; güncel saatler laffogato.net/ziyaret sayfasında. Tüm yıl açık, yalnız 1 Ocak günü kapalı.
+Cevap: Tuzla köşkünün ve L'Affogato Marina'nın saatleri ayrıdır; güncel saatler laffogato.net/ziyaret sayfasında. Tuzla köşkü haftalık saatlerinin dışında yalnız 1 Ocak günü kapalı.
 
 **Soru: L'Affogato nedir, menüde nasıl servis ediliyor?**
 Cevap: Bir top dondurma üzerine sıcak espresso dökülerek hazırlanan İtalyan klasiği; evin imza içeceği, 280₺. Matcha sevenler için Matcha Affogato da menüde: buzlu matcha latte üzerine bir top dondurma ve matcha tozu, 245₺.

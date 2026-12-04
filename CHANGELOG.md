@@ -8,7 +8,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 ## 0.8.1 (4 Aralık 2026)
 
 - Şubelerin açılış saatleri artık yalnız Asil yönetim panelinden değişir. Sitenin yönetim panelindeki Ayarlar › Saatler sekmesi Tuzla'nın ve Marina'nın haftasını gösterir ama kaydetmez; önceden Tuzla'nın saati iki yerden yazılabiliyor, son kaydeden geçiyordu.
-- Panelden girilen saat sitenin yazılı metinlerine de yansır: sıkça sorulan sorular (arama motorlarına verilen hâli de), Tuzla Marina rehberi ve ziyaret sayfasının arama açıklaması. Yapay zekâ araçlarına verilen site özetleri saat yazmaz, ziyaret sayfasına yönlendirir.
+- Panelden girilen saat sitenin yazılı metinlerine de yansır: sıkça sorulan sorular (arama motorlarına verilen hâli de), Tuzla Marina rehberi ve ziyaret sayfasının arama açıklaması. Yapay zekâ araçlarına verilen site özetleri saat yazmaz, ziyaret sayfasına yönlendirir. 1 Ocak kapanışı artık yalnız Tuzla köşkü için söylenir; panelde haftada kapalı bir gün varken sıkça sorulan sorular "tüm yıl hizmet veriyoruz" demez.
 - Uygulamanın canlı durum bilgisi (Wi-Fi, gürültü, priz, not) bir günden eskiyse artık "bilinmiyor" görünür; Tuzla'da 23 Ekim'den kalma bilgi bugünün bilgisi gibi gösteriliyordu. Sitenin yönetim panelindeki Canlı durum formu bilginin eskidiğini yazar; kaydedilince bir gün boyunca görünür. Şubenin Açık / Kapalı anahtarı bu bilgiyi tazelemez. Marina için bu bilgi girilmediğinden Marina hep "bilinmiyor" der.
 
 ## 0.8.0 (4 Aralık 2026)

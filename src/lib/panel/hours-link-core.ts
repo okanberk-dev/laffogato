@@ -28,7 +28,8 @@ export interface PanelHoursItem {
   /** The week the branch goes by; null only when `source` is "none". */
   weeklyHours: WeeklyHours | null;
   /**
-   * "settings": Tuzla's (Ayarlar › Saatler, or this route); "panel": the
+   * "settings": Tuzla's (`settings.weeklyHours`, written only by this
+   * route; Ayarlar › Saatler shows it read-only); "panel": the
    * week this route wrote; "site": the site's line in its code (Marina
    * 10:00 - 23:00) while none was written; "none": the site knows no hours
    * for it (its table orders then go by Tuzla's posted hours).
