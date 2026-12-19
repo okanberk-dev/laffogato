@@ -9,7 +9,16 @@ import { IS_PRODUCTION_DEPLOY, SITE } from "@/lib/seo/site";
 export const dynamic = "force-dynamic";
 
 /** Paths no crawler should follow, on any user-agent. */
-const PRIVATE_PATHS = ["/admin", "/admin/", "/api/", "/uye", "/uye/", "/odeme"];
+const PRIVATE_PATHS = [
+  "/admin",
+  "/admin/",
+  "/api/",
+  "/uye",
+  "/uye/",
+  "/odeme",
+  // The barista panel (19 Ara 2026): a sign-in page for staff.
+  "/barista",
+];
 
 /**
  * Crawlers named individually so their access is explicit - search engines,

@@ -1,0 +1,391 @@
+/* ─────────────────────────────────────────────────────────────
+   Barista panel (/barista, 19 Ara 2026)
+
+   The app's "Kasa · damga" screen on the site, in the site's language:
+   the white page, band panels, square corners, the charcoal controls. Its
+   own slim bar instead of the site's chrome (`barista-frame.tsx`): behind
+   the bar the page has one job. Phone first, one column: the stamp count,
+   the answer, the camera or the code, this sitting's list, the rules.
+   From 1024px the camera takes the left and the rest stacks on the right.
+   ───────────────────────────────────────────────────────────── */
+
+.barista-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.barista-bar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  min-height: 64px;
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.barista-bar-brand {
+  display: inline-flex;
+  align-items: center;
+  --laf-h: 30px;
+}
+.barista-bar-name {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.barista-bar-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.barista-bar-links form {
+  margin: 0;
+}
+.barista-bar-hello {
+  white-space: nowrap;
+}
+
+.barista-page {
+  background: var(--bg);
+  min-height: calc(100vh - 65px);
+}
+.barista-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) var(--gutter) 64px;
+}
+.barista-head {
+  margin-bottom: 24px;
+}
+.barista-head .t-display {
+  margin: 4px 0 0;
+}
+.barista-lede {
+  max-width: 640px;
+  margin: 12px 0 0;
+}
+
+/* A band block: the stamp count, the answer, the list, the gates. */
+.barista-panel {
+  background: var(--band);
+  padding: 20px;
+}
+.barista-panel > * {
+  margin: 0;
+}
+.barista-panel > * + * {
+  margin-top: 12px;
+}
+.barista-gate {
+  max-width: 720px;
+}
+.barista-gate > * + * {
+  margin-top: 16px;
+}
+
+/* The desk. Margins rather than a row gap: the answer's slot is empty
+   between scans and must take no room (it stays in the page as the live
+   region the result is announced from). */
+.barista-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "count"
+    "answer"
+    "scan"
+    "history"
+    "rules";
+  align-items: start;
+}
+.barista-desk > * {
+  margin: 0 0 20px;
+  min-width: 0;
+}
+.barista-desk > .barista-answer:empty {
+  margin: 0;
+}
+.barista-count {
+  grid-area: count;
+}
+.barista-answer {
+  grid-area: answer;
+  scroll-margin: 80px 0 16px;
+}
+.barista-scan {
+  grid-area: scan;
+}
+.barista-history {
+  grid-area: history;
+}
+.barista-rules {
+  grid-area: rules;
+  margin-bottom: 0;
+}
+.barista-rules p {
+  margin: 0;
+  max-width: 640px;
+}
+@media (min-width: 1024px) {
+  .barista-desk {
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      "scan count"
+      "scan answer"
+      "scan history"
+      "scan rules";
+    column-gap: 32px;
+  }
+}
+
+/* The stamp count: minus, the number, plus. */
+.barista-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.barista-stepper-btn.btn {
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+}
+.barista-stepper-value {
+  min-width: 88px;
+  text-align: center;
+  font-family: var(--headline);
+  font-variation-settings: "wdth" var(--headline-wdth);
+  font-size: 40px;
+  line-height: 56px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Camera or code. */
+.barista-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.barista-tabs .btn {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.barista-camera {
+  display: grid;
+  gap: 12px;
+}
+.barista-camera-live {
+  display: grid;
+  gap: 12px;
+}
+.barista-camera-live[hidden] {
+  display: none;
+}
+.barista-camera-fault {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--error);
+}
+.barista-camera-fault p {
+  margin: 0;
+  color: var(--error);
+}
+.barista-camera-window {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  max-height: 70vh;
+  background: var(--ink);
+}
+@media (min-width: 768px) {
+  .barista-camera-window {
+    aspect-ratio: 4 / 3;
+    max-height: 520px;
+  }
+}
+.barista-camera-window video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.barista-camera-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+/* The frame, and outside it the picture dimmed: an outline wide enough to
+   cover the window, cut off by its edge. */
+.barista-camera-reticle {
+  border: 3px solid var(--on-dark);
+  outline: 9999px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  transition:
+    border-color var(--dur) var(--ease),
+    outline-color var(--dur) var(--ease);
+}
+.barista-camera-window[data-flash] .barista-camera-reticle {
+  border-color: var(--success);
+  outline-color: color-mix(in srgb, var(--success) 25%, transparent);
+}
+.barista-camera-paused {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+  color: var(--on-dark);
+}
+.barista-camera-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.barista-camera-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.barista-camera-pick .select {
+  width: auto;
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+}
+.barista-camera > p,
+.barista-camera-live > p {
+  margin: 0;
+}
+
+.barista-code {
+  display: grid;
+  gap: 16px;
+}
+.barista-code-input.input {
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.barista-code-input.input::placeholder {
+  letter-spacing: 0.4px;
+  text-transform: none;
+}
+
+/* The answer. */
+.barista-receipt {
+  border-left: 4px solid var(--success);
+}
+.barista-receipt-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.barista-receipt-head p {
+  margin: 0;
+}
+.barista-receipt-head .t-label {
+  color: var(--success);
+}
+.barista-receipt-badge {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--success);
+  color: var(--on-dark);
+}
+.barista-receipt-badge svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.barista-receipt-facts {
+  display: grid;
+  gap: 0;
+}
+.barista-receipt-facts > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.barista-receipt-facts dt,
+.barista-receipt-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.barista-receipt-reward {
+  color: var(--success);
+}
+.barista-refusal {
+  background: var(--surface);
+  border: 1px solid var(--error);
+}
+.barista-refusal .t-label {
+  color: var(--error);
+}
+.barista-mono {
+  font-family: var(--mono);
+  letter-spacing: 0.5px;
+}
+
+/* This sitting. */
+.barista-history-list {
+  list-style: none;
+  padding: 0;
+}
+.barista-history-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.barista-history-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .barista-bar-hello {
+    display: none;
+  }
+  .barista-bar-inner {
+    gap: 12px;
+  }
+  .barista-bar-links {
+    gap: 12px;
+  }
+}
+@media (max-width: 419px) {
+  .barista-bar-name {
+    display: none;
+  }
+  .barista-bar-brand {
+    margin-right: auto;
+  }
+}

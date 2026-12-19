@@ -20,6 +20,7 @@ import {
   type DeletionRequest,
 } from "@/lib/customer/deletion-request-core";
 import { isDbUnreachable } from "@/lib/db/health";
+import { isActiveBarista } from "@/lib/admin/staff-members";
 import { getLoyalty } from "@/lib/mobile/loyalty";
 import type { LoyaltyView } from "@/lib/mobile/loyalty-core";
 
@@ -66,6 +67,18 @@ export default async function HesapPage() {
     }
   }
 
+  // A barista (the panel's grant, the app's `/me.staff.till`) reaches the
+  // barista panel from here too: sign-in lands there, but the account page
+  // is where "Hesabım" leads back to. Unreadable, the card is left out.
+  let barista = false;
+  try {
+    barista = await isActiveBarista(customer.email);
+  } catch (err) {
+    if (!isDbUnreachable(err)) {
+      console.error("[uye/hesap] isActiveBarista", err);
+    }
+  }
+
   const totalSpent = orders
     .filter((o) =>
       ["paid", "preparing", "shipped", "completed"].includes(o.status),
@@ -100,6 +113,22 @@ export default async function HesapPage() {
         />
       )}
       {!customer.emailVerified && <VerifyNotice email={customer.email} />}
+      {barista && (
+        <AccountCard
+          title="Barista paneli"
+          hint="Bu hesap kasada damga verebilir."
+          action={
+            <Link href="/barista" className="btn btn-dark btn-sm">
+              Panele git
+            </Link>
+          }
+        >
+          <p className="t-small t-muted">
+            Üyenin uygulamadaki QR&apos;ını okut ya da 8 karakterlik kodunu
+            yaz; damga kartına hemen düşer.
+          </p>
+        </AccountCard>
+      )}
       {/* A brand-new member's dashboard was four zeroes and an empty list -
           an accurate but discouraging first screen, and the one people land
           on straight after signing up. Until there is a first order, the

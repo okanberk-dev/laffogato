@@ -31,9 +31,9 @@ satır "Gördüm" ile. Anahtar: Mobil › Uygulama ayarları › Sipariş ›
 
 **Kimde.** Siparişler bölümü olan roller: Sahip, Yönetici, Personel. Kasa
 sayfası (`/admin/kasa`) dahil her panel sayfasında üst çubuktaki zil
-düğmesiyle gelir. Kasiyer rolünde yoktur (sipariş listesini göremez). Mobil
-uygulamadaki baristalar (yalnız damga) panele girmez, bu uyarı onlar için
-değildir.
+düğmesiyle gelir. Kasiyer rolünde yoktur (sipariş listesini göremez). Baristalar (yalnız
+damga; uygulamada ve sitenin `/barista` sayfasında) panele girmez, bu uyarı
+onlar için değildir.
 
 **Ne yapılır.** Kartta üç düğme var:
 

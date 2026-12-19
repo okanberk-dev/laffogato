@@ -788,6 +788,8 @@ function AccountMenu() {
   const [state, setState] = useState<{
     signedIn: boolean;
     firstName: string;
+    /** The account holds the till: the barista panel leads the list. */
+    barista?: boolean;
   } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const close = () => setOpen(false);
@@ -866,6 +868,13 @@ function AccountMenu() {
                   ) : state.signedIn ? (
                     <>
                       <ul className="account-drawer-links" role="list">
+                        {state.barista ? (
+                          <li>
+                            <Link href="/barista" onClick={close}>
+                              Barista paneli
+                            </Link>
+                          </li>
+                        ) : null}
                         <li>
                           <Link href="/uye/hesap" onClick={close}>
                             Hesabım

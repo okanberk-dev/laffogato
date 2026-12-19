@@ -60,6 +60,8 @@ import {
 } from "@/lib/newsletter/store";
 import { SITE } from "@/lib/seo/site";
 import { sameSitePath } from "@/lib/http/same-site-path";
+import { isActiveBarista } from "@/lib/admin/staff-members";
+import { memberHomePath } from "@/lib/barista/landing";
 import {
   clearLoginLimit,
   reserveLoginAttempt,
@@ -180,9 +182,10 @@ export async function resetPasswordAction(
   }
 
   // Signed in straight away: they have just proved control of the address and
-  // chosen a new password, so a second login form would be busywork.
+  // chosen a new password, so a second login form would be busywork. A
+  // barista lands on the barista panel, as after any sign-in.
   await setActiveCustomerSession(result.email);
-  redirect("/uye/hesap");
+  redirect(await memberHomePath(result.email));
 }
 
 export type RegisterFormState = {
@@ -469,8 +472,12 @@ export async function loginAction(
   await setActiveCustomerSession(sessionEmail);
   // The checkout and the karaoke page send a signed-out visitor here with
   // `?next=`; landing them on the account page instead dropped them out of
-  // the purchase they had started.
-  redirect(sameSitePath(formData.get("next")) ?? "/uye/hesap");
+  // the purchase they had started. With no `?next=`, a barista (the app's
+  // `/me.staff.till`, `staff_members`) lands on the barista panel, everyone
+  // else on the account page (`memberHomePath`).
+  redirect(
+    sameSitePath(formData.get("next")) ?? (await memberHomePath(sessionEmail)),
+  );
 }
 
 type SupabaseSignIn =
@@ -558,12 +565,22 @@ async function signOutSupabase(): Promise<void> {
 export async function accountMenuStateAction(): Promise<{
   signedIn: boolean;
   firstName: string;
+  /** The caller's own account holds the till: the menu shows the panel. */
+  barista: boolean;
 }> {
   const c = await getActiveCustomer();
-  if (!c) return { signedIn: false, firstName: "" };
+  if (!c) return { signedIn: false, firstName: "", barista: false };
+  let barista = false;
+  try {
+    barista = await isActiveBarista(c.email);
+  } catch (err) {
+    // The menu still opens; the panel is one sign-in away.
+    if (!isDbUnreachable(err)) console.error("[uye] staff row unread", err);
+  }
   return {
     signedIn: true,
     firstName: (c.name || "").trim().split(/\s+/)[0] ?? "",
+    barista,
   };
 }
 
@@ -664,7 +681,7 @@ export async function completeGoogleSignUpAction(
     return { error: DB_DOWN_MESSAGE, values };
   }
   await setActiveCustomerSession(sessionEmail);
-  redirect(next ?? "/uye/hesap");
+  redirect(next ?? (await memberHomePath(sessionEmail)));
 }
 
 /**
