@@ -5,6 +5,13 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.1 (20 Aralık 2026)
+
+- Yönetim panelinin menüsünde karaoke sayısı artık mavi: bugünkü rezervasyon bir bilgi, iş değil. Kırmızı sayı yalnız bekleyen işte kalır (açık sipariş, dikkat isteyen fatura).
+- Yeni uygulama duyurusu taslak olarak başlar. "Yayında" işaretlenmezse düğme "Taslak olarak kaydet" der ve duyuru uygulamada görünmez; işaretlenince "Duyuruyu yayınla" der. Önceden "Duyuruyu oluştur" duyuruyu hemen bütün telefonlara çıkarıyordu.
+- Genel bakış'taki "Son 7 gün" net cirosu, içinde karaoke ön ödemesi varsa siparişten ve karaokeden geleni ayrı yazar ("Sipariş ₺0,00 · karaoke ₺4.000,00").
+- Sekmeli bölümlerde konum satırı ilk sekmeyi de adlandırır: Duyurular listesi artık "Uygulama akışı › Duyurular", yeni duyuru "Uygulama akışı › Duyurular › Yeni" der (Gönderiler'deki gibi). Bülten, Slaytlar, Site metinleri ve Ayarlar'ın ilk sekmesi de aynı biçimde görünür.
+
 ## 0.9.0 (19 Aralık 2026)
 
 - Barista paneli: kasa yetkisi olan üye (uygulamadaki barista, yetkiyi yönetim panelinde Kullanıcılar sayfası verir) artık sitede de damga verebilir. laffogato.net/barista'da üyenin uygulamadaki QR'ını kamerayla okutur ya da altındaki 8 karakteri yazar, damga sayısını (1-5) seçer; damga uygulamadaki kasa ekranıyla aynı kurallarla düşer (QR 2 dakika geçerli, tek kullanımlık, kendi koduna damga yok). Masa QR'ı okutulursa ekran bunu söyler, damga denemez. Oturumda verilen damgalar sayfada listelenir, sayfa kapanınca silinir.

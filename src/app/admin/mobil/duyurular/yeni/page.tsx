@@ -19,7 +19,8 @@ export default async function NewAppAnnouncementPage() {
       />
       <AppAnnouncementForm
         action={createAnnouncementAction}
-        submitLabel="Duyuruyu oluştur"
+        submitLabel="Duyuruyu yayınla"
+        draftLabel="Taslak olarak kaydet"
       />
     </main>
   );
