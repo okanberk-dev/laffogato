@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
 import { clientIp, reserveLoginAttempt } from "@/lib/admin/rate-limit";
+import { memberHomePath } from "@/lib/barista/landing";
 import { setActiveCustomerSession } from "@/lib/customer/auth";
 import {
   googleCallbackNotice,
@@ -92,6 +93,7 @@ async function finish(code: string, next: string | null): Promise<string> {
   }
 
   let user;
+  let signedIn = "";
   try {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error || !data.user) {
@@ -130,10 +132,12 @@ async function finish(code: string, next: string | null): Promise<string> {
       );
     }
     await setActiveCustomerSession(linked.customer.email);
+    signedIn = linked.customer.email;
   } catch (err) {
     if (!isDbUnreachable(err)) throw err;
     console.error("[uye/google] database unreachable after Google sign-in");
     return refuse("hata");
   }
-  return next ?? "/uye/hesap";
+  // As after a password sign-in: a barista lands on the barista panel.
+  return next ?? (await memberHomePath(signedIn));
 }

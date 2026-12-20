@@ -455,6 +455,47 @@ paylaşacak (uygulama tarafı ayrı PR).
   uygulama ele alınca sürüm kapısıyla eklenir). `/uygulama/dogrula` ayrı
   yoldur, dokunulmadı. Footer'ın Üyelik sütununda "Uygulama" bağlantısı var.
 
+## Barista paneli (19 Ara 2026)
+
+Operatör: _"lafmobilde nasıl barista tanımlıyorsak burda da barista
+tanımlayalım ve barista paneli olsun ... barista olan giriş yapınca barista
+paneline gitsin qr okutma vs olacağı için önemli"_. **Barista uygulamadakiyle
+aynı kişidir:** doğrulanmış e-postalı bir üye hesabı ve `staff_members`
+satırı (rol `barista`, etkin; panelde Kullanıcılar › "Uygulamadan ve siteden
+kasa (barista)"; uygulama bunu `/me.staff.till` olarak okur). Ayrı bir hesap,
+parola ya da rol yok: yetki verilen üye sitede kendi üye çereziyle girer.
+
+- **`/barista`** (`src/app/barista/page.tsx`, masası
+  `src/components/barista/barista-console.tsx`, kamerası `barista-camera.tsx`,
+  kabuğu `barista-frame.tsx`, stili `src/styles/barista.css`): uygulamanın
+  "Kasa · damga" ekranı (lafmobil `src/app/kasa-okut.tsx`) sitenin dilinde.
+  Damga sayısı 1-5, "Kamera ile okut" ya da "Kodu yaz" (8 karakter), makbuz
+  ("Sıradaki"), bu oturumda verilenler (yalnız bellekte, sayfa kapanınca
+  silinir). Masa QR'ı ve bize ait olamayacak QR gönderilmeden yanıtlanır
+  (`src/lib/barista/scan-core.ts`, uygulamanın `till.ts` kuralı). Konuk
+  girişe (`?next=/barista`), yetkisiz üye ve e-postası doğrulanmamış barista
+  kapıya düşer. `noindex`, `robots.ts`'te gizli yol, site haritasında yok.
+- **Tek action** `baristaStampAction` (`src/app/barista/actions.ts`):
+  uygulamanın `POST /api/mobile/v1/staff/stamp`'iyle aynı sıra (oturum →
+  e-posta doğrulanmış → etkin barista → gövde → `staff-stamp` hız sınırı,
+  uygulamayla ortak bütçe → `redeemCounterToken`), `actor` ve `refuseOwner`
+  baristanın e-postası, not "Site", olay kaydında `via: "web"`. Yetkisiz
+  üyeye gövde okunmadan `not_staff` döner. `/api/mobile/v1` değişmedi.
+- **Girişten sonra** (`memberHomePath`, `src/lib/barista/landing.ts`):
+  e-posta ve Google girişi, parola sıfırlama ve zaten girişliyken
+  `/uye/giris` baristayı `/barista`'ya, öbür üyeleri `/uye/hesap`'a götürür;
+  `?next=` her zaman önce gelir. Yetki okunamazsa giriş bozulmaz (hesap
+  sayfası). Hesap menüsünde ve `/uye/hesap`'ta "Barista paneli" bağlantısı
+  yalnız baristaya görünür.
+- **Okutucu ortak:** panelin kasası (`/admin/kasa`) ile barista paneli aynı
+  motoru kullanır (`src/components/till/scan-engine.ts`, `beep.ts`,
+  `use-qr-camera.ts`: BarcodeDetector, yoksa jsQR; okunan kod yanıtlanınca bir
+  daha gönderilmez). Eski yollar (`src/app/admin/kasa/scan-engine.ts`,
+  `src/components/admin/beep.ts`) yeniden dışa aktarır.
+- Testler `tests/barista/` (`npm run test:barista`, CI'da; taklit modüller,
+  veritabanı yok). Uygulamada barista girişte kasa ekranına kendiliğinden
+  gitmez: o lafmobil'in işi (ayrı PR).
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**

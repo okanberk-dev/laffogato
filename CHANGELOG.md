@@ -5,6 +5,11 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.0 (19 Aralık 2026)
+
+- Barista paneli: kasa yetkisi olan üye (uygulamadaki barista, yetkiyi yönetim panelinde Kullanıcılar sayfası verir) artık sitede de damga verebilir. laffogato.net/barista'da üyenin uygulamadaki QR'ını kamerayla okutur ya da altındaki 8 karakteri yazar, damga sayısını (1-5) seçer; damga uygulamadaki kasa ekranıyla aynı kurallarla düşer (QR 2 dakika geçerli, tek kullanımlık, kendi koduna damga yok). Masa QR'ı okutulursa ekran bunu söyler, damga denemez. Oturumda verilen damgalar sayfada listelenir, sayfa kapanınca silinir.
+- Barista siteye giriş yapınca doğrudan barista paneline gelir (Google ile girişte de); öbür üyeler eskisi gibi hesap sayfasına. Bir sayfadan girişe yönlendirilen barista o sayfaya döner. Hesap menüsünde ve hesap sayfasında baristaya "Barista paneli" bağlantısı görünür.
+
 ## 0.8.1 (4 Aralık 2026)
 
 - Şubelerin açılış saatleri artık yalnız Asil yönetim panelinden değişir. Sitenin yönetim panelindeki Ayarlar › Saatler sekmesi Tuzla'nın ve Marina'nın haftasını gösterir ama kaydetmez; önceden Tuzla'nın saati iki yerden yazılabiliyor, son kaydeden geçiyordu.

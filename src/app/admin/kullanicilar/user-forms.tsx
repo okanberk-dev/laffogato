@@ -350,7 +350,7 @@ export function GrantBaristaForm() {
     >
       <Field
         label="Üye e-postası"
-        hint="Baristanın uygulamaya giriş yaptığı adres. Hesap önceden açılmış olmalı."
+        hint="Baristanın uygulamaya ve siteye giriş yaptığı adres. Hesap önceden açılmış olmalı."
       >
         <TextInput
           type="email"
@@ -402,7 +402,7 @@ export function BaristaRow({ barista }: { barista: BaristaRowProps }) {
             hidden={{ email: barista.email }}
             label="Yetkiyi kaldır"
             title="Kasa yetkisi kaldırılsın mı?"
-            description={`${barista.email} uygulamadan damga veremez. Yetkiyi sonra yeniden verebilirsin.`}
+            description={`${barista.email} uygulamadan ve barista panelinden damga veremez. Yetkiyi sonra yeniden verebilirsin.`}
             confirmLabel="Kaldır"
           />
         </div>

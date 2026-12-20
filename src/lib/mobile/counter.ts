@@ -6,6 +6,13 @@ import { getCustomerByEmail } from "@/lib/customer/store";
 import { getDb, TABLES, type DbError } from "@/lib/db";
 import { raiseDbError } from "@/lib/db/health";
 
+import {
+  COUNTER_CODE_LENGTH,
+  COUNTER_MAYBE_STAMPED,
+  MAX_COUNTER_STAMPS,
+  MIN_COUNTER_STAMPS,
+  normalizeCounterCode,
+} from "./counter-core";
 import { addCounterStamp, getLoyalty } from "./loyalty";
 import type { LoyaltyView } from "./loyalty-core";
 
@@ -44,7 +51,7 @@ const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
  * likelier than the rest.
  */
 const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const CODE_LENGTH = 8;
+const CODE_LENGTH = COUNTER_CODE_LENGTH;
 
 /**
  * The QR payload's alphabet, and why it is not base64url.
@@ -81,8 +88,10 @@ const CODE_LENGTH = 8;
 const TOKEN_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const TOKEN_BYTES = 16;
 
-export const MIN_COUNTER_STAMPS = 1;
-export const MAX_COUNTER_STAMPS = 5;
+// The range, the code's length and its normalisation live in the pure
+// `counter-core.ts` (19 Ara 2026), which the barista panel's screen also
+// reads; re-exported so every caller keeps its import.
+export { MAX_COUNTER_STAMPS, MIN_COUNTER_STAMPS, normalizeCounterCode };
 
 interface CounterTokenRow {
   tokenHash: string;
@@ -158,11 +167,6 @@ function newToken(): string {
   // than dropped.
   if (bits > 0) out += TOKEN_ALPHABET[(acc << (5 - bits)) & 31];
   return out;
-}
-
-/** Accepts what a cashier types: spaces, dashes and lower case all normalise away. */
-export function normalizeCounterCode(raw: string): string {
-  return (raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 /**
@@ -401,8 +405,7 @@ export interface CounterRedemption {
 }
 
 /** The till's answer once something may have been given (ORD-12, ORD-M02). */
-export const COUNTER_MAYBE_STAMPED =
-  "Damga verilmiş olabilir, üyenin kartını kontrol et.";
+export { COUNTER_MAYBE_STAMPED };
 
 /**
  * The till's answer to a typed address, the path ASK-LOYALTY retired: the

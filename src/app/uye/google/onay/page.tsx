@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { LafMark } from "@/components/laffogato/brand-mark";
 import Link from "@/components/link";
+import { memberHomePath } from "@/lib/barista/landing";
 import { getActiveCustomer } from "@/lib/customer/auth";
 import { sameSitePath } from "@/lib/http/same-site-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -32,7 +33,8 @@ interface PageProps {
 export default async function GoogleConsentPage({ searchParams }: PageProps) {
   const { next: rawNext } = await searchParams;
   const next = sameSitePath(rawNext) ?? undefined;
-  if (await getActiveCustomer()) redirect(next ?? "/uye/hesap");
+  const active = await getActiveCustomer();
+  if (active) redirect(next ?? (await memberHomePath(active.email)));
 
   let email = "";
   try {

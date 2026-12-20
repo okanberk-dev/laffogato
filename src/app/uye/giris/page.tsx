@@ -5,6 +5,7 @@ import { LafMark } from "@/components/laffogato/brand-mark";
 import Link from "@/components/link";
 import { AuthOr, GoogleSignInLink } from "@/components/uye/google-sign-in";
 import { LoginForm } from "./login-form";
+import { memberHomePath } from "@/lib/barista/landing";
 import { getActiveCustomer } from "@/lib/customer/auth";
 import { googleNotice } from "@/lib/customer/google-sign-in-core";
 import { sameSitePath } from "@/lib/http/same-site-path";
@@ -28,7 +29,9 @@ export default async function GirisPage({ searchParams }: PageProps) {
   const { dogrulandi, next: rawNext, google } = await searchParams;
   const next = sameSitePath(rawNext) ?? undefined;
   const active = await getActiveCustomer();
-  if (active) redirect(next ?? "/uye/hesap");
+  // Already signed in: where a sign-in would have taken them (a barista to
+  // the barista panel).
+  if (active) redirect(next ?? (await memberHomePath(active.email)));
   // "Google ile devam et" while the panel switch is on (Mobil → Ayarlar →
   // Giriş yöntemleri), and the line the Google return sent back with, if
   // the flow ended without a sign-in (docs/AUTH-BRIDGE.md §7).

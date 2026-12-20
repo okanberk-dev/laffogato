@@ -458,20 +458,22 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           <div className="grid gap-4">
             <div className="grid gap-1">
               <h2 className="text-base font-semibold">
-                Uygulamadan kasa (barista)
+                Uygulamadan ve siteden kasa (barista)
               </h2>
               <p className="text-xs leading-relaxed text-[var(--admin-text-mute)]">
-                Barista panele girmez: kendi üye hesabıyla açtığı uygulamadan
-                üyenin QR&apos;ını okutur ve damga verir. Kasadakiyle aynı
-                kurallar geçerli: kod 2 dakika yaşar, bir kod bir kez damga
-                verir, barista kendi koduna damga veremez. Yetki kaldırıldığında
-                bir sonraki okutma reddedilir.
+                Barista bu panele girmez: kendi üye hesabıyla uygulamadan ya
+                da sitedeki barista panelinden (laffogato.net/barista; sitede
+                giriş yapınca kendiliğinden oraya gider) üyenin QR&apos;ını
+                okutur ve damga verir. Kasadakiyle aynı kurallar geçerli: kod
+                2 dakika yaşar, bir kod bir kez damga verir, barista kendi
+                koduna damga veremez. Yetki kaldırıldığında bir sonraki okutma
+                reddedilir.
               </p>
             </div>
             <GrantBaristaForm />
             {baristas.length === 0 ? (
               <p className="text-sm text-[var(--admin-text-mute)]">
-                Henüz uygulamadan kasa yetkisi verilmiş üye yok.
+                Henüz kasa yetkisi verilmiş barista yok.
               </p>
             ) : (
               baristas.map((b) => (
