@@ -97,8 +97,7 @@ export default async function KaraokeLinkPage({ searchParams }: PageProps) {
         paymentStatus === "refunding" ||
         paymentStatus === "refunded";
       const contractHref =
-        contracted &&
-        (await karaokeDurableCopyAvailable(r).catch(() => false))
+        contracted && (await karaokeDurableCopyAvailable(r).catch(() => false))
           ? `/rezervasyon/sozlesme?t=${encodeURIComponent(token)}`
           : undefined;
       // The payment's confirmation, reported to the Meta Pixel once and only
@@ -123,6 +122,38 @@ export default async function KaraokeLinkPage({ searchParams }: PageProps) {
             notice={notice}
             contractHref={contractHref}
           />
+          {/* A guest whose booking is paid: what an account would have
+              saved them, once the money part is over (20 Ara 2026; nearly
+              every web booking so far was made without one). The booking
+              itself stays a guest booking: guest rows never move into an
+              account (karaoke.ts listMine), and the text does not say they
+              will. */}
+          {r.guest && paymentStatus === "paid" && r.status !== "cancelled" ? (
+            <section
+              className="karaoke-join"
+              aria-labelledby="karaoke-join-title"
+            >
+              <div>
+                <h2 id="karaoke-join-title" className="t-title">
+                  Bir dahaki sefere daha hızlı
+                </h2>
+                <p>
+                  Üye olursan rezervasyon formunda bilgilerin hazır gelir ve
+                  yeni rezervasyonların hesabında durur. Uygulamadan verdiğin
+                  kafe siparişlerinde damga da toplarsın. Bu rezervasyon
+                  e-postandaki bağlantıda kalır.
+                </p>
+              </div>
+              <div className="karaoke-join-actions">
+                <Link href="/uye/kayit" className="btn btn-dark">
+                  Üye ol
+                </Link>
+                <Link href="/uygulama" className="btn">
+                  Uygulamayı indir
+                </Link>
+              </div>
+            </section>
+          ) : null}
         </>
       );
     }

@@ -5,6 +5,12 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.10.0 (20 Aralık 2026)
+
+- Karaoke ödemesini yarıda bırakan kişi karaoke sayfasına döndüğünde, takvimin üstünde yarım kalan rezervasyonunu görür: gün ve saat, bu saatin neden dolu göründüğü, ödemenin son saati ve "Ödemeyi tamamla" düğmesi (rezervasyonun kendi sayfasına götürür). Üye kendi rezervasyonunu, üyeliksiz misafir aynı tarayıcıdan yaptığı rezervasyonu görür; ödeme sayfası yeniden açılabildiği sürece (rezervasyondan sonraki 30 dakika). E-posta gönderilmez.
+- Karaoke takviminde bugünün geçmiş saatleri artık "dolu" değil "geçti" yazar ve üstü çizilmez; dolu saatler eskisi gibi.
+- Üyeliksiz yapılıp ödenen karaoke rezervasyonunun sayfasında üye olmanın ne kazandırdığı yazar (bilgiler formda hazır gelir, yeni rezervasyonlar hesapta durur, uygulama siparişlerinde damga) ve "Üye ol" ile "Uygulamayı indir" düğmeleri çıkar. Mevcut rezervasyon hesaba taşınmaz; sayfa bunu söyler.
+
 ## 0.9.0 (19 Aralık 2026)
 
 - Barista paneli: kasa yetkisi olan üye (uygulamadaki barista, yetkiyi yönetim panelinde Kullanıcılar sayfası verir) artık sitede de damga verebilir. laffogato.net/barista'da üyenin uygulamadaki QR'ını kamerayla okutur ya da altındaki 8 karakteri yazar, damga sayısını (1-5) seçer; damga uygulamadaki kasa ekranıyla aynı kurallarla düşer (QR 2 dakika geçerli, tek kullanımlık, kendi koduna damga yok). Masa QR'ı okutulursa ekran bunu söyler, damga denemez. Oturumda verilen damgalar sayfada listelenir, sayfa kapanınca silinir.
