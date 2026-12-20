@@ -26,6 +26,11 @@ import {
   signKaraokeLink,
 } from "@/lib/mobile/karaoke-link";
 import { bookKaraoke } from "@/lib/mobile/karaoke-payment";
+import {
+  KARAOKE_PENDING_COOKIE,
+  KARAOKE_PENDING_MAX_AGE_S,
+  KARAOKE_PENDING_PATH,
+} from "@/lib/mobile/karaoke-resume";
 
 export interface BookKaraokeState {
   error?: string;
@@ -249,6 +254,9 @@ export async function bookKaraokeAction(
     // The browser that made the booking can open it again when it comes
     // back from the bank - the return itself proves nothing (karaoke-link.ts).
     if (r.guest) await rememberGuestLink(r, now);
+    // And /karaoke can say "your hold is waiting" if the bank's page is
+    // closed and the guest comes back to the form (karaoke-resume.ts).
+    if (r.guest && result.payment) await rememberPendingHold(r);
     if (result.payment && (await pixelWantsCheckout())) {
       return {
         checkout: {
@@ -290,6 +298,26 @@ function resultPath(r: KaraokeReservation): string {
   return r.guest
     ? `${KARAOKE_LINK_PATH}?ref=${encodeURIComponent(r.id)}&odeme=basarili`
     : `/uye/hesap/karaoke/${encodeURIComponent(r.id)}?odeme=basarili`;
+}
+
+/**
+ * The guest's hold, for /karaoke's "Ödemeyi tamamla" band: the same signed
+ * token as the link cookie, scoped to /karaoke, kept only while a new payment
+ * page can be opened (KARAOKE_PAYMENT_REOPEN_MINUTES). The page checks the
+ * booking itself before it says anything; a paid or lapsed hold shows
+ * nothing.
+ */
+async function rememberPendingHold(r: KaraokeReservation): Promise<void> {
+  const jar = await cookies();
+  jar.set({
+    name: KARAOKE_PENDING_COOKIE,
+    value: signKaraokeLink(r),
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: KARAOKE_PENDING_PATH,
+    maxAge: KARAOKE_PENDING_MAX_AGE_S,
+  });
 }
 
 async function rememberGuestLink(
