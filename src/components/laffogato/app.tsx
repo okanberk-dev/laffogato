@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 
+import type { SiteImages } from "@/lib/admin/site-images-core";
+
 import {
   Footer,
   Nav,
@@ -93,6 +95,7 @@ export function LaffogatoApp({
   press,
   storyTimeline,
   content,
+  images,
   visit,
   freeShippingThreshold = 0,
   degraded = false,
@@ -121,6 +124,9 @@ export function LaffogatoApp({
   storyTimeline?: { y: string; t: string; d: string }[];
   /** Admin-managed editable site copy (key → value). */
   content?: Record<string, string>;
+  /** The site's photographs from Görseller (/admin/gorseller). Pages fall back
+   *  to the bundled ones, so a shell that drops this shows no error. */
+  images?: SiteImages;
   /** Visit page contact block, derived from admin settings. */
   visit?: {
     addressLines: string[];
@@ -324,6 +330,7 @@ export function LaffogatoApp({
             press={press}
             storyTimeline={storyTimeline}
             content={content}
+            images={images}
             visit={visit}
             karaoke={karaoke}
             freeShippingThreshold={freeShippingThreshold}
@@ -361,6 +368,7 @@ export function LaffogatoApp({
           press={press}
           storyTimeline={storyTimeline}
           content={content}
+          images={images}
           visit={visit}
           karaoke={karaoke}
           freeShippingThreshold={freeShippingThreshold}

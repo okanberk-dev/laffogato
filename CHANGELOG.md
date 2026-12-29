@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.3 (29 Aralık 2026)
+
+- Yönetim panelinde Site metinleri › Görseller'den yüklenen fotoğraflar artık anasayfa, menü, mağaza, hikâye ve ziyaret sayfalarında da görünür. Önceden kaydediliyor ama bu sayfalar sitenin kendi fotoğrafını göstermeye devam ediyordu; Marina kartının fotoğrafı da bu yüzden boş kalıyordu.
+
 ## 0.9.2 (29 Aralık 2026)
 
 - Köşkün adresi sitenin her yerinde Google'daki gibi: Postane Mah. 29 Ekim Cad. No: 28. Yol tarifi bağlantıları, rehberler ve sıkça sorulan sorular da bu adresi kullanır. Sözleşmelerde ve şirket bilgilerinde vergi levhasındaki şirket adresi olduğu gibi durur.
