@@ -5,6 +5,12 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.1 (29 Aralık 2026)
+
+- Sıkça sorulan sorular artık içecek fiyatı yazmaz, güncel menüye yönlendirir. Önceden menüyle çelişen eski fiyatlar yazıyordu (Matcha Latte 215₺, menüde 250₺); arama motorlarına verilen hâli de aynıydı. Yapay zekâ araçlarına verilen site özetlerinden de menü fiyatları kalktı.
+- L'Affogato Marina'nın telefonu (+90 543 412 33 80) ziyaret sayfasındaki Marina kartında, Tuzla Marina rehberinde ve uygulamaya giden şube bilgisinde yer alır; önceden "çok yakında" yazıyordu.
+- Sıkça sorulan sorular ve site özetleri köşkün 1 Ocak'ta kapalı olduğunu artık söylemez: köşk 1 Ocak'ta açık.
+
 ## 0.9.0 (19 Aralık 2026)
 
 - Barista paneli: kasa yetkisi olan üye (uygulamadaki barista, yetkiyi yönetim panelinde Kullanıcılar sayfası verir) artık sitede de damga verebilir. laffogato.net/barista'da üyenin uygulamadaki QR'ını kamerayla okutur ya da altındaki 8 karakteri yazar, damga sayısını (1-5) seçer; damga uygulamadaki kasa ekranıyla aynı kurallarla düşer (QR 2 dakika geçerli, tek kullanımlık, kendi koduna damga yok). Masa QR'ı okutulursa ekran bunu söyler, damga denemez. Oturumda verilen damgalar sayfada listelenir, sayfa kapanınca silinir.
