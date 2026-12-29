@@ -5,6 +5,11 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.6 (29 Aralık 2026)
+
+- L'Affogato Marina'nın adresi artık yerini söyler: Viaport Marina Tuzla'da, MAD Parfüm'ün yanı. Ziyaret sayfasındaki Marina kartı, Tuzla Marina rehberi, sipariş e-postaları, yapay zekâ araçlarına verilen site özetleri ve uygulamaya giden şube bilgisi aynı yeri yazar.
+- Marina kartındaki harita bağlantısı marinayı değil, şubenin kendi kaydını arar.
+
 ## 0.9.5 (29 Aralık 2026)
 
 - Şirketin MERSİS numarası düzeltildi: 0631211090400001. Şirket bilgileri, sözleşmeler, sayfa altı ve kampanya e-postaları yanlış bir numara yazıyordu.
