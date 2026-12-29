@@ -210,7 +210,7 @@ export const SPANISH_LATTE_GUIDE: GuideSource = {
     {
       heading: "L'Affogato'da İspanyol Latte",
       paragraphs: [
-        "L'Affogato'nun menüsünde bu içecek İspanyol Latte adıyla yer alır ve 'yoğunlaştırılmış sütle hazırlanan tatlı latte' olarak tarif edilir. Evin espressosu Sirena'dır. Kafe, Tuzla'da restore edilmiş tarihi bir köşkte (Postane Mah. Atatürk Cad. No: 28) bulunur; Marmaray Tuzla durağına yürüyerek yaklaşık 6 dakika uzaklıktadır.",
+        "L'Affogato'nun menüsünde bu içecek İspanyol Latte adıyla yer alır ve 'yoğunlaştırılmış sütle hazırlanan tatlı latte' olarak tarif edilir. Evin espressosu Sirena'dır. Kafe, Tuzla'da restore edilmiş tarihi bir köşkte (Postane Mah. 29 Ekim Cad. No: 28) bulunur; Marmaray Tuzla durağına yürüyerek yaklaşık 6 dakika uzaklıktadır.",
       ],
     },
   ],

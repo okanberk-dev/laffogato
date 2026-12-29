@@ -139,6 +139,7 @@ export function PageVisit({ visit, settings, images }: PageProps) {
                 key={b.id}
                 branch={b}
                 hours={visit?.branchHours?.[b.id]}
+                photo={siteImage(images, `visit.${b.id}`)}
               />
             ))}
             <li className="place-card">
@@ -333,8 +334,11 @@ const GALLERY = [
 function BranchCard({
   branch,
   hours,
+  photo,
 }: {
   branch: SiteBranch;
+  /** The panel's photograph of the branch; an empty `src` draws none. */
+  photo: { src: string; alt: string };
   /** The week the köşk's panel wrote (4 Ara 2026); absent: the code's line. */
   hours?: { hoursLabel: string; hours: [string, string][] };
 }) {
@@ -349,10 +353,20 @@ function BranchCard({
   const mapUrl = branchMapUrl(branch);
   return (
     <li id={branch.id} className="place-card">
-      {/* No photograph of the branch yet: the ground, not someone else's
+      {/* With no photograph of the branch: the ground, not someone else's
           picture. */}
       <div className="media ratio-4-3">
-        <span className="media-empty" aria-hidden="true" />
+        {photo.src ? (
+          <Image
+            src={photo.src}
+            unoptimized={!canOptimizeImage(photo.src)}
+            alt={photo.alt}
+            fill
+            sizes="(max-width: 767px) 100vw, 33vw"
+          />
+        ) : (
+          <span className="media-empty" aria-hidden="true" />
+        )}
         <span className="badge">Yeni şube</span>
       </div>
       <h2 className="t-title">{branch.name}</h2>

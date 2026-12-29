@@ -72,7 +72,7 @@ export const SITE = {
   phone: "+90 536 429 09 19",
   phoneE164: "+905364290919",
   address: {
-    streetAddress: "Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1",
+    streetAddress: "Postane Mah. 29 Ekim Cad. No: 28",
     addressLocality: "Tuzla",
     addressRegion: "İstanbul",
     postalCode: "34940",

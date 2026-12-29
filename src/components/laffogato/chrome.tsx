@@ -1043,7 +1043,7 @@ interface FooterProps {
 }
 
 const DEFAULT_ADDRESS_LINES = [
-  "Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1",
+  "Postane Mah. 29 Ekim Cad. No: 28",
   "34940 Tuzla / İstanbul",
 ];
 

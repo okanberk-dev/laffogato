@@ -403,15 +403,12 @@ export const LOCATION = {
   short: "Tuzla · İstanbul",
   /** Display lines. The landmark is directions, not address - it lives on
       `landmark` below and on /ziyaret's own directions block. */
-  address: [
-    "Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1",
-    "34940 Tuzla / İstanbul",
-  ],
-  hours: [["Her gün", "09:00 - 02:00"]] as Array<[string, string]>,
+  address: ["Postane Mah. 29 Ekim Cad. No: 28", "34940 Tuzla / İstanbul"],
+  hours: [["Her gün", "09:00 - 01:00"]] as Array<[string, string]>,
   /**
    * Karaoke room on the upper floor of the köşk.
    *
-   * Worth stating on the site as well as in the app: the 09:00-02:00 window is
+   * Worth stating on the site as well as in the app: the 09:00-01:00 window is
    * an evening business as much as a coffee one, and the karaoke room is the
    * reason to come after dinner rather than before it.
    */
@@ -419,12 +416,12 @@ export const LOCATION = {
     available: true,
     title: "Karaoke odası",
     body:
-      "Köşkün üst katında özel karaoke odası. Gece 02:00'e kadar açığız; " +
+      "Köşkün üst katında özel karaoke odası. Gece 01:00'e kadar açığız; " +
       "odayı karaoke sayfasından ayırtabilirsin.",
   },
   /** Fixed query used for the map embed and directions links. Kept separate
    *  from `address` so editing the displayed lines cannot break geocoding. */
-  mapsQuery: "L'Affogato, Atatürk Cad. No: 28, 34940 Tuzla, İstanbul",
+  mapsQuery: "L'Affogato, 29 Ekim Cad. No: 28, 34940 Tuzla, İstanbul",
   landmark: "Menemenci Cumhur’un yanı",
   phone: "+90 536 429 09 19",
   email: "info@nextgenlab.com.tr",

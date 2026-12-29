@@ -321,13 +321,13 @@ yanı" - insanlar tarifi böyle veriyor).
   gönderili. Bing Webmaster ve Yandex Webmaster hesapları yok: Bing'de
   "Google Search Console'dan içe aktar" iki tıklamadır; ikisine de dizine
   ekleme IndexNow ile gider.
-- **Ad-adres-telefon tutarsızlığı (25 Ekim 2026, açık):** site "Postane Mah.
-  Atatürk Cad. No: 28 İç Kapı No: 1" ve +90 536 429 09 19 diyor; Google
-  İşletme Profili "29 Ekim Cd. No: 28" ve 0543 412 33 80; Yandex Haritalar
-  "Atatürk Cad. 26" ve +90 543 412 33 80. Yerel aramada üçünün aynı olması
-  gerekir. Doğrusu operatör kararıdır (adres değişikliği Google'da yeniden
-  doğrulama isteyebilir); karar verilince site `site.ts` / Ayarlar, profil
-  ve Yandex aynı satıra getirilir.
+- **Ad-adres-telefon (29 Aralık 2026):** site ile Google İşletme Profili artık
+  aynı satırı yazar: köşk "Postane Mah. 29 Ekim Cad. No: 28", +90 536 429 09
+  19; Marina +90 543 412 33 80 (operatör: Google'daki adresler doğru).
+  Şirketin vergi levhasındaki adresi (Atatürk Cad. No: 28 İç Kapı No: 1) yalnız
+  künyede, faturada ve hukuk metinlerinde durur. **Açık:** Yandex Haritalar
+  hâlâ "Atatürk Cad. 26" ve +90 543 412 33 80 diyor; Yandex İşletmem'den
+  düzeltilir.
 
 ---
 
