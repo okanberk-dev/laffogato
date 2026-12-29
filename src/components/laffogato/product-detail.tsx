@@ -187,7 +187,7 @@ export function ProductDetail({
   // The threshold the checkout applies, or no line at all: the page said
   // "500₺" whatever Ayarlar held, and also when free shipping was off.
   const freeFrom = freeShippingFrom(freeShippingThresholdMinor);
-  const returnsEmail = contact?.email?.trim() || "info@nextgenlab.com.tr";
+  const returnsEmail = contact?.email?.trim() || "info@laffogato.net";
 
   const step = (d: number) =>
     setActiveImg((i) => (i + d + gallery.length) % gallery.length);

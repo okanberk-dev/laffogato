@@ -68,7 +68,7 @@ export const SITE = {
   locale: "tr_TR",
   language: "tr",
   alternateLocale: [],
-  email: "info@nextgenlab.com.tr",
+  email: "info@laffogato.net",
   phone: "+90 536 429 09 19",
   phoneE164: "+905364290919",
   address: {

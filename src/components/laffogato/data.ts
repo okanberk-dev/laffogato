@@ -424,6 +424,6 @@ export const LOCATION = {
   mapsQuery: "L'Affogato, 29 Ekim Cad. No: 28, 34940 Tuzla, İstanbul",
   landmark: "Menemenci Cumhur’un yanı",
   phone: "+90 536 429 09 19",
-  email: "info@nextgenlab.com.tr",
+  email: "info@laffogato.net",
   parent: "L'Affogato Italia · Via Galliera 21, Bologna",
 };

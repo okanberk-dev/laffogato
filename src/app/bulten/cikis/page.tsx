@@ -87,14 +87,14 @@ export default async function BultenCikisPage({ searchParams }: PageProps) {
         ) : state === "failed" ? (
           <p className="auth-lede">
             Birazdan tekrar dener misin? Sorun sürerse{" "}
-            <a href="mailto:info@nextgenlab.com.tr">info@nextgenlab.com.tr</a>{" "}
+            <a href="mailto:info@laffogato.net">info@laffogato.net</a>{" "}
             adresine yaz, listeden elle çıkaralım.
           </p>
         ) : (
           <p className="auth-lede">
             Bu bağlantı ya daha önce kullanılmış ya da eksik. Zaten çıkmış
             olabilirsin. Emin değilsen{" "}
-            <a href="mailto:info@nextgenlab.com.tr">info@nextgenlab.com.tr</a>{" "}
+            <a href="mailto:info@laffogato.net">info@laffogato.net</a>{" "}
             adresine yaz.
           </p>
         )}
