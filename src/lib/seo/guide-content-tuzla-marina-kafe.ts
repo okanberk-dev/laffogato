@@ -14,8 +14,8 @@ import type { GuideSource } from "./guide-content";
  * (Cami Mahallesi, 34940 Tuzla). Its hours, and the köşk's, are tokens
  * filled from the week the köşk's panel keeps (src/lib/seo/hours-text.ts;
  * 4 Ara 2026): a number written here went stale the day the panel changed
- * it. Its unit is not known yet; the text says so and points at /ziyaret,
- * which fills in the day it is entered. Its phone is MARINA_BRANCH.phone
+ * it. It is next to MAD Parfüm (operator, 29 Ara 2026); its door number is
+ * not known, so none is given. Its phone is MARINA_BRANCH.phone
  * (operator, 29 Ara 2026). Its karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026). The menu is the köşk's:
  * the branch's till reads it from the site, each branch keeping its own
@@ -47,8 +47,8 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
     {
       heading: "L'Affogato Marina nerede?",
       paragraphs: [
-        "L'Affogato'nun ikinci şubesi L'Affogato Marina, Kasım 2026'da Viaport Marina Tuzla'da açıldı: Cami Mahallesi, 34940 Tuzla / İstanbul. Marina, İstanbul'un Anadolu yakasında, Tuzla sahilindedir; Tuzla Marina adıyla da bilinir.",
-        `Şubenin telefonu: ${MARINA_BRANCH.phone}. Marina içindeki tam birim henüz yayımlanmadı; girildiği gün laffogato.net/ziyaret sayfasındaki Marina kartında görünür. O zamana kadar haritada "Viaport Marina Tuzla" diye aratabilirsiniz.`,
+        "L'Affogato'nun ikinci şubesi L'Affogato Marina, Kasım 2026'da Viaport Marina Tuzla'da, MAD Parfüm'ün yanında açıldı: Cami Mahallesi, 34940 Tuzla / İstanbul. Marina, İstanbul'un Anadolu yakasında, Tuzla sahilindedir; Tuzla Marina adıyla da bilinir.",
+        `Şubenin telefonu: ${MARINA_BRANCH.phone}. Haritada "L'Affogato Marina" diye aratabilirsiniz; laffogato.net/ziyaret sayfasındaki Marina kartı da haritayı açar.`,
       ],
     },
     {
@@ -93,7 +93,7 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
   faq: [
     {
       q: "L'Affogato Marina nerede?",
-      a: "Viaport Marina Tuzla'da: Cami Mahallesi, 34940 Tuzla / İstanbul, Tuzla sahilinde. Marina içindeki tam birim henüz yayımlanmadı; girildiğinde laffogato.net/ziyaret sayfasında görünür.",
+      a: "Viaport Marina Tuzla'da, MAD Parfüm'ün yanında: Cami Mahallesi, 34940 Tuzla / İstanbul, Tuzla sahilinde.",
     },
     {
       q: "L'Affogato Marina kaçta açılıyor, kaçta kapanıyor?",

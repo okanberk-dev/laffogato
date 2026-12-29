@@ -34,7 +34,7 @@ Tuzla'nındır.
 | Konu | Nerede | Bugün |
 | --- | --- | --- |
 | Şube listesi | `src/lib/panel/branches.ts` `siteBranches`, `HOME_BRANCH` (`tuzla`), `isBranchId`, `branchOf`, `branchLabel` | Ortam `SITE_BRANCHES` (varsayılan `tuzla,marina`) |
-| Şubenin kaydı ve saati | `src/lib/seo/branches.ts` `MARINA_BRANCH`, `otherBranchById` | Marina 10:00 - 23:00 (`dailyHours`), adres Viaport Marina, telefon ve koordinat boş |
+| Şubenin kaydı ve saati | `src/lib/seo/branches.ts` `MARINA_BRANCH`, `otherBranchById` | Marina 10:00 - 23:00 (`dailyHours`), adres Viaport Marina (MAD Parfüm'ün yanı), telefon ve koordinat dolu |
 | Sipariş gövdesi | `src/lib/mobile/order-schema.ts` `orderFields`, `placeOrderBodySchema`, `previewOrderBodySchema` | `.strict()`: `branch` alanı **yok**; bilinmeyen alan 400 `invalid_body` |
 | Siparişin şubesi | `src/lib/admin/store.ts` `placeAppOrder` | `orderBranch` yalnız `fulfillment: "table"` iken masanın şubesi, değilse `HOME_BRANCH`; `orders.branch` yalnız masada yazılır |
 | Anahtarlar | `src/lib/mobile/order-pricing.ts` `orderingRefusal(kind, fulfillment, ordering, branch)` | Şube yalnız masada okunur; gel-al ve kurye Tuzla'nın `mobileApp.ordering` anahtarlarına bakar |

@@ -765,10 +765,12 @@ alan basılmaz, adres girilene kadar harita bağlantısı ve JSON-LD yok
 marinada"_; saat _"açılış 10 kapanış 2300"_ ile "10:00 - 23:00" (gün
 söylenmedi, "Her gün" yazılmaz). 22 Kas 2026: _"Marinadaki adrese tuzla
 viaport marina adresi yazabilirsin"_: kart "Viaport Marina Tuzla, Cami Mah.
-/ 34940 Tuzla / İstanbul" yazar, haritayı "Viaport Marina Tuzla, Tuzla,
-İstanbul" aramasıyla açar (marinanın sokak adresinde kaynaklar ayrışıyor,
-sokak yazılmaz). Telefon 29 Ara 2026'da yazıldı (+90 533 225 59 69; operatör:
-_"marina numarası: 5332255969"_, Google profiliyle aynı); marinadaki birim hâlâ boş. Kart yalnız eksik saat
+/ 34940 Tuzla / İstanbul" yazar (marinanın sokak adresinde kaynaklar
+ayrışıyor, sokak yazılmaz). 29 Ara 2026: _"marina mad parfumerinin
+yanındayız ona göre bak düzenle her yerde"_: adres satırı "(MAD Parfüm'ün
+yanı)" der, harita "L'Affogato Marina, Viaport Marina Tuzla, İstanbul"
+aramasıyla açılır, koordinat (`geo`) o noktadır; uygulama da aynı kaydı okur. Telefon 29 Ara 2026'da yazıldı (+90 533 225 59 69; operatör:
+_"marina numarası: 5332255969"_, Google profiliyle aynı); kapı numarası hâlâ boş. Kart yalnız eksik saat
 ya da telefonu "çok yakında" diye söyler (`branchPending`). Aynı gün: _"Marinadaki
 karaoke rezervasyonlu değil ... marinada aktif değil henüz"_: metinler
 Marina'da karaokenin henüz aktif olmadığını ve başladığında rezervasyonla
