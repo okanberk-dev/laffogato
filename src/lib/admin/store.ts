@@ -997,7 +997,7 @@ function defaultSettings(): AdminSettings {
     name: "L'Affogato",
     tagline: "Drink it. Eat the cup.",
     phone: "+90 536 429 09 19",
-    email: "info@nextgenlab.com.tr",
+    email: "info@laffogato.net",
     address:
       "Postane Mah. 29 Ekim Cad. No: 28 (Menemenci Cumhur’un yanı), 34940 Tuzla / İstanbul",
     openingHours: "Pzt-Pş 10:00-23:00 · Cu-Ct 10:00-24:00 · Pz 10:00-23:00",

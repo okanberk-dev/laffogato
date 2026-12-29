@@ -495,6 +495,10 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     "name": "20261204090000_branch_hours.sql",
     "sql": "-- A branch's opening hours from the köşk's panel (4 Dec 2026;\n-- docs/PANEL-HOURS.md, src/lib/mobile/branch-hours.ts).\n--\n-- Marina's hours were in the code (src/lib/seo/branches.ts, 10:00 - 23:00\n-- every day) and only a release could change them. The panel (lafmaliyet)\n-- now writes a branch's week through the signed POST /api/panel/hours, into\n-- this column:\n--\n--   settings.\"branchHours\"\n--     { \"<branch id>\": { \"weeklyHours\": { \"mon\": { \"open\": \"10:00\",\n--       \"close\": \"23:00\", \"closed\": false }, ... }, \"updatedAt\": \"<iso>\" } }\n--\n-- A branch without an entry goes by its line in the code, exactly today's\n-- behaviour, so applying this migration changes no branch's hours until the\n-- panel writes one. Tuzla's week stays in settings.\"weeklyHours\".\n--\n-- Schema only: one column, no data written. Re-runnable (`if not exists`); a\n-- replay of the bundle changes nothing. Rollback (every branch back on its\n-- line in the code; the code reads a missing column as {}):\n--   alter table public.settings drop column if exists \"branchHours\";\n\nalter table public.settings add column if not exists \"branchHours\" jsonb not null default '{}'::jsonb;\n"
+  },
+  {
+    "name": "20261229173500_settings_contact_email.sql",
+    "sql": "-- The company's public contact address moved to the site's own domain.\n--\n-- The code's constants (`LEGAL_ENTITY`, `SITE`, `LOCATION`,\n-- `defaultSettings()`) carry the new address, but the footer, /ziyaret and\n-- the product pages read this row first, so without it every page would go\n-- on naming the old mailbox beside legal texts naming the new one.\n--\n-- Deliberately narrow: only while the row still holds the exact superseded\n-- value, so an address the owner has typed since is left alone. The sender\n-- and any recipient set in Ayarlar are separate columns and stay as they\n-- are; a recipient or reply-to left empty falls back to this one.\n--\n-- Runs once: guarded on this file's own `_migrations` row, so a replay of\n-- the whole db/schema.sql bundle never undoes a later choice.\n-- docs/DATABASE.md \"Veri göçü bir kez koşar\".\n\nupdate public.settings\n  set email = 'info@laffogato.net'\n  where id = 'main'\n    and email = 'info@nextgenlab.com.tr'\n   and not exists (\n     select 1\n       from public._migrations as applied\n      where applied.name = '20261229173500_settings_contact_email.sql'\n   );\n"
   }
 ];
 
@@ -623,5 +627,6 @@ export const MIGRATION_NAMES = [
   "20261202150000_order_notify_branches.sql",
   "20261203120000_menu_item_branch_prices_applied.sql",
   "20261203130000_apply_due_home_price.sql",
-  "20261204090000_branch_hours.sql"
+  "20261204090000_branch_hours.sql",
+  "20261229173500_settings_contact_email.sql"
 ];

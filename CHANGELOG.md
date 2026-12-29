@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.7 (29 Aralık 2026)
+
+- İletişim e-postası değişti: info@laffogato.net. Sayfa altı, ziyaret ve ürün sayfaları, sipariş ve bülten çıkış sayfaları, sözleşmeler, şirket bilgileri ve yapay zekâ araçlarına verilen site özetleri yeni adresi yazar. Ayarlar'da ayrı bir adres girilmemişse operasyon bildirimleri ve müşterinin yanıtları da bu adrese gelir. E-postaların gönderen adresi aynı kaldı.
+
 ## 0.9.6 (29 Aralık 2026)
 
 - L'Affogato Marina'nın adresi artık yerini söyler: Viaport Marina Tuzla'da, MAD Parfüm'ün yanı. Ziyaret sayfasındaki Marina kartı, Tuzla Marina rehberi, sipariş e-postaları, yapay zekâ araçlarına verilen site özetleri ve uygulamaya giden şube bilgisi aynı yeri yazar.

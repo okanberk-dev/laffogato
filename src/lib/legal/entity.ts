@@ -110,7 +110,7 @@ export const LEGAL_ENTITY = {
 
   phone: "+90 536 429 09 19",
   /** Tüm resmi yazışma, KVKK başvurusu ve müşteri hizmetleri adresi. */
-  email: "info@nextgenlab.com.tr",
+  email: "info@laffogato.net",
 
   /** Vergi dairesi, vergi kimlik numarası ve mükellefiyet bilgileri. */
   taxOffice: "Tuzla Vergi Dairesi",

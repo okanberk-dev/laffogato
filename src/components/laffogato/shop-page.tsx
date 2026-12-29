@@ -231,7 +231,7 @@ export function PageShop({
   const trust = trustTiles(freeFrom);
 
   const phone = settings?.phone ?? "+90 536 429 09 19";
-  const email = settings?.email ?? "info@nextgenlab.com.tr";
+  const email = settings?.email ?? "info@laffogato.net";
 
   const countFor = (id: string) =>
     id === "all"
