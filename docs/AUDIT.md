@@ -230,13 +230,14 @@ kaydedilene kadar kapalıdır (`docs/EMAIL-RESEND.md` §7).
 Denetim partisinden sonra, canlı siteye bakarken ya da kullanıcıdan bilgi
 geldikçe eklenenler.
 
-**MERSİS numarası yayımlandı.** `0734069467300012`, işletme sahibinin ibraz
-ettiği ticaret sicil kaydından. Şirket Bilgileri tablosunda ve Organization
+**MERSİS numarası yayımlandı.** `0631211090400001`, işletme sahibinin ibraz
+ettiği ticaret sicil kaydından (29 Ara 2026'da sicil gazetesi ve İTO
+faaliyet belgesiyle düzeltildi). Şirket Bilgileri tablosunda ve Organization
 JSON-LD'sinde `identifier` olarak görünüyor. **Ticaret sicil / dosya numarası
 işletme sahibinin tercihiyle yayımlanmıyor**, KEP adresi de henüz yok - ikisi de
 boş bırakıldığı için ilgili tablo satırları hiç basılmıyor. (TTK m.39 ticari
 belgelerde sicil numarasını da arar; yayımlanması istenirse `entity.ts` içinde
-`tradeRegistryNo: "48639"` yazmak yeterli, gerisi otomatik.)
+`tradeRegistryNo: "1147017"` yazmak yeterli, gerisi otomatik.)
 
 **Mobil hero sayfayı hapsediyordu.** Hero `100svh` yüksekliğindeydi ama alt tab
 bar `position: fixed` ve hero'nun son 56 pikselini örtüyordu - yani kendi
