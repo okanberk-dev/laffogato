@@ -975,12 +975,12 @@ export function slugify(input: string): string {
 // ─── Seed (bir veritabanına bir kez - seedOnce) ────────────────────────────
 
 function defaultWeeklyHours(): WeeklyHours {
-  // Every day 09:00-02:00. The close time is EARLIER than the open time
-  // because 02:00 belongs to the following morning - schema.org expresses that
+  // Every day 09:00-01:00. The close time is EARLIER than the open time
+  // because 01:00 belongs to the following morning - schema.org expresses that
   // by simply letting `closes` be the smaller value, and openingHoursLd()
   // passes it through untouched. (Its "24:00" → "23:59" mapping exists for the
   // old 10:00-24:00 schedule and no longer applies to any day here.)
-  const everyDay = { open: "09:00", close: "02:00", closed: false };
+  const everyDay = { open: "09:00", close: "01:00", closed: false };
   return {
     mon: { ...everyDay },
     tue: { ...everyDay },

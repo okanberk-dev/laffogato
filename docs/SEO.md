@@ -323,7 +323,8 @@ yanı" - insanlar tarifi böyle veriyor).
   ekleme IndexNow ile gider.
 - **Ad-adres-telefon (29 Aralık 2026):** site ile Google İşletme Profili artık
   aynı satırı yazar: köşk "Postane Mah. 29 Ekim Cad. No: 28", +90 536 429 09
-  19; Marina +90 543 412 33 80 (operatör: Google'daki adresler doğru).
+  19; Marina +90 533 225 59 69 (operatör, 29 Ara 2026). İki profilde de mesaj
+  (SMS) numarası telefonla aynıdır.
   Şirketin vergi levhasındaki adresi (Atatürk Cad. No: 28 İç Kapı No: 1) yalnız
   künyede, faturada ve hukuk metinlerinde durur. **Açık:** Yandex Haritalar
   hâlâ "Atatürk Cad. 26" ve +90 543 412 33 80 diyor; Yandex İşletmem'den

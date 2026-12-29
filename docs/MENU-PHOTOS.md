@@ -73,6 +73,11 @@ alınmadı).
   korur (`mnu-0066`, `0067`, `0073`, `0080-0097`, `0099`, `0101-0103`).
   `mnu-0075` "Hindi Fümeli Sandviç" kruvasanlı görseli taşır: kalem metni
   ekmeğin cinsini söylemez, operatör teyit eder.
+- **Sonradan eklenen (29 Ara 2026):** `smoked-salmon-sandwich.webp`, menüde
+  fotoğrafı olmayan tek kalem olan "Somon Fümeli Sandviç" için; operatörün
+  ElevenLabs üretimi, 720x720. Migration yok: kaleme panelden bağlantıyla
+  bağlanır. Görselde krem peynir, roka, salatalık ve susamlı ekmek görünür;
+  kalemin tarifi boş olduğu için bunları operatör teyit eder.
 - **Yapay zekâ üretimi.** Set yapay zekâ ile üretildi (zip'teki `gen.py`).
   Aşağıdaki "Ev kuralı" bunu menü fotoğrafı olarak yasaklıyordu; operatör
   açıkça isteyerek 24 Kas 2026'da bu istisnayı yaptı. Açık kalan: Ticari
