@@ -221,7 +221,7 @@ export const YENILEBILIR_BARDAK_GUIDE: GuideSource = {
       paragraphs: [
         "Evin imza servisi bu kabın etrafında kurulur: yenilebilir waffle kupanın içinde bir top fior di latte gelato, üzerinde çift shot Sirena espresso. Menüde kafeyle aynı adı taşır, L'Affogato. Ritüel kısadır: sıcak espresso soğuk gelatoya değdiği anda içilir, kupa da aynı pencerede, hâlâ çıtırken yenir. Evin sloganı da bunu iki cümlede söyler: 'Drink it. Eat the cup.'",
         "Kahve yerine matcha isteyenler için menüde Matcha Affogato da var: buzlu matcha latte üzerine bir top dondurma ve matcha tozu. Ritüeli eve taşımak için online mağazada yenilebilir kuplar 6'lı kutuda satılıyor: çıtır waffle kupları, içi yenilebilir glaze ile kaplı.",
-        "Bar, Tuzla'da restore edilmiş tarihi bir köşkte, Postane Mah. Atatürk Cad. No: 28 adresinde; Marmaray Tuzla durağından yürüyerek yaklaşık 6 dakika.",
+        "Bar, Tuzla'da restore edilmiş tarihi bir köşkte, Postane Mah. 29 Ekim Cad. No: 28 adresinde; Marmaray Tuzla durağından yürüyerek yaklaşık 6 dakika.",
       ],
     },
   ],

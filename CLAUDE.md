@@ -40,8 +40,13 @@ yapılır.
   oku:** proje bir kez Supabase'den taşındı ve sebebi bir aylık kesintiydi.
   Sağlayıcının adı 35 hukuki pasajda geçer ve `{{DB_PROVIDER}}` token'ıyla tek
   kaynaktan gelir (`src/lib/legal/entity.ts`).
-- **Adres:** Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1 (Menemenci
-  Cumhur'un yanı), 34940 Tuzla / İstanbul — vergi levhasıyla doğrulandı
+- **Adres:** iki ayrı bilgi. **Kafenin** adresi Postane Mah. 29 Ekim Cad.
+  No: 28 (Menemenci Cumhur'un yanı), 34940 Tuzla / İstanbul: Google İşletme
+  Profili'yle aynı, operatör 29 Ara 2026'da _"googeldaki adresler doğru"_
+  dedi (`SITE.address`, `LOCATION`, Ayarlar › Genel, uygulamanın harita
+  sorgusu). **Şirketin** adresi vergi levhasındaki Postane Mah. Atatürk Cad.
+  No: 28 İç Kapı No: 1'dir (`LEGAL_ENTITY.address`): sözleşmeler, künye ve
+  fatura onu yazar, operatör yeni levha getirmeden değişmez
 - **Auth:** Admin için env-credentialed imzalı cookie (`ADMIN_EMAIL` +
   `ADMIN_PASSWORD` + HMAC SHA256) ve TOTP 2FA. Müşteri için bcrypt hesap
 - **Ödeme:** Sağlayıcı bağımsız soyutlama (`src/lib/payment/`). Sanal POS
@@ -357,7 +362,7 @@ tutan test artık koşmuyor (en üstteki not): token değişince elle ölçülü
 
 Operatör: _"sitedeki görselleri panelden de yönetebiliyor olalım ... karaoke
 fotoğrafı admin panelden değiştirilebilir olsun"_. **Site metinleri ›
-Görseller** (`/admin/gorseller`, `content` bölümü): 19 alan (sayfa
+Görseller** (`/admin/gorseller`, `content` bölümü): 20 alan (sayfa
 açılışları, karaoke açılışı ve odası, anasayfa bölümleri, ziyaret ve hikâye
 kartları, franchise sayfasının iki fotoğrafı;
 `src/lib/admin/site-images-core.ts`). Yüklenen fotoğraf

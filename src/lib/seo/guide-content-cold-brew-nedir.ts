@@ -239,7 +239,7 @@ export const COLD_BREW_GUIDE: GuideSource = {
     {
       heading: "L'Affogato'da cold brew",
       paragraphs: [
-        "L'Affogato'nun menüsünde Cold Brew, 'uzun süre soğuk demlenmiş kahve; yumuşak ve düşük asitli' tarifiyle yer alıyor. Evde demlediğiniz kahveyi bir bardakla karşılaştırmak isterseniz kafe, Tuzla'da restore edilmiş tarihi bir köşkte, Postane Mah. Atatürk Cad. No: 28'de; Marmaray Tuzla durağından yürüyerek yaklaşık 6 dakika.",
+        "L'Affogato'nun menüsünde Cold Brew, 'uzun süre soğuk demlenmiş kahve; yumuşak ve düşük asitli' tarifiyle yer alıyor. Evde demlediğiniz kahveyi bir bardakla karşılaştırmak isterseniz kafe, Tuzla'da restore edilmiş tarihi bir köşkte, Postane Mah. 29 Ekim Cad. No: 28'de; Marmaray Tuzla durağından yürüyerek yaklaşık 6 dakika.",
       ],
     },
   ],

@@ -5,6 +5,12 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.2 (29 Aralık 2026)
+
+- Köşkün adresi sitenin her yerinde Google'daki gibi: Postane Mah. 29 Ekim Cad. No: 28. Yol tarifi bağlantıları, rehberler ve sıkça sorulan sorular da bu adresi kullanır. Sözleşmelerde ve şirket bilgilerinde vergi levhasındaki şirket adresi olduğu gibi durur.
+- Ziyaret sayfasındaki L'Affogato Marina kartı fotoğraf gösterebilir. Fotoğraf yönetim panelinde Site metinleri › Görseller › "L'Affogato Marina kartı" alanından yüklenir ve değişir.
+- Şirket bilgileri sayfasındaki kafe çalışma saati 09:00 - 01:00 oldu (02:00 yazıyordu).
+
 ## 0.9.1 (29 Aralık 2026)
 
 - Sıkça sorulan sorular artık içecek fiyatı yazmaz, güncel menüye yönlendirir. Önceden menüyle çelişen eski fiyatlar yazıyordu (Matcha Latte 215₺, menüde 250₺); arama motorlarına verilen hâli de aynıydı. Yapay zekâ araçlarına verilen site özetlerinden de menü fiyatları kalktı.

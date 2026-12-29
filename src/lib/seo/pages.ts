@@ -447,7 +447,7 @@ export function allSeoRoutes(): Array<{
  */
 export function visitDescription(tuzlaHours: string | null): string {
   const base =
-    "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. Atatürk Cad. No: 28, Tuzla.";
+    "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. 29 Ekim Cad. No: 28, Tuzla.";
   const hours = tuzlaHours?.trim();
   return hours
     ? `${base} Saatler: ${hours.replace(/^Her gün/, "her gün")}; üst katta karaoke odası.`

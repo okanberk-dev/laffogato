@@ -47,7 +47,7 @@ describe("siteHoursLines: metinlerin saati panelin haftası", () => {
   it("panel Marina'ya yazmadıysa kodun satırı; ayar yoksa kodun iki satırı", () => {
     expect(siteHoursLines({ weeklyHours: TUZLA }).marina).toBe("10:00 - 23:00");
     expect(siteHoursLines()).toEqual({
-      tuzla: "Her gün 09:00 - 02:00",
+      tuzla: "Her gün 09:00 - 01:00",
       marina: "10:00 - 23:00",
     });
   });
@@ -70,7 +70,7 @@ describe("SSS, rehber ve /ziyaret açıklaması", () => {
     expect(hours?.a).toContain("her gün 08:30 - 01:00");
     expect(hours?.a).toContain("Pzt Kapalı · Sal-Paz 11:00 - 22:00");
     for (const e of faq) {
-      expect(e.a).not.toMatch(/\{\{|09:00 - 02:00|10:00 - 23:00/);
+      expect(e.a).not.toMatch(/\{\{|09:00 - 01:00|10:00 - 23:00/);
     }
   });
 
