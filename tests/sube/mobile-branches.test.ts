@@ -163,7 +163,7 @@ describe("GET /api/mobile/v1/bootstrap: branches", () => {
         "34940 Tuzla / İstanbul",
       ],
       mapsQuery: MARINA_BRANCH.mapsQuery,
-      phone: "+90 543 412 33 80",
+      phone: "+90 533 225 59 69",
       lat: null,
       lng: null,
       hoursLabel: "10:00 - 23:00",

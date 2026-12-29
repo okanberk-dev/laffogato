@@ -67,7 +67,7 @@ export const MARINA_BRANCH: SiteBranch = {
   status: "open",
   streetAddress: "Viaport Marina Tuzla, Cami Mah.",
   localityLine: "34940 Tuzla / İstanbul",
-  phone: "+90 543 412 33 80",
+  phone: "+90 533 225 59 69",
   // One source: the card's line and the order hours are the same numbers.
   hoursLabel: `${MARINA_HOURS.open} - ${MARINA_HOURS.close}`,
   dailyHours: { ...MARINA_HOURS },

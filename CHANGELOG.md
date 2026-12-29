@@ -5,6 +5,11 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.4 (29 Aralık 2026)
+
+- L'Affogato Marina'nın telefonu değişti: +90 533 225 59 69. Ziyaret sayfasındaki Marina kartı, Tuzla Marina rehberi ve uygulamaya giden şube bilgisi yeni numarayı yazar.
+- Şirketin MERSİS numarası düzeltildi: 0631211090400001. Şirket bilgileri, sözleşmeler, sayfa altı ve kampanya e-postaları yanlış bir numara yazıyordu.
+
 ## 0.9.3 (29 Aralık 2026)
 
 - Yönetim panelinde Site metinleri › Görseller'den yüklenen fotoğraflar artık anasayfa, menü, mağaza, hikâye ve ziyaret sayfalarında da görünür. Önceden kaydediliyor ama bu sayfalar sitenin kendi fotoğrafını göstermeye devam ediyordu; Marina kartının fotoğrafı da bu yüzden boş kalıyordu.

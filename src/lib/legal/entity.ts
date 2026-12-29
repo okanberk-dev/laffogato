@@ -119,15 +119,18 @@ export const LEGAL_ENTITY = {
   /** İşe başlama tarihi (vergi levhası). */
   startedAt: "25.06.2026",
 
-  /** MERSİS numarası — ticaret sicil kaydından. */
-  mersisNo: "0734069467300012",
+  /**
+   * MERSİS numarası: Türkiye Ticaret Sicili Gazetesi, 26 Haziran 2026, sayı
+   * 11610, sayfa 76 (ilan sıra no 134656) ve İTO faaliyet belgesi.
+   */
+  mersisNo: "0631211090400001",
   /**
    * Ticaret sicil / dosya numarası.
    *
    * İşletme sahibinin tercihi ile yayımlanmıyor; MERSİS numarası zaten sicil
    * kaydına işaret ediyor. Boş kaldığı için belgelerdeki ilgili tablo satırı
    * hiç basılmaz. (TTK m.39 ticari belgelerde sicil numarasını da arar —
-   * yayımlanması istenirse buraya "48639" yazmak yeterli.)
+   * yayımlanması istenirse buraya "1147017" yazmak yeterli.)
    */
   tradeRegistryNo: "",
   /**
