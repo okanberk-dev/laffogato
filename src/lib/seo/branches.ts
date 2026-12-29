@@ -55,7 +55,8 @@ export interface SiteBranch {
  * marina's own address (Viaport Marina Tuzla, Cami Mahallesi, 34940 Tuzla;
  * public marina listings disagree on the street, so none is printed). The
  * unit inside the marina is still unknown and stays empty. The phone is the
- * one on the branch's Google Business Profile (operator, 29 Ara 2026).
+ * operator's own (29 Ara 2026: "marina numarası: 5332255969"), the same as
+ * on the branch's Google Business Profile.
  * The branch's karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026): the bookable room is the köşk's alone.
  */
@@ -67,7 +68,7 @@ export const MARINA_BRANCH: SiteBranch = {
   status: "open",
   streetAddress: "Viaport Marina Tuzla, Cami Mah.",
   localityLine: "34940 Tuzla / İstanbul",
-  phone: "+90 543 412 33 80",
+  phone: "+90 533 225 59 69",
   // One source: the card's line and the order hours are the same numbers.
   hoursLabel: `${MARINA_HOURS.open} - ${MARINA_HOURS.close}`,
   dailyHours: { ...MARINA_HOURS },
@@ -88,6 +89,12 @@ export function branchAddressLines(branch: SiteBranch): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/**
+ * The line under a branch's phone (operator, 29 Ara 2026: "direkt cevap
+ * vermezsek arayın"). It promises no answer time.
+ */
+export const CALL_US_NOTE = "Mesajına hemen dönemezsek bizi ara.";
 
 /** The `tel:` target for a known phone, or null. */
 export function branchTel(branch: SiteBranch): string | null {

@@ -265,6 +265,16 @@ Bir videodan kare alınacaksa:
   dosya (`affogato-cup`, `drinks-tray`, `facade-day`, `facade-night`,
   `interior-chest`, `interior-mirror`, `terrace-canopy`, `terrace-wide`);
   `docs/BRAND.md` §6 "Bizim fotoğraflarımız".
+- **Operatörün yapay zekâ kareleri (29 Ara 2026):** `public/photos/bar-*.webp`
+  (`bar-hot-chocolate`, `bar-strawberry-matcha`, `bar-tiramisu`, `bar-mango`;
+  895 × 1194, 76-100 KB). Operatör ElevenLabs'ta (Image & Video, model Nano
+  Banana 3) kendi hesabıyla üretti ve siteye konmasını istedi: _"elevenlabs
+  bak güzel görsel varsa siteye de ekle"_. Anasayfanın "Canın ne çekiyor?"
+  bölümünde durur (`home-page.tsx` `CRAVE_SHOTS`); altında "Bu görseller yapay
+  zekâ ile üretilmiştir." yazar ve bu satır kaldırılmaz. Yalnız kalemin
+  tarifiyle örtüşen kareler seçildi: aynı hesaptaki affogato kareleri
+  kenarında tarifte olmayan fıstık ve kılıfında bozuk yazı olduğu için
+  alınmadı. Yüz, başka marka ya da gerçek kişi yok.
 - **Menü kareleri:** `public/menu/*.webp`; her dosyanın kaynağı, yaratıcısı
   ve lisansı (CC0 1.0 / Public Domain Mark) `docs/MENU-PHOTOS.md`.
 - **Rehber fotoğrafları:** `public/rehber/*.webp`; künyeleri
@@ -292,6 +302,8 @@ Bir videodan kare alınacaksa:
 - Mixkit'ten yalnız "Mixkit Stock Video Free License" taşıyan klip.
 - Referans sitelerden görsel, film, logo, metin ya da yazı yüzü yok.
 - Kadrajda başka bir markanın logosu yok; tanınabilir kişi varsa yazılı izin.
-- Yapay zekâ işareti taşıyan görsel yok (`docs/MENU-PHOTOS.md`'deki kontrol).
+- Yapay zekâ işareti taşıyan görsel yok (`docs/MENU-PHOTOS.md`'deki kontrol);
+  istisnası yalnız operatörün kendi ürettikleridir ve hemen yanında yapay zekâ
+  ibaresi bulunur (yukarıda "Operatörün yapay zekâ kareleri").
 - Ağırlık bütçesi yukarıda; film ya da fotoğraf büyüdükçe Vercel trafiği
   büyür.

@@ -6,6 +6,7 @@ import { useMemo } from "react";
 
 import Link from "@/components/link";
 import {
+  CALL_US_NOTE,
   OTHER_BRANCHES,
   branchAddressLines,
   branchMapUrl,
@@ -130,6 +131,10 @@ export function PageVisit({ visit, settings, images }: PageProps) {
                 </a>
                 <OpenNow rows={visitHours} />
               </div>
+              <a className="t-small tabular" href={`tel:${visitTel}`}>
+                {visitPhone}
+              </a>
+              <p className="t-small t-muted">{CALL_US_NOTE}</p>
               <Link className="link-u" href="/karaoke">
                 Karaoke odası rezervasyonu
               </Link>
@@ -264,11 +269,22 @@ export function PageVisit({ visit, settings, images }: PageProps) {
           </div>
           <dl className="ruled-rows">
             <div>
-              <dt className="t-label">Telefon</dt>
-              <dd className="t-body">
+              <dt className="t-label">Tuzla köşkü</dt>
+              <dd className="t-body tabular">
                 <a href={`tel:${visitTel}`}>{visitPhone}</a>
               </dd>
             </div>
+            {OTHER_BRANCHES.map((b) => {
+              const tel = branchTel(b);
+              return tel ? (
+                <div key={b.id}>
+                  <dt className="t-label">{b.name}</dt>
+                  <dd className="t-body tabular">
+                    <a href={`tel:${tel}`}>{b.phone}</a>
+                  </dd>
+                </div>
+              ) : null;
+            })}
             <div>
               <dt className="t-label">E-posta</dt>
               <dd className="t-body">
@@ -400,6 +416,7 @@ function BranchCard({
           {branch.phone}
         </a>
       ) : null}
+      {tel ? <p className="t-small t-muted">{CALL_US_NOTE}</p> : null}
       {lines.length > 0 && !(hoursLabel && tel) ? (
         <p className="t-small t-muted">{branchPending(hoursLabel, tel)}</p>
       ) : null}
