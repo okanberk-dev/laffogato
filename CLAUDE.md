@@ -767,8 +767,8 @@ söylenmedi, "Her gün" yazılmaz). 22 Kas 2026: _"Marinadaki adrese tuzla
 viaport marina adresi yazabilirsin"_: kart "Viaport Marina Tuzla, Cami Mah.
 / 34940 Tuzla / İstanbul" yazar, haritayı "Viaport Marina Tuzla, Tuzla,
 İstanbul" aramasıyla açar (marinanın sokak adresinde kaynaklar ayrışıyor,
-sokak yazılmaz). Telefon +90 533 225 59 69 (operatör, 29 Ara 2026; şubenin
-Google profilindeki numara); marinadaki birim hâlâ boş. Kart yalnız eksik saat
+sokak yazılmaz). Telefon 29 Ara 2026'da yazıldı (+90 533 225 59 69; operatör:
+_"marina numarası: 5332255969"_, Google profiliyle aynı); marinadaki birim hâlâ boş. Kart yalnız eksik saat
 ya da telefonu "çok yakında" diye söyler (`branchPending`). Aynı gün: _"Marinadaki
 karaoke rezervasyonlu değil ... marinada aktif değil henüz"_: metinler
 Marina'da karaokenin henüz aktif olmadığını ve başladığında rezervasyonla

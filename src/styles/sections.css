@@ -166,6 +166,8 @@
 }
 .tile-link {
   display: grid;
+  /* A long word in the title must not widen its tile past the others. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .tile-link .media {

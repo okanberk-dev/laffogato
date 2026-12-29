@@ -5,10 +5,17 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.5 (29 Aralık 2026)
+
+- Şirketin MERSİS numarası düzeltildi: 0631211090400001. Şirket bilgileri, sözleşmeler, sayfa altı ve kampanya e-postaları yanlış bir numara yazıyordu.
+
 ## 0.9.4 (29 Aralık 2026)
 
-- L'Affogato Marina'nın telefonu değişti: +90 533 225 59 69. Ziyaret sayfasındaki Marina kartı, Tuzla Marina rehberi ve uygulamaya giden şube bilgisi yeni numarayı yazar.
-- Şirketin MERSİS numarası düzeltildi: 0631211090400001. Şirket bilgileri, sözleşmeler, sayfa altı ve kampanya e-postaları yanlış bir numara yazıyordu.
+- L'Affogato Marina'nın telefonu değişti: +90 533 225 59 69. Ziyaret sayfasındaki Marina kartı, Tuzla Marina rehberi, yapay zekâ araçlarına verilen site özetleri ve uygulamaya giden şube bilgisi yeni numarayı yazar.
+- Ziyaret sayfasında Tuzla köşkü kartı da telefonunu gösterir (+90 536 429 09 19). İki kartta "Mesajına hemen dönemezsek bizi ara." yazar; sayfanın iletişim bölümünde iki şubenin numarası ayrı satırdadır.
+- Anasayfada yeni bölüm: "Canın ne çekiyor?" Sıcak çikolata, Strawberry Matcha, tiramisu ve L'Af Mango kareleri menüdeki kategorilerine götürür. Menüden kalkan ürünün karesi de kalkar. Kareler yapay zekâ ile üretildi, altında yazar.
+- Geniş ekranda Marina kartının adresi daracık bir sütuna sıkışmıyor; adres, saat ve açık / kapalı bilgisi alt alta.
+- Veritabanına ulaşılamadığında site köşkün kapanışını 01:00 gösterir (02:00 yazıyordu).
 
 ## 0.9.3 (29 Aralık 2026)
 
