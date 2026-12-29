@@ -12,11 +12,7 @@ import {
 import { siteFaq } from "@/lib/seo/faq";
 import { guideWithHours } from "@/lib/seo/guide-hours";
 import { findGuide } from "@/lib/seo/guides";
-import {
-  fillHours,
-  HOURS_TOKEN,
-  siteHoursLines,
-} from "@/lib/seo/hours-text";
+import { fillHours, HOURS_TOKEN, siteHoursLines } from "@/lib/seo/hours-text";
 import { visitDescription } from "@/lib/seo/pages";
 import { siteGraphLd } from "@/lib/seo/structured-data";
 
@@ -49,9 +45,7 @@ describe("siteHoursLines: metinlerin saati panelin haftası", () => {
   });
 
   it("panel Marina'ya yazmadıysa kodun satırı; ayar yoksa kodun iki satırı", () => {
-    expect(siteHoursLines({ weeklyHours: TUZLA }).marina).toBe(
-      "10:00 - 23:00",
-    );
+    expect(siteHoursLines({ weeklyHours: TUZLA }).marina).toBe("10:00 - 23:00");
     expect(siteHoursLines()).toEqual({
       tuzla: "Her gün 09:00 - 02:00",
       marina: "10:00 - 23:00",
@@ -80,13 +74,10 @@ describe("SSS, rehber ve /ziyaret açıklaması", () => {
     }
   });
 
-  it("1 Ocak Tuzla'nındır; haftada kapalı gün varken 'tüm yıl' denmez", () => {
+  it("sabit bir kapanış günü yazmaz; kapalı günü yalnız panelin haftası söyler", () => {
     const answer = (l: typeof lines) =>
       siteFaq(l).find((e) => e.q === "Çalışma saatleri nedir?")?.a ?? "";
-    // Marina has a closed Monday; Tuzla is open every day.
-    expect(answer(lines)).toContain(
-      "Tuzla köşkü tüm yıl hizmet veriyor - yalnız 1 Ocak günü kapalı",
-    );
+    expect(answer(lines)).not.toMatch(/1 Ocak|tüm yıl/i);
     const closedMonday = answer(
       siteHoursLines({
         weeklyHours: {
@@ -96,9 +87,12 @@ describe("SSS, rehber ve /ziyaret açıklaması", () => {
       }),
     );
     expect(closedMonday).toContain("Pzt Kapalı");
-    expect(closedMonday).toContain("Tuzla köşkü 1 Ocak günü de kapalı");
-    expect(closedMonday).not.toMatch(/tüm yıl|Tüm yıl/);
+    expect(closedMonday).not.toMatch(/1 Ocak|tüm yıl/i);
     expect(closedMonday).not.toContain("{{");
+  });
+
+  it("SSS fiyat yazmaz: fiyat panelden değişir, cevap menüye yönlendirir", () => {
+    for (const e of siteFaq(lines)) expect(e.a).not.toMatch(/\d\s*(₺|TL)/);
   });
 
   it("anasayfanın FAQPage JSON-LD'si sayfadaki SSS ile aynı saati yazar", () => {
@@ -182,7 +176,11 @@ describe("Canlı durum: oda bildirimi bir gün geçerli (A10)", () => {
     const tuzla = toLiveStatus(defaultVenueStatus(), settings, now);
     const marina = toLiveStatus(
       // Marina's row after its switch moved: the switch is not a report.
-      { ...defaultVenueStatus(), id: "branch:marina", updatedAt: minutesAgo(5) },
+      {
+        ...defaultVenueStatus(),
+        id: "branch:marina",
+        updatedAt: minutesAgo(5),
+      },
       settings,
       now,
       "marina",

@@ -61,31 +61,31 @@ Derinlemesine Türkçe rehberler — <https://laffogato.net/rehber>
 
 ## Menü Özeti
 
-İçeceklerin çoğu M ve L boy servis edilir. Kalemler ve fiyatlar değişebilir; güncel menü laffogato.net/menu'de.
+İçeceklerin çoğu M ve L boy servis edilir. Kalemler değişebilir. Bu dosya fiyat yazmaz: güncel menü ve fiyatlar laffogato.net/menu'de.
 
-**Matcha Bar**: Matcha Latte 215₺, Çilekli Matcha 245₺, Matcha Affogato 245₺.
+**Matcha Bar**: Matcha Latte, Çilekli Matcha, Matcha Affogato.
 
-**Espresso**: L'Affogato 280₺, Espresso M 110₺ / L 140₺, Americano M 165₺ / L 185₺, Latte M 195₺ / L 210₺, Flat White M 190₺ / L 200₺, Mocha M 245₺ / L 265₺, Cappuccino M 195₺ / L 210₺, Espresso Macchiato 115₺, İspanyol Latte M 250₺ / L 270₺, Cortado 200₺, Beyaz Çikolatalı Mocha M 245₺ / L 265₺, Karamel Latte M 245₺ / L 265₺, Tuzlu Karamel Latte M 245₺ / L 265₺, Toffeenut Latte M 250₺ / L 270₺, Balkabağı Latte M 250₺ / L 270₺, Türk Kahvesi M 130₺ / L 150₺, Filtre Kahve M 165₺ / L 185₺.
+**Espresso**: L'Affogato, Espresso, Americano, Latte, Flat White, Mocha, Cappuccino, Espresso Macchiato, İspanyol Latte, Cortado, Beyaz Çikolatalı Mocha, Karamel Latte, Tuzlu Karamel Latte, Toffeenut Latte, Balkabağı Latte, Türk Kahvesi, Filtre Kahve.
 
-**Soğuk Kahve**: Buzlu Chai M 210₺ / L 225₺, Buzlu Americano M 165₺ / L 185₺, Buzlu Caffè Latte M 195₺ / L 210₺, Buzlu Caffè Mocha M 245₺ / L 265₺, Buzlu Beyaz Çikolatalı Mocha M 245₺ / L 265₺, Buzlu Tuzlu Karamel Latte M 250₺ / L 270₺, Buzlu Toffeenut Latte M 250₺ / L 270₺, Buzlu Balkabağı Latte M 250₺ / L 270₺, Buzlu İspanyol Latte M 250₺ / L 270₺, Cold Brew M 200₺ / L 220₺, Çıtır Latte 250₺.
+**Soğuk Kahve**: Buzlu Chai, Buzlu Americano, Buzlu Caffè Latte, Buzlu Caffè Mocha, Buzlu Beyaz Çikolatalı Mocha, Buzlu Tuzlu Karamel Latte, Buzlu Toffeenut Latte, Buzlu Balkabağı Latte, Buzlu İspanyol Latte, Cold Brew, Çıtır Latte.
 
-**Soğuk İçecekler**: Sürpriz İçecek M 250₺ / L 270₺, Cool Lime M 200₺ / L 220₺, L'Af Limon 180₺, Soda 80₺, Su 60₺.
+**Soğuk İçecekler**: Sürpriz İçecek, Cool Lime, L'Af Limon, Soda, Su.
 
-**Sıcak İçecekler**: Chai Latte M 235₺ / L 250₺, Sıcak Çikolata M 230₺ / L 250₺, White Sıcak Çikolata M 245₺ / L 265₺, Caramel Sıcak Çikolata M 245₺ / L 265₺, Salep M 245₺ / L 265₺, Çay M 60₺ / L 90₺.
+**Sıcak İçecekler**: Chai Latte, Sıcak Çikolata, White Sıcak Çikolata, Caramel Sıcak Çikolata, Salep, Çay.
 
-**Frappe**: Frappe M 250₺ / L 270₺, Espresso Frappe M 250₺ / L 270₺, Mocha Frappe M 250₺ / L 270₺, Karamel Frappe M 250₺ / L 270₺.
+**Frappe**: Frappe, Espresso Frappe, Mocha Frappe, Karamel Frappe.
 
-**Smoothie**: Yaban Mersini M 250₺ / L 270₺, Mango M 250₺ / L 270₺, Elma M 250₺ / L 270₺, Protein Shake 270₺.
+**Smoothie**: Yaban Mersini, Mango, Elma, Protein Shake.
 
-**Frozen**: Çilek M 250₺ / L 270₺, Frambuaz M 250₺ / L 270₺, Çarkıfelek M 250₺ / L 270₺, Ananas M 250₺ / L 270₺.
+**Frozen**: Çilek, Frambuaz, Çarkıfelek, Ananas.
 
-**Soğuk Çay**: Limonlu Soğuk Çay M 245₺ / L 265₺, Şeftalili Soğuk Çay M 245₺ / L 265₺.
+**Soğuk Çay**: Limonlu Soğuk Çay, Şeftalili Soğuk Çay.
 
-**Tatlılar**: Donostia (L'Af Özel) 160₺, San Sebastian 290₺, Yaban Mersinli San Sebastian 295₺, L'Af Mango 270₺, L'Af Kahve 290₺, L'Af Antep Fıstığı 300₺, Çilek Magnolia 240₺, Muz Magnolia 240₺, Lotus Magnolia 250₺, Marlenka 270₺, Klasik Spoonful 220₺, Frambuazlı Cheesecake 260₺, Limonlu Cheesecake 260₺, Brownie 280₺, Cookie Aşkı (Dondurmalı) 290₺, Tiramisu 280₺.
+**Tatlılar**: Donostia (L'Af Özel), San Sebastian, Yaban Mersinli San Sebastian, L'Af Mango, L'Af Kahve, L'Af Antep Fıstığı, Çilek Magnolia, Muz Magnolia, Lotus Magnolia, Marlenka, Klasik Spoonful, Frambuazlı Cheesecake, Limonlu Cheesecake, Brownie, Cookie Aşkı (Dondurmalı), Tiramisu.
 
-**Atıştırmalıklar**: Karabuğday Simit 90₺, Rosbeef Sandviç 390₺, Hindi Fümeli Sandviç 350₺, Çıtır Granola Bar (Kenya) 150₺, Hindistan Cevizli Bar 90₺, Kakao Protein Bar 90₺, Koska Fındık 90₺.
+**Atıştırmalıklar**: Karabuğday Simit, Rosbeef Sandviç, Hindi Fümeli Sandviç, Çıtır Granola Bar (Kenya), Hindistan Cevizli Bar, Kakao Protein Bar, Koska Fındık.
 
-**Ekstralar**: Şurup 50₺, Ekstra Shot 50₺, Alternatif Süt 25₺.
+**Ekstralar**: Şurup, Ekstra Shot, Alternatif Süt.
 
 ## Mağaza Ürünleri
 
