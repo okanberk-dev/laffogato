@@ -54,7 +54,8 @@ export interface SiteBranch {
  * 2026: "Marinadaki adrese tuzla viaport marina adresi yazabilirsin": the
  * marina's own address (Viaport Marina Tuzla, Cami Mahallesi, 34940 Tuzla;
  * public marina listings disagree on the street, so none is printed). The
- * unit inside the marina and the phone are still unknown and stay empty.
+ * unit inside the marina is still unknown and stays empty. The phone is the
+ * one on the branch's Google Business Profile (operator, 29 Ara 2026).
  * The branch's karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026): the bookable room is the köşk's alone.
  */
@@ -66,7 +67,7 @@ export const MARINA_BRANCH: SiteBranch = {
   status: "open",
   streetAddress: "Viaport Marina Tuzla, Cami Mah.",
   localityLine: "34940 Tuzla / İstanbul",
-  phone: "",
+  phone: "+90 543 412 33 80",
   // One source: the card's line and the order hours are the same numbers.
   hoursLabel: `${MARINA_HOURS.open} - ${MARINA_HOURS.close}`,
   dailyHours: { ...MARINA_HOURS },

@@ -8,6 +8,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 ## 0.9.1 (29 Aralık 2026)
 
 - Sıkça sorulan sorular artık içecek fiyatı yazmaz, güncel menüye yönlendirir. Önceden menüyle çelişen eski fiyatlar yazıyordu (Matcha Latte 215₺, menüde 250₺); arama motorlarına verilen hâli de aynıydı. Yapay zekâ araçlarına verilen site özetlerinden de menü fiyatları kalktı.
+- L'Affogato Marina'nın telefonu (+90 543 412 33 80) ziyaret sayfasındaki Marina kartında, Tuzla Marina rehberinde ve uygulamaya giden şube bilgisinde yer alır; önceden "çok yakında" yazıyordu.
 - Sıkça sorulan sorular ve site özetleri köşkün 1 Ocak'ta kapalı olduğunu artık söylemez: köşk 1 Ocak'ta açık.
 
 ## 0.9.0 (19 Aralık 2026)
