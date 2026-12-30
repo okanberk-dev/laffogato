@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.8 (30 Aralık 2026)
+
+- İki şubenin menüsü Yandex Haritalar'a kendiliğinden gidebilir. Site, köşkün ve Marina'nın menüsünü Yandex'in okuduğu biçimde ayrı birer adreste yayınlar (laffogato.net/yandex/tuzla.xml ve laffogato.net/yandex/marina.xml): ürünler, şubenin o anki fiyatı, görsel ve "Görsel temsilidir" notu. Panelde değişen fiyat, tükenen ya da menüden kalkan ürün için artık elle liste yüklemek gerekmez.
+
 ## 0.9.7 (29 Aralık 2026)
 
 - İletişim e-postası değişti: info@laffogato.net. Sayfa altı, ziyaret ve ürün sayfaları, sipariş ve bülten çıkış sayfaları, sözleşmeler, şirket bilgileri ve yapay zekâ araçlarına verilen site özetleri yeni adresi yazar. Ayarlar'da ayrı bir adres girilmemişse operasyon bildirimleri ve müşterinin yanıtları da bu adrese gelir. E-postaların gönderen adresi aynı kaldı.

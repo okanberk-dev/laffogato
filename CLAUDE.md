@@ -605,6 +605,8 @@ src/
     odeme/donus/             → Sanal POS'un MÜŞTERİYİ POST ettiği dönüş
                                (PAYNKOLAY_SUCCESS_URL + _FAIL_URL burayı göstermeli)
     gorsel/                  → Yüklenen görsellerin önbelleklenebilir servisi
+    yandex/                  → Şubenin menüsü Yandex Haritalar beslemesi olarak
+                               (/yandex/<şube>.xml; docs/YANDEX-MENU.md)
     bulten/cikis/            → Tek tıkla bülten aboneliğinden çıkış (6563)
   proxy.ts                   → (src/ kökünde) Supabase oturum yenileme +
                                cookie-tabanlı admin guard
