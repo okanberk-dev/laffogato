@@ -6,9 +6,9 @@ import type { GuideSource } from "./guide-content";
 export const SPANISH_LATTE_GUIDE: GuideSource = {
   slug: "spanish-latte-nedir",
   title: "Spanish latte nedir?",
-  metaTitle: "Spanish Latte Nedir? İçeriği, Tarifi ve Latte Farkı",
+  metaTitle: "Spanish Latte Nedir, İçinde Ne Var? 5 Dakikada Tarifi",
   metaDescription:
-    "Spanish latte nedir, içinde ne var? Espresso, yoğunlaştırılmış süt ve süt oranı, latteden farkı, sıcak ve buzlu tarif, tatlılık ayarı bu rehberde. Hemen okuyun.",
+    "Espresso, süt ve 2 yemek kaşığı yoğunlaştırılmış süt: 5 dakikada sıcak spanish latte. Gram gram ölçüler, buzlu tarifi, latteden farkı ve sık yapılan hatalar.",
   excerpt:
     "Espresso, şekerli yoğunlaştırılmış süt ve sütle yapılan tatlı, kremamsı bir latte: spanish latte. İçeriği ve oranları, latteden farkı, sıcak ve buzlu tarifi, evde yoğunlaştırılmış süt yapımı bu rehberde.",
   primaryKeyword: "spanish latte",
