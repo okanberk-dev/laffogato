@@ -21,8 +21,18 @@ const PRIVATE_PATHS = [
 ];
 
 /**
- * Crawlers named individually so their access is explicit - search engines,
- * social unfurlers and the AI crawlers `llms.txt` is written for.
+ * The karaoke calendar's day and hour links. Every day adds a new
+ * `/karaoke?tarih=…` (and one per `&saat=…`), all canonical to /karaoke, so
+ * the set never ends: in Dec 2026 Search Console listed 110 of them as
+ * "alternate page with proper canonical tag" while 30 real pages from the
+ * sitemap (/magaza among them) still waited for their first crawl. /karaoke
+ * itself stays open.
+ */
+const CALENDAR_PATHS = ["/karaoke?tarih="];
+
+/**
+ * Crawlers named individually so their access is explicit - search engines
+ * and the AI crawlers `llms.txt` is written for.
  *
  * Each still carries the private-path disallow list. A named group REPLACES
  * the `*` group for that agent rather than adding to it, so listing a bot with
@@ -46,10 +56,13 @@ const NAMED_CRAWLERS = [
   "Amazonbot",
   "Meta-ExternalAgent",
   "Bytespider",
-  "FacebookExternalHit",
-  "Twitterbot",
-  "LinkedInBot",
 ];
+
+/**
+ * Link unfurlers fetch the one address somebody shared; they do not walk the
+ * calendar. A shared `/karaoke?tarih=…` keeps its preview card.
+ */
+const LINK_UNFURLERS = ["FacebookExternalHit", "Twitterbot", "LinkedInBot"];
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   // Preview / development deployments: tell every crawler to stay away so
@@ -71,8 +84,12 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
 
   return {
     rules: [
-      { userAgent: "*", allow: ["/"], disallow: PRIVATE_PATHS },
-      ...NAMED_CRAWLERS.map((userAgent) => ({
+      ...["*", ...NAMED_CRAWLERS].map((userAgent) => ({
+        userAgent,
+        allow: ["/"],
+        disallow: [...PRIVATE_PATHS, ...CALENDAR_PATHS],
+      })),
+      ...LINK_UNFURLERS.map((userAgent) => ({
         userAgent,
         allow: ["/"],
         disallow: PRIVATE_PATHS,

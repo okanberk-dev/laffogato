@@ -34,6 +34,12 @@ ve `public/llms*.txt` de güncellenmeli. `tests/seo-site.test.ts` ve
 - `robots.ts` üretim dışı deploy'larda (`VERCEL_ENV !== production`) tüm siteyi
   kapatır - preview URL'leri canlı domain ile yarışmaz.
 - `/admin`, `/api`, `/uye`, `/odeme` crawl dışı.
+- `/karaoke?tarih=…` crawl dışı (31 Ara 2026): takvim her gün yeni adres
+  üretir, hepsinin kanoniği `/karaoke`. Search Console'da 110'u birikmişken
+  site haritasındaki 30 sayfa hiç taranmamıştı. Bağlantı önizlemesi yapan
+  botlar (Facebook, X, LinkedIn) bu kuralın dışındadır.
+- `sitemap.ts` `CONTENT_REVISION`: sabit sayfaların `lastmod`'u. Sitenin
+  metni topluca değişince o güne taşınır, istek anına bağlanmaz.
 - Yapay zekâ tarayıcıları (GPTBot, ClaudeBot, PerplexityBot, Google-Extended…)
   **açık** bırakıldı; `llms.txt` onlar için derlenmiş özet sunar.
 

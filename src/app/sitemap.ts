@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 // content updates. A request-time `new Date()` would report every URL as
 // "just modified" on each crawl, noise that search engines learn to distrust.
 // Product detail pages still use their real per-row updatedAt below.
-const CONTENT_REVISION = new Date("2026-09-26T00:00:00.000Z");
+const CONTENT_REVISION = new Date("2026-12-29T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // A closed site publishes no sitemap. Both switches matter: the admin's
