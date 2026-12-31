@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.11 (31 Aralık 2026)
+
+- Chai tea latte rehberinin Google'da görünen açıklamasındaki yazım hatası düzeltildi.
+
 ## 0.9.10 (31 Aralık 2026)
 
 - İspanyol latte ve chai tea latte rehberlerinin Google'da görünen başlığı ve açıklaması yenilendi: insanların en çok sorduğu "içinde ne var" sorusunu, tarifin süresini ve ölçüsünü söyler. Sayfaların metni aynı.
