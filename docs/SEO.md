@@ -232,6 +232,16 @@ kurulamayan sayfa, sıralansa bile işe yaramaz.
   karşılanıyor, ayrı sayfa açılmadı. Yeni bir rehber açmadan önce bu tablo
   güncel Search Console verisiyle yeniden okunmalı.
 
+### Tıklama oranı düşük iki rehber (31 Aralık 2026)
+
+- Search Console, 2-29 Aralık: `spanish-latte-nedir` 14.343 gösterim, 39
+  tıklama (%0,3, ortalama 6,8. sıra); `chai-tea-latte` 12.554 gösterim, 25
+  tıklama (%0,2, 6,4. sıra). Chai'de en çok gösterim alan sorgu "chai tea
+  latte içinde ne var" (1.901 gösterim, 0 tıklama).
+- İkisinin `metaTitle` ve `metaDescription`'ı bu soruyu ve tarifin süresini
+  söyler oldu; gövde değişmedi. Karşılaştırma yayından dört hafta sonra bu
+  rakamlarla yapılır.
+
 ### Rehber fotoğrafları
 
 - Her rehberin bir fotoğrafı var: `public/rehber/<slug>.webp`, 3:2, sayfanın

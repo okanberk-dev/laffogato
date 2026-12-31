@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.10 (31 Aralık 2026)
+
+- İspanyol latte ve chai tea latte rehberlerinin Google'da görünen başlığı ve açıklaması yenilendi: insanların en çok sorduğu "içinde ne var" sorusunu, tarifin süresini ve ölçüsünü söyler. Sayfaların metni aynı.
+
 ## 0.9.9 (31 Aralık 2026)
 
 - Google artık karaoke takviminin her gün ve saat bağlantısını ayrı bir sayfa gibi taramıyor (robots.txt). Karaoke sayfasının kendisi aramada kalır; Google'ın tarama payı, henüz hiç taramadığı mağaza, menü ve rehber sayfalarına kalır.
