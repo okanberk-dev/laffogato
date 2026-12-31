@@ -8,7 +8,7 @@ export const CHAI_LATTE_GUIDE: GuideSource = {
   title: "Chai tea latte nedir?",
   metaTitle: "Chai Tea Latte Nedir, İçinde Ne Var? Evde Tarifi",
   metaDescription:
-    "Siyah çay, süt, tarçın, kakule, zencefil ve karanfil: chai tea latte'nin içindekiler, kafein bilgisi ve bütün baharatla evde 25 dakikada iki bardak tarifi.",
+    "Siyah çay, süt, tarçın, kakule, zencefil ve karanfil: chai tea latte'nin içindekileri, kafein bilgisi ve bütün baharatla evde 25 dakikada iki bardak tarifi.",
   excerpt:
     "Baharatlarla demlenmiş siyah çayın köpürtülmüş sütle buluştuğu içecek: chai tea latte. İçindekiler, baharatların tadı, kafein, masala chai ile farkı ve bütün baharatla evde tarifi.",
   primaryKeyword: "chai tea latte",
