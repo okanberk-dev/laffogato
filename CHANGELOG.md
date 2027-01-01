@@ -10,7 +10,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 - Yönetim panelinin menüsünde karaoke sayısı artık mavi: bugünkü rezervasyon bir bilgi, iş değil. Kırmızı sayı yalnız bekleyen işte kalır (açık sipariş, dikkat isteyen fatura).
 - Yeni uygulama duyurusu taslak olarak başlar. "Yayında" işaretlenmezse düğme "Taslak olarak kaydet" der ve duyuru uygulamada görünmez; işaretlenince "Duyuruyu yayınla" der. Önceden "Duyuruyu oluştur" duyuruyu hemen bütün telefonlara çıkarıyordu.
 - Genel bakış'taki "Son 7 gün" net cirosu, içinde karaoke ön ödemesi varsa siparişten ve karaokeden geleni ayrı yazar ("Sipariş ₺0,00 · karaoke ₺4.000,00").
-- Sekmeli bölümlerde konum satırı ilk sekmeyi de adlandırır: Duyurular listesi artık "Uygulama akışı › Duyurular", yeni duyuru "Uygulama akışı › Duyurular › Yeni" der (Gönderiler'deki gibi). Bülten, Slaytlar, Site metinleri ve Ayarlar'ın ilk sekmesi de aynı biçimde görünür.
+- Sekmeli bölümlerde konum satırı ilk sekmeyi de adlandırır: Duyurular listesi artık "Uygulama akışı › Duyurular", yeni duyuru "Uygulama akışı › Duyurular › Yeni" der (Gönderiler'deki gibi). Bülten, Slaytlar, Site metinleri ve Ayarlar'ın ilk sekmesi de aynı biçimde görünür. Menü daveti sayfası da "Ayrıntı" yerine kendi adıyla yazar.
 
 ## 0.12.0 (2 Ocak 2027)
 

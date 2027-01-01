@@ -111,6 +111,7 @@ export interface Crumb {
 const SEGMENT_LABELS: Record<string, string> = {
   yeni: "Yeni",
   duzenle: "Düzenle",
+  "menu-daveti": "Menü daveti",
   yazdir: "Yazdır",
   "ice-aktar": "İçe aktar",
   "gun-sonu": "Gün sonu",
