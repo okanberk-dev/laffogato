@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { GuardedActionForm } from "@/components/admin/guarded-action-form";
 import {
   Card,
@@ -42,11 +44,21 @@ export function AppAnnouncementForm({
   action,
   defaults,
   submitLabel,
+  draftLabel,
 }: {
   action: ModalAction;
   defaults?: AppAnnouncementDefaults;
+  /** The button while "Yayında" is ticked (or always, without draftLabel). */
   submitLabel: string;
+  /**
+   * A new announcement starts as a draft and the button says so while the
+   * box is clear. Until 20 Ara 2026 the box started ticked and "Duyuruyu
+   * oluştur" put the card on every phone's home screen at once: there is no
+   * summary step here, unlike the post wizard.
+   */
+  draftLabel?: string;
 }) {
+  const [live, setLive] = useState(defaults?.isActive ?? !draftLabel);
   return (
     <GuardedActionForm action={action} className="grid gap-4">
       <Card>
@@ -74,7 +86,7 @@ export function AppAnnouncementForm({
                 defaultValue={defaults?.title ?? ""}
                 maxLength={80}
                 required
-                placeholder="Hafta sonu 24:00'e kadar"
+                placeholder="Yılbaşı gecesi 03:00'e kadar açığız"
               />
             </Field>
           </FieldRow>
@@ -127,13 +139,23 @@ export function AppAnnouncementForm({
           <Checkbox
             name="isActive"
             label="Yayında"
-            defaultChecked={defaults?.isActive ?? true}
+            checked={live}
+            onChange={(e) => setLive(e.currentTarget.checked)}
+            aria-describedby="announcement-live-hint"
           />
+          <p
+            id="announcement-live-hint"
+            className="text-sm text-[var(--admin-text-mute)]"
+          >
+            {live
+              ? "Kaydedince uygulamanın ana sayfasında görünür (başlangıç verdiysen o andan)."
+              : "Taslak: listede “Kapalı” durur, uygulamada görünmez. Hazır olunca listeden yayına al."}
+          </p>
         </div>
       </Card>
 
       <FormActions
-        submitLabel={submitLabel}
+        submitLabel={!live && draftLabel ? draftLabel : submitLabel}
         backHref="/admin/mobil/duyurular"
       />
     </GuardedActionForm>

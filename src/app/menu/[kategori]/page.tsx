@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { LaffogatoApp } from "@/components/laffogato/app";
 import { SeoContent } from "@/components/laffogato/seo-content";
 import { getActiveCustomer } from "@/lib/customer/auth";
-import { siteFaq } from "@/lib/seo/faq";
+import { menuCategoryFaq } from "@/lib/seo/category-faq";
+import { menuCategoryGuides, menuGuideLinks } from "@/lib/seo/guide-links";
 import { siteHoursLines } from "@/lib/seo/hours-text";
 import { MENU_CATEGORY_ROUTES } from "@/lib/seo/pages";
-import { breadcrumbLd, menuSectionLd } from "@/lib/seo/structured-data";
+import { breadcrumbLd, faqLd, menuSectionLd } from "@/lib/seo/structured-data";
 import { isDegradedRequest } from "@/lib/db/health";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { openGraphBase } from "@/lib/seo/site";
@@ -94,10 +95,20 @@ export default async function MenuCategoryPage({ params }: RouteParams) {
     `/menu/${cat.slug}`,
   );
 
+  const faq = menuCategoryFaq(cat, fullMenu[cat.menuKey], {
+    hours: siteHoursLines(settings),
+    pickup:
+      settings.mobileApp.ordering.cafeEnabled &&
+      settings.mobileApp.ordering.pickupEnabled,
+    tableOrder: settings.mobileApp.ordering.tableEnabled,
+  });
+  const now = new Date();
+
   return (
     <>
       <JsonLd data={breadcrumb} />
       {section ? <JsonLd data={section} /> : null}
+      <JsonLd data={faqLd(faq, `/menu/${cat.slug}`)} />
       <LaffogatoApp
         degraded={isDegradedRequest()}
         initialRoute="menu"
@@ -108,7 +119,16 @@ export default async function MenuCategoryPage({ params }: RouteParams) {
           menuPricesEffectiveDate: settings.menuPricesEffectiveDate,
         }}
         menu={filteredMenu}
-        seoSlot={<SeoContent faq={siteFaq(siteHoursLines(settings))} contact={venueContact(settings)} />}
+        guideLinks={menuGuideLinks(filteredMenu, now)}
+        seoSlot={
+          <SeoContent
+            faq={faq}
+            contact={venueContact(settings)}
+            title={`${cat.breadcrumbLabel} hakkında merak edilenler`}
+            lede="Yanıtlar bugünkü menüden ve köşkün güncel saatlerinden gelir."
+            guides={menuCategoryGuides(cat.menuKey, now)}
+          />
+        }
         wishlist={customer?.wishlist}
         isAuthenticated={!!customer}
         shopHeroSlides={heroSlides.map((s) => ({

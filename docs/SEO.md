@@ -18,11 +18,11 @@ token'ları ve anahtar kelime çekirdeği burada. Aşağıdaki her şey buradan 
 | Sayfa başlıkları ve açıklamaları                        | `src/lib/seo/pages.ts`           |
 | `sitemap.xml`                                           | `src/app/sitemap.ts`             |
 | `robots.txt`                                            | `src/app/robots.ts`              |
-| `llms.txt` / `llms-full.txt`                            | `public/` (elle güncellenir)     |
+| `llms.txt` / `llms-full.txt`                            | `src/lib/seo/llms-response.ts`   |
 
 **Adres, telefon veya e-posta değişirse** `site.ts` ile birlikte
-`src/lib/legal/entity.ts`, `src/lib/admin/store.ts` içindeki `defaultSettings()`
-ve `public/llms*.txt` de güncellenmeli. `tests/seo-site.test.ts` ve
+`src/lib/legal/entity.ts` ve `src/lib/admin/store.ts` içindeki
+`defaultSettings()` de güncellenmeli. `tests/seo-site.test.ts` ve
 `tests/domain.test.ts` bu tutarlılığı bozulunca kırmızıya döner.
 
 ---
@@ -34,8 +34,35 @@ ve `public/llms*.txt` de güncellenmeli. `tests/seo-site.test.ts` ve
 - `robots.ts` üretim dışı deploy'larda (`VERCEL_ENV !== production`) tüm siteyi
   kapatır - preview URL'leri canlı domain ile yarışmaz.
 - `/admin`, `/api`, `/uye`, `/odeme` crawl dışı.
+- `/karaoke?tarih=…` crawl dışı (31 Ara 2026): takvim her gün yeni adres
+  üretir, hepsinin kanoniği `/karaoke`. Search Console'da 110'u birikmişken
+  site haritasındaki 30 sayfa hiç taranmamıştı. Bağlantı önizlemesi yapan
+  botlar (Facebook, X, LinkedIn) bu kuralın dışındadır.
+- `sitemap.ts` `CONTENT_REVISION`: sabit sayfaların `lastmod`'u. Sitenin
+  metni topluca değişince o güne taşınır, istek anına bağlanmaz.
 - Yapay zekâ tarayıcıları (GPTBot, ClaudeBot, PerplexityBot, Google-Extended…)
   **açık** bırakıldı; `llms.txt` onlar için derlenmiş özet sunar.
+
+**Canlı veriden metinler (1 Oca 2027)**
+
+- `/llms.txt` (dizin) ve `/llms-full.txt` (tam metin) route'tur. Elle tutulan
+  `public/` kopyaları canlı menüdeki 20'den fazla kalemi bilmiyordu ve fiyat
+  ile saat yazamıyordu. Şimdi menü, fiyat, alerjen, mağaza, saat, karaoke
+  kuralı, damga ve kargo sitenin okuduğu yerden gelir; metin okunduğu günü
+  yazar. CDN'de bir saat durur. Veritabanı yoksa 503, site dizine kapalıysa
+  404 döner.
+- Menü ve mağaza kategorilerinin sonunda o kategorinin soruları vardır
+  (`category-faq.ts`): hangi kalemler var, ne kadar, laktozsuz süt, alerjen,
+  adres ve saat, kargo, iade. Sayfadaki soruların tamamı FAQPage
+  JSON-LD'dedir, fazlası ya da eksiği değil.
+- `guide-links.ts` menü kalemini, kategoriyi ve ürünü rehberine bağlar
+  (kartta, kategori sonunda, ürün sayfasında). Günü gelmemiş yazıya bağlantı
+  çıkmaz.
+- Ürünü olmayan mağaza rafı `noindex, follow` olur ve `sitemap.xml`'de yer
+  almaz; ürün eklenince ikisi de kendiliğinden geri döner. Veritabanı
+  kesintisinde hiçbir raf dizinden çıkarılmaz.
+- `/rehber/feed.xml` yayındaki yazıların RSS akışıdır; `/rehber` onu
+  `<link rel="alternate">` ile duyurur.
 
 **Canonical**
 
@@ -226,6 +253,63 @@ kurulamayan sayfa, sıralansa bile işe yaramaz.
   karşılanıyor, ayrı sayfa açılmadı. Yeni bir rehber açmadan önce bu tablo
   güncel Search Console verisiyle yeniden okunmalı.
 
+### Tıklama oranı düşük iki rehber (31 Aralık 2026)
+
+- Search Console, 2-29 Aralık: `spanish-latte-nedir` 14.343 gösterim, 39
+  tıklama (%0,3, ortalama 6,8. sıra); `chai-tea-latte` 12.554 gösterim, 25
+  tıklama (%0,2, 6,4. sıra). Chai'de en çok gösterim alan sorgu "chai tea
+  latte içinde ne var" (1.901 gösterim, 0 tıklama).
+- İkisinin `metaTitle` ve `metaDescription`'ı bu soruyu ve tarifin süresini
+  söyler oldu; gövde değişmedi. Karşılaştırma yayından dört hafta sonra bu
+  rakamlarla yapılır.
+
+### Yayın takvimi: haftada iki yazı (Ocak - Şubat 2027)
+
+Operatör (1 Oca 2027): _"önümüzdeki 2 aya haftada 2 olacak şekilde telifsiz
+fotolarla blog yazıları da zamanla otomatik olsun"_. On altı yazı kodda
+hazır durur ve her biri kendi gününde, İstanbul saatiyle 00:00'da
+kendiliğinden açılır; o gün dağıtım yapmak ya da bir düğmeye basmak gerekmez.
+
+| Yayın günü      | Sayfa                            | Hedef küme                                                          |
+| --------------- | -------------------------------- | ------------------------------------------------------------------- |
+| 5 Oca 2027, Sal | `salep-tarifi`                   | salep tarifi · evde salep · nişastayla salep                        |
+| 8 Oca, Cum      | `sicak-cikolata-tarifi`          | sıcak çikolata tarifi · yoğun / kakaolu sıcak çikolata              |
+| 12 Oca, Sal     | `moka-pot-nasil-kullanilir`      | moka pot nasıl kullanılır · moka pot kahve ölçüsü · temizliği       |
+| 15 Oca, Cum     | `kahvede-kafein-miktari`         | kahvede ne kadar kafein var · türk kahvesi / filtre kahve kafein    |
+| 19 Oca, Sal     | `turk-kahvesi-nasil-yapilir`     | türk kahvesi nasıl yapılır · köpüklü türk kahvesi · ölçüsü          |
+| 22 Oca, Cum     | `mocha-nedir`                    | mocha nedir · white mocha nedir · mocha latte farkı                 |
+| 26 Oca, Sal     | `filtre-kahve-nasil-yapilir`     | filtre kahve nasıl yapılır · su oranı · french press                |
+| 29 Oca, Cum     | `cookie-tarifi`                  | cookie tarifi · yumuşak cookie · dondurmalı cookie                  |
+| 2 Şub, Sal      | `americano-nedir`                | americano nedir · americano filtre kahve farkı · iced americano     |
+| 5 Şub, Cum      | `tuzla-sevgililer-gunu`          | tuzla sevgililer günü · tuzla romantik mekan                        |
+| 9 Şub, Sal      | `limonlu-cheesecake-tarifi`      | limonlu cheesecake tarifi · cheesecake neden çatlar                 |
+| 12 Şub, Cum     | `cantucci-tarifi`                | biscotti tarifi · cantucci · bademli italyan kurabiyesi             |
+| 16 Şub, Sal     | `arabica-robusta-farki`          | arabica robusta farkı · kahve çekirdeği çeşitleri                   |
+| 19 Şub, Cum     | `sut-kopugu-nasil-yapilir`       | süt köpüğü nasıl yapılır · latte art · süt kaç derecede köpürür     |
+| 23 Şub, Sal     | `kahve-cekirdegi-nasil-saklanir` | kahve nasıl saklanır · buzdolabında saklanır mı · öğütme dereceleri |
+| 26 Şub, Cum     | `tuzla-gezilecek-yerler`         | tuzla gezilecek yerler · tuzla'da ne yapılır · tuzla sahil          |
+
+- **Hepsi "doğrulanmadı"dır:** Semrush'a erişim olmayan bir oturumda açıldı,
+  sorguların var olduğuna yalnız Google'ın arama önerileriyle bakıldı.
+  Ölçülünce hacim ve zorluk yukarıdaki tabloya yazılır.
+- **Metinler** `src/lib/seo/guides-2027/<slug>.ts`, sıra
+  `src/lib/seo/guides-scheduled.ts`. Günü `publishedAt` söyler; bir yazıyı
+  kaydırmak için `publishedAt` ile `updatedAt` değişir ve liste sırası
+  korunur.
+- **Günü gelmeyen yazı** sitenin hiçbir yerinde yoktur: adresi 404'tür, hub,
+  anasayfa, footer çipleri, ilgili yazılar ve site haritası onu anmaz
+  (`guides.ts` `publishedGuides`, `newestGuides`, `relatedGuides`). Yalnız
+  fotoğraf dosyası ve paylaşım kartı, adresini tahmin eden biri için açıktır.
+- **Önizleme** panelde: Site metinleri › Rehber (`/admin/rehber`), sıradaki
+  yazının adına dokununca.
+- **Haber verme:** günlük iş (`/api/cron/daily`, `indexnow` adımı) o gün ve
+  bir gün önce çıkan yazıları, `/rehber`'i ve anasayfayı IndexNow'a bildirir
+  (`src/lib/seo/indexnow.ts`; yalnız üretimde). Google site haritasını okur.
+- **Kaynak:** metindeki bir rakamın ya da yer bilgisinin dayanağı `sources`
+  alanındadır; sayfada "Kaynaklar", JSON-LD'de `citation`.
+- `npm run test:rehber-takvimi` (CI'da) günleri, gizliliği, meta
+  uzunluklarını, fotoğrafı, iç bağlantıları ve metin kurallarını tutar.
+
 ### Rehber fotoğrafları
 
 - Her rehberin bir fotoğrafı var: `public/rehber/<slug>.webp`, 3:2, sayfanın
@@ -278,10 +362,13 @@ site haritası.
    Hacim ve zorluk olmadan sayfa açma.
 2. İçeriği `src/lib/seo/guide-content.ts` içine `GuideSource` şeklinde ekle.
 3. `src/lib/seo/guides.ts` içindeki `ORDER` dizisine slug'ı koy.
-4. `src/lib/seo/guide-nav.ts` içine footer bağlantısını ekle.
-5. `npm test` - `tests/guides.test.ts` meta uzunluklarını, iç bağlantı
-   geçerliliğini, sağlık iddiası olmadığını ve footer ile registry'nin
-   uyumunu denetler.
+4. Zamanlı yazıysa `publishedAt` ver ve `guides-scheduled.ts`'e ekle; `TOPICS`
+   (`guides.ts`) hub'daki rafını söyler.
+5. Fotoğrafını `og-pages.tsx` `GUIDE_PICTURES`'a yaz, künyesini
+   `docs/MEDIA-LICENSES.md`'ye ekle.
+6. `npm run test:rehber-takvimi`.
+
+Footer ve anasayfa yeni yazıyı kendiliğinden alır (`newestGuides`).
 
 Sitemap ve JSON-LD otomatik; ayrıca dokunmak gerekmez.
 
@@ -321,13 +408,14 @@ yanı" - insanlar tarifi böyle veriyor).
   gönderili. Bing Webmaster ve Yandex Webmaster hesapları yok: Bing'de
   "Google Search Console'dan içe aktar" iki tıklamadır; ikisine de dizine
   ekleme IndexNow ile gider.
-- **Ad-adres-telefon tutarsızlığı (25 Ekim 2026, açık):** site "Postane Mah.
-  Atatürk Cad. No: 28 İç Kapı No: 1" ve +90 536 429 09 19 diyor; Google
-  İşletme Profili "29 Ekim Cd. No: 28" ve 0543 412 33 80; Yandex Haritalar
-  "Atatürk Cad. 26" ve +90 543 412 33 80. Yerel aramada üçünün aynı olması
-  gerekir. Doğrusu operatör kararıdır (adres değişikliği Google'da yeniden
-  doğrulama isteyebilir); karar verilince site `site.ts` / Ayarlar, profil
-  ve Yandex aynı satıra getirilir.
+- **Ad-adres-telefon (29 Aralık 2026):** site ile Google İşletme Profili artık
+  aynı satırı yazar: köşk "Postane Mah. 29 Ekim Cad. No: 28", +90 536 429 09
+  19; Marina +90 533 225 59 69 (operatör, 29 Ara 2026). İki profilde de mesaj
+  (SMS) numarası telefonla aynıdır.
+  Şirketin vergi levhasındaki adresi (Atatürk Cad. No: 28 İç Kapı No: 1) yalnız
+  künyede, faturada ve hukuk metinlerinde durur. **Açık:** Yandex Haritalar
+  hâlâ "Atatürk Cad. 26" ve +90 543 412 33 80 diyor; Yandex İşletmem'den
+  düzeltilir.
 
 ---
 

@@ -23,6 +23,7 @@ export function guideWithHours(guide: Guide, lines: SiteHoursLines): Guide {
       bullets: s.bullets?.map(f),
       ordered: s.ordered?.map(f),
       table: s.table?.map((r) => ({ key: f(r.key), value: f(r.value) })),
+      closing: s.closing?.map(f),
     })),
     faq: guide.faq.map((e) => ({ q: f(e.q), a: f(e.a) })),
   };

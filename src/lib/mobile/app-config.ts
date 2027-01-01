@@ -387,7 +387,7 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = deepFreeze({
   venue: {
     shortName: "Tuzla · İstanbul",
     landmark: "Menemenci Cumhur’un yanı",
-    mapsQuery: "L'Affogato, Atatürk Cad. No: 28, 34940 Tuzla, İstanbul",
+    mapsQuery: "L'Affogato, 29 Ekim Cad. No: 28, 34940 Tuzla, İstanbul",
   },
   store: {
     // The iOS app is on the App Store (1.1.0, operator, 5 Kas 2026): its

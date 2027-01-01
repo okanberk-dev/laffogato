@@ -6,9 +6,9 @@ import type { GuideSource } from "./guide-content";
 export const SPANISH_LATTE_GUIDE: GuideSource = {
   slug: "spanish-latte-nedir",
   title: "Spanish latte nedir?",
-  metaTitle: "Spanish Latte Nedir? İçeriği, Tarifi ve Latte Farkı",
+  metaTitle: "Spanish Latte Nedir, İçinde Ne Var? 5 Dakikada Tarifi",
   metaDescription:
-    "Spanish latte nedir, içinde ne var? Espresso, yoğunlaştırılmış süt ve süt oranı, latteden farkı, sıcak ve buzlu tarif, tatlılık ayarı bu rehberde. Hemen okuyun.",
+    "Espresso, süt ve 2 yemek kaşığı yoğunlaştırılmış süt: 5 dakikada sıcak spanish latte. Gram gram ölçüler, buzlu tarifi, latteden farkı ve sık yapılan hatalar.",
   excerpt:
     "Espresso, şekerli yoğunlaştırılmış süt ve sütle yapılan tatlı, kremamsı bir latte: spanish latte. İçeriği ve oranları, latteden farkı, sıcak ve buzlu tarifi, evde yoğunlaştırılmış süt yapımı bu rehberde.",
   primaryKeyword: "spanish latte",
@@ -210,7 +210,7 @@ export const SPANISH_LATTE_GUIDE: GuideSource = {
     {
       heading: "L'Affogato'da İspanyol Latte",
       paragraphs: [
-        "L'Affogato'nun menüsünde bu içecek İspanyol Latte adıyla yer alır ve 'yoğunlaştırılmış sütle hazırlanan tatlı latte' olarak tarif edilir. Evin espressosu Sirena'dır. Kafe, Tuzla'da restore edilmiş tarihi bir köşkte (Postane Mah. Atatürk Cad. No: 28) bulunur; Marmaray Tuzla durağına yürüyerek yaklaşık 6 dakika uzaklıktadır.",
+        "L'Affogato'nun menüsünde bu içecek İspanyol Latte adıyla yer alır ve 'yoğunlaştırılmış sütle hazırlanan tatlı latte' olarak tarif edilir. Evin espressosu Sirena'dır. Kafe, Tuzla'da restore edilmiş tarihi bir köşkte (Postane Mah. 29 Ekim Cad. No: 28) bulunur; Marmaray Tuzla durağına yürüyerek yaklaşık 6 dakika uzaklıktadır.",
       ],
     },
   ],
@@ -274,5 +274,11 @@ export const SPANISH_LATTE_GUIDE: GuideSource = {
     category: "İçecek",
     cuisine: "İspanyol",
   },
-  related: ["espresso-cesitleri", "frappe-nedir", "cold-brew-nedir"],
+  related: [
+    "espresso-cesitleri",
+    "mocha-nedir",
+    "sut-kopugu-nasil-yapilir",
+    "frappe-nedir",
+    "cold-brew-nedir",
+  ],
 };

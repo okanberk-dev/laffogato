@@ -1914,7 +1914,8 @@ export type CampaignTemplateName =
   | "kampanya-yeni-urun"
   | "kampanya-indirim"
   | "bulten-kampanya"
-  | "mobil-uygulama";
+  | "mobil-uygulama"
+  | "menu-davet";
 
 /**
  * `mobil-uygulama` is the app launch announcement: fixed copy, no form
@@ -1932,6 +1933,7 @@ export const CAMPAIGN_TEMPLATES: readonly CampaignTemplateName[] = [
   "kampanya-indirim",
   "bulten-kampanya",
   "mobil-uygulama",
+  "menu-davet",
 ];
 
 /**

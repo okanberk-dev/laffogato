@@ -40,8 +40,13 @@ yapılır.
   oku:** proje bir kez Supabase'den taşındı ve sebebi bir aylık kesintiydi.
   Sağlayıcının adı 35 hukuki pasajda geçer ve `{{DB_PROVIDER}}` token'ıyla tek
   kaynaktan gelir (`src/lib/legal/entity.ts`).
-- **Adres:** Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1 (Menemenci
-  Cumhur'un yanı), 34940 Tuzla / İstanbul — vergi levhasıyla doğrulandı
+- **Adres:** iki ayrı bilgi. **Kafenin** adresi Postane Mah. 29 Ekim Cad.
+  No: 28 (Menemenci Cumhur'un yanı), 34940 Tuzla / İstanbul: Google İşletme
+  Profili'yle aynı, operatör 29 Ara 2026'da _"googeldaki adresler doğru"_
+  dedi (`SITE.address`, `LOCATION`, Ayarlar › Genel, uygulamanın harita
+  sorgusu). **Şirketin** adresi vergi levhasındaki Postane Mah. Atatürk Cad.
+  No: 28 İç Kapı No: 1'dir (`LEGAL_ENTITY.address`): sözleşmeler, künye ve
+  fatura onu yazar, operatör yeni levha getirmeden değişmez
 - **Auth:** Admin için env-credentialed imzalı cookie (`ADMIN_EMAIL` +
   `ADMIN_PASSWORD` + HMAC SHA256) ve TOTP 2FA. Müşteri için bcrypt hesap
 - **Ödeme:** Sağlayıcı bağımsız soyutlama (`src/lib/payment/`). Sanal POS
@@ -110,7 +115,7 @@ işlenir; uygulama onu L'Affogato'ya ya da başka bir yere göndermez. Yapay
 zekâ, tahmin ya da okuma yok. Kayıtta telefon artık isteğe bağlı (lafmobil
 karar 329). Sitede bunun anlamı:
 
-- Müşteriye görünen hiçbir metin (hukuk metinleri, `public/llms*.txt`, SSS
+- Müşteriye görünen hiçbir metin (hukuk metinleri, `/llms*.txt`, SSS
   ve SEO, e-posta şablonları, sayfa metadatası, panelden yazılan slayt,
   kampanya ve gönderiler) fA'L'ı, fal, burç, kehanet ya da yapay zekâ
   yorumunu uygulamanın bir özelliği olarak anlatmaz; Kahve Modu "eğlence
@@ -357,7 +362,7 @@ tutan test artık koşmuyor (en üstteki not): token değişince elle ölçülü
 
 Operatör: _"sitedeki görselleri panelden de yönetebiliyor olalım ... karaoke
 fotoğrafı admin panelden değiştirilebilir olsun"_. **Site metinleri ›
-Görseller** (`/admin/gorseller`, `content` bölümü): 19 alan (sayfa
+Görseller** (`/admin/gorseller`, `content` bölümü): 20 alan (sayfa
 açılışları, karaoke açılışı ve odası, anasayfa bölümleri, ziyaret ve hikâye
 kartları, franchise sayfasının iki fotoğrafı;
 `src/lib/admin/site-images-core.ts`). Yüklenen fotoğraf
@@ -496,6 +501,56 @@ parola ya da rol yok: yetki verilen üye sitede kendi üye çereziyle girer.
   veritabanı yok). Uygulamada barista girişte kasa ekranına kendiliğinden
   gitmez: o lafmobil'in işi (ayrı PR).
 
+## Rehber yayın takvimi (1 Oca 2027)
+
+Operatör: _"önümüzdeki 2 aya haftada 2 olacak şekilde telifsiz fotolarla blog
+yazıları da zamanla otomatik olsun"_. 5 Ocak - 26 Şubat 2027 arası her salı ve
+cuma bir yazı, toplam 16: metinler `src/lib/seo/guides-2027/`, sıra
+`guides-scheduled.ts`, gün `publishedAt`. Yazı günü gelince İstanbul saatiyle
+00:00'da kendiliğinden açılır; öncesinde adresi 404'tür ve hiçbir liste onu
+anmaz. Sayfalar rehberleri `publishedGuides` / `newestGuides` /
+`relatedGuides(…, now)` ile okur; `ALL_GUIDES` ve `findGuide` yalnız panelin
+takvimi, paylaşım kartı, IndexNow ve rehber sayfasınındır (test sayar).
+İstemci kodu rehber kaydını import etmez: anasayfa satırları
+`loadAppProps({ withGuides: true })`'dan gelir. Önizleme panelde: Site
+metinleri › Rehber (`/admin/rehber/<slug>`; panel çerezi yalnız `/admin`
+altında gider). Günlük iş yeni yazıyı IndexNow'a bildirir. Semrush ile
+doğrulanmadılar. Ayrıntı `docs/SEO.md` "Yayın takvimi"; test
+`npm run test:rehber-takvimi` (CI'da).
+
+## Arama ve yanıt motorları (1 Oca 2027)
+
+Operatör: _"seo geo aeo olarak gelişmiş yap"_. Ayrıntı `docs/SEO.md` "Canlı
+veriden metinler"; test `npm run test:seo` (CI'da).
+
+- **`/llms.txt` ve `/llms-full.txt` elle yazılmaz:** route, metni her istekte
+  canlı menü, fiyat, mağaza, saat, karaoke kuralı ve yayındaki rehberlerden
+  kurar (`src/lib/seo/llms.ts` saf, `llms-response.ts` okur). Bir saat CDN'de
+  durur; veritabanı yoksa 503. Ürün açıklaması yazılmaz.
+- **Kategori soruları** (`category-faq.ts`) menü ve mağaza kategorilerinde
+  sayfada ve FAQPage JSON-LD'de aynıdır; yanıtlar canlı menüden, fiyattan ve
+  kargo ayarından gelir, elle sayı yazılmaz.
+- **Kalemden rehbere** tek eşleme `guide-links.ts`'tedir; günü gelmemiş yazıya
+  bağlantı vermez. Yeni rehber yazınca oraya satır ekle.
+- **Ürünü olmayan raf** (bugün Hediye, Giyim) `noindex` ve site haritası
+  dışıdır; ürün eklenince kendiliğinden geri döner.
+- **Rehber akışı** `/rehber/feed.xml` (RSS).
+
+## Otomatik menü daveti (2 Oca 2027)
+
+Operatör: _"otomatik müşterilere izin verenlere mail gitsin çağırsın menüden
+ürünler vs. gösterilsin"_. Ayrıntı `docs/EMAIL-RESEND.md` "Menü daveti"; test
+`npm run test:menu-davet` (CI'da).
+
+- 14 Ocak 2027'den beri iki haftada bir perşembe 15:00'te, var olan kampanya
+  cron'unda; canlı menüden dört ürün. Ayar panelde: Bülten › Kampanyalar ›
+  Menü daveti (`settings."menuInvite"`; varsayılan açık).
+- Ticari e-postadır: `queueCampaignEmail`'den geçer, İYS kapısını ve kitle
+  kuralını baypas eden bir yol açılmaz. Kontrol eskiyse gitmez, Genel bakış iki
+  gün önceden söyler.
+- Ürün, fiyat ve fotoğraf elle yazılmaz; kampanyanın kimliği sıranın günüdür
+  (ikinci kez gitmez). `menu-davet` şablonu panelin kampanya formunda yoktur.
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**
@@ -600,6 +655,8 @@ src/
     odeme/donus/             → Sanal POS'un MÜŞTERİYİ POST ettiği dönüş
                                (PAYNKOLAY_SUCCESS_URL + _FAIL_URL burayı göstermeli)
     gorsel/                  → Yüklenen görsellerin önbelleklenebilir servisi
+    yandex/                  → Şubenin menüsü Yandex Haritalar beslemesi olarak
+                               (/yandex/<şube>.xml; docs/YANDEX-MENU.md)
     bulten/cikis/            → Tek tıkla bülten aboneliğinden çıkış (6563)
   proxy.ts                   → (src/ kökünde) Supabase oturum yenileme +
                                cookie-tabanlı admin guard
@@ -677,7 +734,8 @@ src/
     seo/                     → site.ts (NAP + sabitler) · structured-data ·
                                section-page · pages.ts (route SEO) · faq.ts ·
                                guides.ts + guide-content.ts (rehber içeriği) ·
-                               guide-structured-data.ts · guide-nav.ts ·
+                               guides-scheduled.ts + guides-2027/ (takvim) ·
+                               guide-structured-data.ts · indexnow.ts ·
                                og-card · og-pages · og-drawings · og-product
                                (paylaşım kartları, docs/SEO.md §2)
     consent/                 → cookie.ts (rıza durumu) · script.ts (Consent Mode v2)
@@ -760,10 +818,13 @@ alan basılmaz, adres girilene kadar harita bağlantısı ve JSON-LD yok
 marinada"_; saat _"açılış 10 kapanış 2300"_ ile "10:00 - 23:00" (gün
 söylenmedi, "Her gün" yazılmaz). 22 Kas 2026: _"Marinadaki adrese tuzla
 viaport marina adresi yazabilirsin"_: kart "Viaport Marina Tuzla, Cami Mah.
-/ 34940 Tuzla / İstanbul" yazar, haritayı "Viaport Marina Tuzla, Tuzla,
-İstanbul" aramasıyla açar (marinanın sokak adresinde kaynaklar ayrışıyor,
-sokak yazılmaz). Marinadaki birim ve telefon hâlâ boş; kart yalnız eksik
-olanı "çok yakında" diye söyler (`branchPending`). Aynı gün: _"Marinadaki
+/ 34940 Tuzla / İstanbul" yazar (marinanın sokak adresinde kaynaklar
+ayrışıyor, sokak yazılmaz). 29 Ara 2026: _"marina mad parfumerinin
+yanındayız ona göre bak düzenle her yerde"_: adres satırı "(MAD Parfüm'ün
+yanı)" der, harita "L'Affogato Marina, Viaport Marina Tuzla, İstanbul"
+aramasıyla açılır, koordinat (`geo`) o noktadır; uygulama da aynı kaydı okur. Telefon 29 Ara 2026'da yazıldı (+90 533 225 59 69; operatör:
+_"marina numarası: 5332255969"_, Google profiliyle aynı); kapı numarası hâlâ boş. Kart yalnız eksik saat
+ya da telefonu "çok yakında" diye söyler (`branchPending`). Aynı gün: _"Marinadaki
 karaoke rezervasyonlu değil ... marinada aktif değil henüz"_: metinler
 Marina'da karaokenin henüz aktif olmadığını ve başladığında rezervasyonla
 çalışmayacağını söyler; rezervasyonlu oda yalnız Tuzla'nın. Şubeler için JSON-LD hiç basılmaz (`structured-data.ts`). Uygulama, sipariş, damga, masa QR'ı ve karaoke
@@ -794,8 +855,8 @@ dahil) ödeme sayfasında yalnız "Gel al"ı çizer; masaya sipariş (QR) kendi
 anahtarıyla açık kalır. Sitenin kurye satırları (Ana Sayfa'nın sipariş kapısı
 ve uygulama maddesi, `/ziyaret`'in kurye kutusu) aynı anahtarı okur
 (`app-props.ts` → `courierEnabled`) ve kapalıyken gel-al süresini yazar
-(`tests/site-settings-reach.test.ts`). `public/llms.txt` sabittir: kurye geri
-gelince elle düzeltilir. Hukuk metinleri kuryeyi bir seçenek olarak anlatır ve
+(`tests/site-settings-reach.test.ts`). `/llms.txt` da aynı anahtarı
+okur (1 Oca 2027). Hukuk metinleri kuryeyi bir seçenek olarak anlatır ve
 değişmedi (seçeneğin kapalı olması metni yanlış yapmaz).
 
 ## Masalar (QR) ve "yeni sipariş" e-postası (15 Eki 2026)
@@ -1080,8 +1141,8 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   Ayarlar › Saatler sekmesi salt okur, `saveHoursAction` yok. Saat yazan
   metinler (SSS ve FAQPage JSON-LD, Marina rehberi, `/ziyaret` açıklaması)
   sayı değil token yazar (`{{TUZLA_SAAT}}`, `{{MARINA_SAAT}}`) ve
-  `src/lib/seo/hours-text.ts` onu aynı kuralla doldurur; `public/llms*.txt`
-  statik olduğu için saat yazmaz, `/ziyaret`'e yönlendirir. Yeni bir metin
+  `src/lib/seo/hours-text.ts` onu aynı kuralla doldurur; `/llms.txt` ve
+  `/llms-full.txt` aynı satırları yazar (1 Oca 2027). Yeni bir metin
   saat söyleyecekse token kullanır (`tests/sube-saatleri/metinler.test.ts`).
 - Seçenek ücreti (ekstra shot, şurup, ücretli süt) menü kalemlerinin
   fiyatından (S8: `mnu-0081`, `mnu-0080`, `mnu-0082`), sabit yedek.

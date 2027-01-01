@@ -12021,3 +12021,60 @@ alter table public.settings add column if not exists "branchHours" jsonb not nul
 
 insert into public._migrations (name) values ('20261204090000_branch_hours.sql')
   on conflict (name) do nothing;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 20261229173500_settings_contact_email.sql
+-- ─────────────────────────────────────────────────────────────────────
+-- The company's public contact address moved to the site's own domain.
+--
+-- The code's constants (`LEGAL_ENTITY`, `SITE`, `LOCATION`,
+-- `defaultSettings()`) carry the new address, but the footer, /ziyaret and
+-- the product pages read this row first, so without it every page would go
+-- on naming the old mailbox beside legal texts naming the new one.
+--
+-- Deliberately narrow: only while the row still holds the exact superseded
+-- value, so an address the owner has typed since is left alone. The sender
+-- and any recipient set in Ayarlar are separate columns and stay as they
+-- are; a recipient or reply-to left empty falls back to this one.
+--
+-- Runs once: guarded on this file's own `_migrations` row, so a replay of
+-- the whole db/schema.sql bundle never undoes a later choice.
+-- docs/DATABASE.md "Veri göçü bir kez koşar".
+
+update public.settings
+  set email = 'info@laffogato.net'
+  where id = 'main'
+    and email = 'info@nextgenlab.com.tr'
+   and not exists (
+     select 1
+       from public._migrations as applied
+      where applied.name = '20261229173500_settings_contact_email.sql'
+   );
+
+insert into public._migrations (name) values ('20261229173500_settings_contact_email.sql')
+  on conflict (name) do nothing;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 20270102090000_menu_invite.sql
+-- ─────────────────────────────────────────────────────────────────────
+-- The automatic menu invitation (1 Oca 2027; docs/EMAIL-RESEND.md "Menü
+-- daveti"): a commercial e-mail with four items of the live menu, to the
+-- people who consented, every N weeks.
+--
+--   settings."menuInvite"
+--     { "enabled": true | false, "everyWeeks": 1 | 2 | 4 }
+--
+-- `{}` (the default) reads as the code's own default: on, every two weeks,
+-- the first one on 14 January 2027. The switch is in the panel (Kampanyalar
+-- › Menü daveti). Who may receive it, the İYS gate and the way out are the
+-- campaign tables' existing rules; this column adds none and loosens none.
+--
+-- Schema only: one column, no data written. Re-runnable (`if not exists`).
+-- Rollback (the code reads a missing column as {}, so drop it only together
+-- with the code):
+--   alter table public.settings drop column if exists "menuInvite";
+
+alter table public.settings add column if not exists "menuInvite" jsonb not null default '{}'::jsonb;
+
+insert into public._migrations (name) values ('20270102090000_menu_invite.sql')
+  on conflict (name) do nothing;

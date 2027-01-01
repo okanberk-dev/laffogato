@@ -79,6 +79,17 @@ const SAMPLE: Record<string, string> = {
   URUN_3_AD: "Sirena Espresso 250 g",
   URUN_3_NOT: "Ev harmanı, haftalık kavrum.",
   URUN_3_FIYAT: "320,00 ₺",
+  // menu-davet: four cards with a photo and a page each.
+  URUN_4_AD: "Brownie",
+  URUN_4_NOT: "Bitter çikolata, ıslak doku.",
+  URUN_4_FIYAT: "190,00 ₺",
+  ...Object.fromEntries(
+    [1, 2, 3, 4].flatMap((n) => [
+      [`URUN_${n}_GORSEL_URL`, "https://laffogato.net/brand/kosk.webp"],
+      [`URUN_${n}_URL`, "https://laffogato.net/menu"],
+      [`URUN_${n}_DIL`, n === 4 ? "en" : "tr"],
+    ]),
+  ),
   // The order notices. The carrier's page is filled so the preview shows the
   // link; drop it to see the line fold away.
   TAKIP_NO: "YK123456789TR",

@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.10.0",
+  "version": "0.13.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -33,6 +33,10 @@
     "test:sube-saatleri": "vitest run --config tests/sube-saatleri/vitest.config.mts",
     "test:efatura": "vitest run --config tests/efatura/vitest.config.mts",
     "test:barista": "vitest run --config tests/barista/vitest.config.mts",
+    "test:yandex": "vitest run --config tests/yandex/vitest.config.mts",
+    "test:rehber-takvimi": "vitest run --config tests/rehber-takvimi/vitest.config.mts",
+    "test:seo": "vitest run --config tests/seo/vitest.config.mts",
+    "test:menu-davet": "vitest run --config tests/menu-davet/vitest.config.mts",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:bundle": "node scripts/db-bundle.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,md,css}\"",

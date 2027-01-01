@@ -10,7 +10,8 @@ import { WidgetCard } from "./widget-card";
 
 /**
  * The last seven days for owner and manager (Arc metric cards): net
- * revenue, reportable orders and the average basket, each read against
+ * revenue (split into orders and prepaid karaoke when karaoke is in it),
+ * reportable orders and the average basket, each read against
  * the seven days before cut at this hour (dashboard-core lastSevenDays,
  * from the same read as the KPI strip and the 14-day chart). Server-safe.
  */
@@ -23,6 +24,15 @@ export function WeekMetrics({
 }) {
   const basket = averageBasket(current);
   const basketBefore = averageBasket(previous);
+  // Net revenue says where it came from when prepaid karaoke is in it
+  // (20 Ara 2026): a week of "₺4.000 net ciro, 0 sipariş" read as a broken
+  // count when every lira was the karaoke room's.
+  const karaokeMinor = current.karaokeNetMinor ?? 0;
+  const before = `Önceki 7 gün bu saate kadar ${formatTRY(previous.revenueMinor)}`;
+  const revenueContext =
+    karaokeMinor > 0
+      ? `Sipariş ${formatTRY(current.revenueMinor - karaokeMinor)} · karaoke ${formatTRY(karaokeMinor)}. ${before}`
+      : before;
   return (
     <WidgetCard title="Son 7 gün" href="/admin/raporlar" linkLabel="Raporlar">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -34,7 +44,7 @@ export function WeekMetrics({
             previous.revenueMinor,
             "percent",
           )}
-          context={`Önceki 7 gün bu saate kadar ${formatTRY(previous.revenueMinor)}`}
+          context={revenueContext}
         />
         <MetricCard
           label="Sipariş"

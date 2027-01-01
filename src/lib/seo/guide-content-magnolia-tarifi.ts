@@ -191,5 +191,10 @@ export const MAGNOLIA_GUIDE: GuideSource = {
     category: "Tatlı",
     cuisine: "Türk",
   },
-  related: ["tiramisu-tarifi", "brownie-tarifi", "san-sebastian-cheesecake"],
+  related: [
+    "tiramisu-tarifi",
+    "limonlu-cheesecake-tarifi",
+    "brownie-tarifi",
+    "san-sebastian-cheesecake",
+  ],
 };

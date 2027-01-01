@@ -357,14 +357,14 @@ export default async function OrderDetailPage({
             >
               Siparişinde değişiklik veya iade için bizimle iletişime geç -{" "}
               <a
-                href="mailto:info@nextgenlab.com.tr"
+                href="mailto:info@laffogato.net"
                 style={{
                   color: "var(--ink)",
                   textDecoration: "underline",
                   textUnderlineOffset: 3,
                 }}
               >
-                info@nextgenlab.com.tr
+                info@laffogato.net
               </a>
               . Ekibimiz 24 saat içinde döner.
             </p>

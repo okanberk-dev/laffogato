@@ -238,6 +238,22 @@ function useNavCount(
   return enabled ? count : null;
 }
 
+/**
+ * Badges that only inform. A count is red when it is work waiting (an open
+ * order, an invoice that needs a hand); today's karaoke bookings are news,
+ * not a task, and a red pill there taught the eye to read past the red one
+ * beside Faturalar. White on --admin-info is 7.2:1 (on the count red,
+ * 4.6:1).
+ */
+const INFO_BADGES: ReadonlySet<string> = new Set(["karaoke"]);
+
+/** The pill's ground for a section's badge. */
+function badgeTone(section: string): string {
+  return INFO_BADGES.has(section)
+    ? "bg-[var(--admin-info)]"
+    : "bg-[var(--admin-count)]";
+}
+
 /** What each badge counts, for its tooltip. */
 const BADGE_TITLES: Record<string, string> = {
   orders:
@@ -399,9 +415,9 @@ function RowIcon({ name }: { name: string }) {
 const SIDE_ID = "admin-side";
 const ROW_RAIL =
   "group/tip relative flex h-10 w-full items-center justify-center rounded-full transition-colors duration-200";
-/** The rail's count over the icon: white on the count red. */
+/** The rail's count over the icon: white on the badge's tone (badgeTone). */
 const BADGE_RAIL =
-  "pointer-events-none absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-[var(--admin-count)] px-1 text-center text-[10px] leading-4 font-medium text-white ring-2 ring-[var(--admin-surface)]";
+  "pointer-events-none absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium text-white ring-2 ring-[var(--admin-surface)]";
 // The rail card stands 8 px off the window's edge, so the tooltip starts
 // that much further right than the rail's own 4rem.
 const TIP =
@@ -812,11 +828,11 @@ export function AdminSidebarBody({
     const n = counts[item.section] ?? null;
     const badge = n && n > 0 ? n : null;
     const badgeHref = BADGE_LINKS[item.section];
-    // The count's pill: red, as StorageBox marks work waiting; on the
-    // current (dark) row a lighter ring keeps it apart from the pill.
-    const count = active
-      ? "bg-[var(--admin-count)] ring-2 ring-white/25"
-      : "bg-[var(--admin-count)]";
+    // The count's pill: red, as StorageBox marks work waiting (blue for a
+    // badge that only informs, badgeTone); on the current (dark) row a
+    // lighter ring keeps it apart from the pill.
+    const tone = badgeTone(item.section);
+    const count = active ? `${tone} ring-2 ring-white/25` : tone;
     if (rail) {
       // The icon alone: its name is the label and, with a badge, the count
       // (the pill over the icon is for the eye). One link, not the wide
@@ -837,7 +853,11 @@ export function AdminSidebarBody({
             <NavPending />
             <NavIcon name={item.icon ?? item.section} />
             {badge !== null && (
-              <span aria-hidden="true" className={BADGE_RAIL} style={MONO}>
+              <span
+                aria-hidden="true"
+                className={`${BADGE_RAIL} ${tone}`}
+                style={MONO}
+              >
                 {badge > 99 ? "99+" : badge}
               </span>
             )}

@@ -57,7 +57,8 @@
      to them so inline styles keep working, and the admin panel repoints
      the same names to its own face (app/admin/layout.tsx). */
   --headline:
-    var(--font-headline), "Archivo", "Helvetica Neue", Arial, sans-serif;
+    var(--font-times-sign), var(--font-headline), "Archivo", "Helvetica Neue",
+    Arial, sans-serif;
   --sans:
     var(--font-display), "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -837,6 +838,9 @@ a[href^="tel:"] {
 }
 .ratio-1 {
   aspect-ratio: 1;
+}
+.ratio-3-4 {
+  aspect-ratio: 3 / 4;
 }
 .ratio-4-3 {
   aspect-ratio: 4 / 3;

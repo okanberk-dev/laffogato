@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 
+import type { SiteImages } from "@/lib/admin/site-images-core";
+
 import {
   Footer,
   Nav,
@@ -11,7 +13,7 @@ import {
   type FooterSettings,
   type Route,
 } from "./chrome";
-import type { PageProps } from "./page-shared";
+import type { GuideRow, PageProps } from "./page-shared";
 import {
   CartDrawer,
   ProductModal,
@@ -93,12 +95,15 @@ export function LaffogatoApp({
   press,
   storyTimeline,
   content,
+  images,
   visit,
   freeShippingThreshold = 0,
   degraded = false,
   initialRoute = "home",
   leadSlot,
   karaoke,
+  guides,
+  guideLinks,
 }: {
   products?: Product[];
   /** True when the database was unreachable and this page is running on
@@ -121,6 +126,9 @@ export function LaffogatoApp({
   storyTimeline?: { y: string; t: string; d: string }[];
   /** Admin-managed editable site copy (key → value). */
   content?: Record<string, string>;
+  /** The site's photographs from Görseller (/admin/gorseller). Pages fall back
+   *  to the bundled ones, so a shell that drops this shows no error. */
+  images?: SiteImages;
   /** Visit page contact block, derived from admin settings. */
   visit?: {
     addressLines: string[];
@@ -149,6 +157,10 @@ export function LaffogatoApp({
   leadSlot?: React.ReactNode;
   /** The karaoke room's settings for the home page (only `/` passes it). */
   karaoke?: KaraokeFacts;
+  /** The newest guides for the home page (only `/` passes them). */
+  guides?: GuideRow[];
+  /** Menu item name → its guide's slug (src/lib/seo/guide-links.ts). */
+  guideLinks?: Record<string, string>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -324,8 +336,11 @@ export function LaffogatoApp({
             press={press}
             storyTimeline={storyTimeline}
             content={content}
+            images={images}
             visit={visit}
             karaoke={karaoke}
+            guides={guides}
+            guideLinks={guideLinks}
             freeShippingThreshold={freeShippingThreshold}
           />
           {seoSlot}
@@ -361,8 +376,11 @@ export function LaffogatoApp({
           press={press}
           storyTimeline={storyTimeline}
           content={content}
+          images={images}
           visit={visit}
           karaoke={karaoke}
+          guides={guides}
+          guideLinks={guideLinks}
           freeShippingThreshold={freeShippingThreshold}
         />
         {seoSlot}

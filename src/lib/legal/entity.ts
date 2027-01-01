@@ -98,19 +98,19 @@ export const LEGAL_ENTITY = {
    */
   cafeHours: {
     opens: "09:00",
-    // Kapanış AÇILIŞTAN KÜÇÜK: 02:00 ertesi sabaha aittir. schema.org bunu
+    // Kapanış AÇILIŞTAN KÜÇÜK: 01:00 ertesi sabaha aittir. schema.org bunu
     // olduğu gibi kabul eder (`openingHoursLd` değeri dokunmadan geçirir) ve
     // "şu an açık mı" hesabı `src/lib/hours.ts`te gece yarısını aşan pencere
     // olarak ele alır. Düz sayı karşılaştıran her kod mekânı bütün akşam
     // kapalı sanır.
-    closes: "02:00",
+    closes: "01:00",
     /** Hukuki belge tablosunda basılan hâli. */
-    display: "Her gün 09:00 - 02:00",
+    display: "Her gün 09:00 - 01:00",
   },
 
   phone: "+90 536 429 09 19",
   /** Tüm resmi yazışma, KVKK başvurusu ve müşteri hizmetleri adresi. */
-  email: "info@nextgenlab.com.tr",
+  email: "info@laffogato.net",
 
   /** Vergi dairesi, vergi kimlik numarası ve mükellefiyet bilgileri. */
   taxOffice: "Tuzla Vergi Dairesi",
@@ -119,15 +119,18 @@ export const LEGAL_ENTITY = {
   /** İşe başlama tarihi (vergi levhası). */
   startedAt: "25.06.2026",
 
-  /** MERSİS numarası — ticaret sicil kaydından. */
-  mersisNo: "0734069467300012",
+  /**
+   * MERSİS numarası: Türkiye Ticaret Sicili Gazetesi, 26 Haziran 2026, sayı
+   * 11610, sayfa 76 (ilan sıra no 134656) ve İTO faaliyet belgesi.
+   */
+  mersisNo: "0631211090400001",
   /**
    * Ticaret sicil / dosya numarası.
    *
    * İşletme sahibinin tercihi ile yayımlanmıyor; MERSİS numarası zaten sicil
    * kaydına işaret ediyor. Boş kaldığı için belgelerdeki ilgili tablo satırı
    * hiç basılmaz. (TTK m.39 ticari belgelerde sicil numarasını da arar —
-   * yayımlanması istenirse buraya "48639" yazmak yeterli.)
+   * yayımlanması istenirse buraya "1147017" yazmak yeterli.)
    */
   tradeRegistryNo: "",
   /**

@@ -20,6 +20,7 @@ import { TIRAMISU_GUIDE } from "./guide-content-tiramisu-tarifi";
 import { TUZLA_KARAOKE_GUIDE } from "./guide-content-tuzla-karaoke";
 import { TUZLA_MARINA_KAFE_GUIDE } from "./guide-content-tuzla-marina-kafe";
 import { YENILEBILIR_BARDAK_GUIDE } from "./guide-content-yenilebilir-kahve-fincani";
+import { SCHEDULED_GUIDES } from "./guides-scheduled";
 
 export interface GuideSource {
   slug: string;
@@ -30,6 +31,12 @@ export interface GuideSource {
   primaryKeyword: string;
   keywords: string[];
   readingMinutes: number;
+  /**
+   * The guide's first day on the site, "YYYY-MM-DD" on the köşk's calendar.
+   * A day still to come keeps the guide out of sight until it arrives
+   * (guides.ts). Absent: the guide went out on `updatedAt`.
+   */
+  publishedAt?: string;
   updatedAt: string;
   sections: Array<{
     heading: string;
@@ -37,12 +44,16 @@ export interface GuideSource {
     ordered?: string[];
     bullets?: string[];
     table?: { key: string; value: string }[];
+    /** Paragraphs under the lists and the table: what only makes sense after them. */
+    closing?: string[];
   }>;
   faq: { q: string; a: string }[];
   recipe?: {
     name: string;
     description: string;
     prepMinutes: number;
+    /** Minutes on the stove or in the oven, when the recipe knows them apart. */
+    cookMinutes?: number;
     yield: string;
     ingredients: string[];
     steps: string[];
@@ -52,6 +63,14 @@ export interface GuideSource {
     cuisine: string;
   };
   related: string[];
+  /** What a figure or a rule in the text rests on, linked under the FAQ. */
+  sources?: { label: string; url: string }[];
+  /**
+   * The closing block's own words and addresses: what of the guide we serve
+   * or sell, and where (at most two, paths on this site). Absent: the menu
+   * and the shop (src/app/rehber/[slug]/page.tsx `HOUSE_CTA`).
+   */
+  cta?: { text: string; links: { href: string; label: string }[] };
   /**
    * The photograph at the top of the page, in Recipe/Article data and on the
    * link card. Optional in the type so a draft compiles; tests/guides.test.ts
@@ -390,6 +409,8 @@ export const GUIDE_CONTENT: GuideSource[] = [
     },
     related: [
       "yenilebilir-kahve-fincani",
+      "cookie-tarifi",
+      "moka-pot-nasil-kullanilir",
       "espresso-cesitleri",
       "matcha-nedir",
     ],
@@ -748,7 +769,7 @@ export const GUIDE_CONTENT: GuideSource[] = [
           "https://unsplash.com/photos/white-ceramic-teacup-filled-of-matcha-tea-Z-hvocTfR_s",
       },
     },
-    related: ["affogato-nedir", "espresso-cesitleri"],
+    related: ["kahvede-kafein-miktari", "affogato-nedir", "espresso-cesitleri"],
   },
   {
     slug: "espresso-cesitleri",
@@ -1027,7 +1048,7 @@ export const GUIDE_CONTENT: GuideSource[] = [
           "Sütlü ve yumuşak istiyorsanız: latte veya cappuccino. Köpük dokusunu seviyorsanız cappuccino, düz ve sütlü istiyorsanız latte",
           "Tatlı arıyorsanız: mocha ya da bir top dondurmanın üzerine espresso döküldüğü affogato. İkincisi tatlı ve kahveyi tek serviste birleştirir",
           "Kafein hassasiyetiniz varsa: kahvenin kafein içerdiğini unutmayın; miktar çekirdeğe, öğütüme ve ekstraksiyona göre değişir. Tek shot espresso, hacmi küçük olduğu için bir kupa filtre kahveden genellikle daha az toplam kafein taşır. Bu bir sağlık tavsiyesi değildir; kişisel duyarlılığınız için hekiminize danışın",
-          "Akşam içecekseniz: kafeinsiz alternatifler daha rahat bir tercih olur; salep, sıcak çikolata ya da bitki çayı bu grupta",
+          "Akşam içecekseniz: kafeinsiz alternatifler daha rahat bir tercih olur; salep ya da bitki çayı bu grupta",
         ],
       },
       {
@@ -1093,7 +1114,15 @@ export const GUIDE_CONTENT: GuideSource[] = [
           "https://unsplash.com/photos/white-ceramic-mug-fill-with-coffee-IE-gdqEg45M",
       },
     },
-    related: ["affogato-nedir", "matcha-nedir", "yenilebilir-kahve-fincani"],
+    related: [
+      "moka-pot-nasil-kullanilir",
+      "americano-nedir",
+      "turk-kahvesi-nasil-yapilir",
+      "kahvede-kafein-miktari",
+      "affogato-nedir",
+      "matcha-nedir",
+      "yenilebilir-kahve-fincani",
+    ],
   },
   {
     slug: "san-sebastian-cheesecake",
@@ -1427,7 +1456,11 @@ export const GUIDE_CONTENT: GuideSource[] = [
           "https://unsplash.com/photos/a-cheesecake-on-a-wooden-cutting-board-with-a-knife-Qv86wgHErmc",
       },
     },
-    related: ["affogato-nedir", "espresso-cesitleri"],
+    related: [
+      "limonlu-cheesecake-tarifi",
+      "affogato-nedir",
+      "espresso-cesitleri",
+    ],
   },
   // The signature cup (25 Ekim 2026 rewrite): the text lives in its own file;
   // the photograph is ours, cut from public/photos/affogato-cup.webp.
@@ -1558,4 +1591,5 @@ export const GUIDE_CONTENT: GuideSource[] = [
   },
   TUZLA_KARAOKE_GUIDE,
   TUZLA_MARINA_KAFE_GUIDE,
+  ...SCHEDULED_GUIDES,
 ];

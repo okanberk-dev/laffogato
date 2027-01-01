@@ -338,6 +338,30 @@ Hesabınız: [HESAP_URL]
 
 ${SIGNATURE}`,
 
+  "menu-davet": `Merhaba<!--IF:AD--> [AD]<!--/IF:AD-->,
+
+Köşkte sizi bekliyoruz
+
+[KAMPANYA_METIN]
+
+- [URUN_1_AD] - [URUN_1_NOT] · [URUN_1_FIYAT]
+  [URUN_1_URL]
+- [URUN_2_AD] - [URUN_2_NOT] · [URUN_2_FIYAT]
+  [URUN_2_URL]
+- [URUN_3_AD] - [URUN_3_NOT] · [URUN_3_FIYAT]
+  [URUN_3_URL]
+- [URUN_4_AD] - [URUN_4_NOT] · [URUN_4_FIYAT]
+  [URUN_4_URL]
+
+[KAMPANYA_BUTON]: [KAMPANYA_URL]
+Köşke yol tarifi: [HARITA_URL]<!--IF:DIPNOT-->
+
+[KAMPANYA_DIPNOT]<!--/IF:DIPNOT-->
+
+${SIGNATURE}
+
+${COMMERCIAL_FOOTER}`,
+
   "bulten-kampanya": `Merhaba<!--IF:AD--> [AD]<!--/IF:AD-->,
 
 [KAMPANYA_BASLIK]

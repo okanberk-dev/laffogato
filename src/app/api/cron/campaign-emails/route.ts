@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { resumePendingCampaigns } from "@/lib/email/campaigns";
+import { runMenuInvite } from "@/lib/email/menu-invite";
 
 import { cronGate, NO_STORE } from "../_auth";
 
@@ -18,6 +19,10 @@ export const maxDuration = 300;
  *      finish inside its own deadline - a big audience, a provider outage, a
  *      function that was cut off.
  *
+ * Before both, the menu invitation is queued when its turn has come
+ * (src/lib/email/menu-invite.ts); step 2 then sends it. It fails alone: the
+ * other campaigns go out whatever happened to it.
+ *
  * Both live inside `resumePendingCampaigns`, so the two never race each
  * other: a campaign queued in step 1 is sent by step 2 in the same pass.
  *
@@ -27,9 +32,19 @@ export const maxDuration = 300;
 export async function GET(request: Request) {
   const denied = cronGate(request);
   if (denied) return denied;
+  let menuInvite: Awaited<ReturnType<typeof runMenuInvite>> | "error";
   try {
-    const campaigns = await resumePendingCampaigns({ deadlineMs: 240_000 });
-    return NextResponse.json({ ok: true, campaigns }, { headers: NO_STORE });
+    menuInvite = await runMenuInvite();
+  } catch (err) {
+    console.error("[cron/campaign-emails] menü daveti", err);
+    menuInvite = "error";
+  }
+  try {
+    const campaigns = await resumePendingCampaigns({ deadlineMs: 230_000 });
+    return NextResponse.json(
+      { ok: menuInvite !== "error", menuInvite, campaigns },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     console.error("[cron/campaign-emails]", err);
     return NextResponse.json(

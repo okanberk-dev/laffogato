@@ -333,7 +333,7 @@ kilitler. Çıkış bağlantısı `unsubscribeUrlFor(token)` →
 sayfa açmadan token'ı harcar, insan aynı bağlantıdan `/bulten/cikis`
 sayfasına yönlendirilir.
 
-**Ticari altbilgide unvan ve MERSİS:** on ticari şablonun altbilgisinde,
+**Ticari altbilgide unvan ve MERSİS:** on bir ticari şablonun altbilgisinde,
 adresin altında, tek sessiz satır - `[UNVAN] · MERSİS: [MERSIS]` (11 px, ayak
 notunun soluk rengi); düz metin ikizinde `COMMERCIAL_FOOTER`'ın ilk satırı.
 Ticari İletişim Yönetmeliği m.8/1 tacirin ticari elektronik iletisinin
@@ -723,6 +723,36 @@ kuyruğa alır ve gerisi bu belgenin geri kalanında anlatılan boru hattıdır.
   **temizlenir** ve sebep `lastError`'a yazılır; her turda yeniden denenip
   duran bir kampanya olmaz, taslak operatörü bekler.
 - Zamanlamadan vazgeçmek: alanı boşaltıp taslağı yeniden kaydet.
+
+### Menü daveti - kendiliğinden giden kampanya (2 Oca 2027)
+
+Operatör: _"otomatik müşterilere izin verenlere mail gitsin çağırsın menüden
+ürünler vs. gösterilsin"_. `menu-davet` şablonu, canlı menüden dört ürünü
+fotoğrafı, açıklaması ve fiyatıyla gösterir.
+
+- **Ne zaman:** 14 Ocak 2027 Perşembe'den başlayarak iki haftada bir
+  (`MENU_INVITE_FIRST_DAY`), `/api/cron/campaign-emails` içinde, 15:00'te.
+  Yeni bir cron yok. O gün engel varsa (İYS kontrolü eski, son 48 saatte başka
+  kampanya kuyruğa girmiş, menüde uygun dört kalem yok) pazara kadar her gün
+  yeniden denenir, sonra o sıra atlanır.
+- **Kime:** kampanya kitlesinin aynı kuralı (`both`, tercih `marketing`):
+  izinli ve e-postası doğrulanmış üyeler ile onaylı bülten aboneleri, İYS'de
+  ONAY görünenler, bastırılmamış adresler. Tek tıkla çıkış her iletide.
+- **Ne yazar:** sıcak içecek, tatlı, soğuk içecek ve atıştırmalıktan birer
+  kalem; her sırada bir sonrakine geçer (`pickMenuInviteItems`). Fotoğrafı ya
+  da fiyatı olmayan, tükenmiş, kaldırılmış kalem ve su / çay seçilmez. Fiyat
+  önbellekten değil, kuyruğa alınırken menüden okunur ve iletide günüyle yazar.
+- **Bir kez:** kampanyanın kimliği sıranın günüdür (`cmail-menu-2027-01-14`);
+  cron iki kez koşsa da ikinci satır açılamaz. Gönderim, hata ve yeniden deneme
+  öbür kampanyalarla aynı yoldan gider; gönderilen davet kampanya listesindedir.
+- **Panel:** Bülten › Kampanyalar › Menü daveti (`settings."menuInvite"`:
+  `enabled`, `everyWeeks` 1 | 2 | 4; boşsa açık ve 2). Kampanya formunda bu
+  şablon yoktur. Genel bakış, sıradaki davet İYS kontrolü yüzünden
+  gitmeyecekse iki gün önceden uyarır (`menuInviteNeedsIysCheck`).
+- **Fotoğraf:** paketteki `.webp`'ler `/_next/image` adresiyle yazılır: WebP
+  istemeyen e-posta programına (klasik Outlook) JPEG döner.
+- Kod `src/lib/email/menu-invite-core.ts` (saf), `menu-invite.ts`; test
+  `npm run test:menu-davet` (CI'da).
 
 ### Doğum günü - kupon ile mail aynı şey değildir
 

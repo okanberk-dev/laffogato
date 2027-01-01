@@ -6,6 +6,7 @@ import {
   type AdminSettings,
 } from "@/lib/admin/store";
 import { LOCATION } from "@/components/laffogato/data";
+import type { GuideRow } from "@/components/laffogato/page-shared";
 import { addressLines } from "@/lib/utils/format";
 import { getActiveCustomer } from "@/lib/customer/auth";
 import { isDegradedRequest } from "@/lib/db/health";
@@ -13,6 +14,8 @@ import { branchHoursView } from "@/lib/mobile/branch-hours";
 import { branchHoursLabel, istanbulDay } from "@/lib/mobile/menu-mapper";
 import { OTHER_BRANCHES } from "@/lib/seo/branches";
 import { footerSettings, venueContact } from "@/lib/seo/contact";
+import { menuGuideLinks } from "@/lib/seo/guide-links";
+import { newestGuides } from "@/lib/seo/guides";
 import {
   getSiteContentForSite,
   getSiteImages,
@@ -52,10 +55,13 @@ export async function loadAppProps({
   // Whose "Satışta / Tükendi" the menu shows (src/lib/panel/branches.ts):
   // the site's pages are Tuzla's; a table's QR menu (/masa) its table's.
   menuBranch,
+  // The home page's "Rehberler" row: only `/` draws it.
+  withGuides = false,
 }: {
   withShopHero?: boolean;
   withHomeHero?: boolean;
   menuBranch?: string;
+  withGuides?: boolean;
 } = {}) {
   const [
     cachedProducts,
@@ -120,6 +126,7 @@ export async function loadAppProps({
         menuPricesEffectiveDate: settings.menuPricesEffectiveDate,
       },
       menu,
+      guideLinks: menuGuideLinks(menu, new Date()),
       wishlist: customer?.wishlist,
       isAuthenticated: !!customer,
       freeShippingThreshold: Math.round(
@@ -142,6 +149,10 @@ export async function loadAppProps({
       })),
       content,
       images,
+      // The two newest published guides, as rows: the home page is client
+      // code, and importing the registry there sent every guide's whole
+      // text to the browser (and would have sent the ones not out yet).
+      guides: withGuides ? guideRows(new Date()) : undefined,
       // The panel's live slides. Undefined while the bundled HOME_SLIDES
       // stand in (home-hero.ts): the client already ships those, so they
       // are not sent twice. Only `/` asks.
@@ -171,6 +182,23 @@ export async function loadAppProps({
       },
     },
   };
+}
+
+function guideRows(now: Date): GuideRow[] {
+  return newestGuides(now)
+    .flatMap((g) =>
+      g.image
+        ? [
+            {
+              slug: g.slug,
+              title: g.title,
+              excerpt: g.excerpt,
+              image: { src: g.image.src, alt: g.image.alt },
+            },
+          ]
+        : [],
+    )
+    .slice(0, 2);
 }
 
 /**

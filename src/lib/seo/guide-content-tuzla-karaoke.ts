@@ -42,7 +42,7 @@ export const TUZLA_KARAOKE_GUIDE: GuideSource = {
     {
       heading: "Tuzla'da karaoke nerede yapılır?",
       paragraphs: [
-        "L'Affogato'nun Tuzla köşkünde: Postane Mahallesi, Atatürk Caddesi No: 28'deki 200 yıllık Rum köşkünün üst katında, yalnız sizin grubunuza ayrılan özel bir karaoke odası var. Oda bir sahne değil; kapıyı kapattığınızda şarkıyı yalnız birlikte geldiğiniz kişiler dinler.",
+        "L'Affogato'nun Tuzla köşkünde: Postane Mahallesi, 29 Ekim Caddesi No: 28'deki 200 yıllık Rum köşkünün üst katında, yalnız sizin grubunuza ayrılan özel bir karaoke odası var. Oda bir sahne değil; kapıyı kapattığınızda şarkıyı yalnız birlikte geldiğiniz kişiler dinler.",
         "Alt katta kafe devam eder: affogato, matcha ve espresso barı aynı binadadır. Rezervasyonla kullanılan oda yalnız Tuzla köşkündedir; Viaport Marina Tuzla'daki L'Affogato Marina şubesinde karaoke henüz aktif değil ve başladığında rezervasyonla çalışmayacak.",
       ],
     },
@@ -110,7 +110,7 @@ export const TUZLA_KARAOKE_GUIDE: GuideSource = {
     {
       heading: "Köşke nasıl gelinir?",
       paragraphs: [
-        "Köşk Tuzla'nın merkezinde, Postane Mahallesi Atatürk Caddesi No: 28 İç Kapı No: 1'dedir (Menemenci Cumhur'un yanı). Marmaray Tuzla istasyonundan yürüyerek yaklaşık 6 dakika, E-5 ve TEM Tuzla çıkışından 4 dakika, Sabiha Gökçen Havalimanı'ndan 15 dakika uzaklıktadır. Arabayla gelenler için ücretsiz vale hizmeti vardır.",
+        "Köşk Tuzla'nın merkezinde, Postane Mahallesi 29 Ekim Caddesi No: 28'dedir (Menemenci Cumhur'un yanı). Marmaray Tuzla istasyonundan yürüyerek yaklaşık 6 dakika, E-5 ve TEM Tuzla çıkışından 4 dakika, Sabiha Gökçen Havalimanı'ndan 15 dakika uzaklıktadır. Arabayla gelenler için ücretsiz vale hizmeti vardır.",
         'Haritada "L\'Affogato Tuzla" diye aratabilir ya da laffogato.net/ziyaret sayfasındaki yol tarifini açabilirsiniz.',
       ],
     },
@@ -118,7 +118,7 @@ export const TUZLA_KARAOKE_GUIDE: GuideSource = {
   faq: [
     {
       q: "Tuzla'da karaoke odası nerede?",
-      a: "L'Affogato'nun Tuzla köşkünde, Postane Mahallesi Atatürk Caddesi No: 28'deki 200 yıllık Rum köşkünün üst katında. Oda yalnız sizin grubunuza ayrılır.",
+      a: "L'Affogato'nun Tuzla köşkünde, Postane Mahallesi 29 Ekim Caddesi No: 28'deki 200 yıllık Rum köşkünün üst katında. Oda yalnız sizin grubunuza ayrılır.",
     },
     {
       q: "Karaoke odası kaç kişilik?",
@@ -149,7 +149,13 @@ export const TUZLA_KARAOKE_GUIDE: GuideSource = {
       a: "Henüz değil. L'Affogato Marina'da karaoke henüz aktif değil; başladığında rezervasyonla çalışmayacak. Rezervasyonla kullanılan özel karaoke odası Tuzla köşkünün üst katındadır ve laffogato.net/karaoke sayfasından ayrılır.",
     },
   ],
-  related: ["tuzla-marina-kafe", "affogato-nedir", "espresso-cesitleri"],
+  related: [
+    "tuzla-gezilecek-yerler",
+    "tuzla-sevgililer-gunu",
+    "tuzla-marina-kafe",
+    "affogato-nedir",
+    "espresso-cesitleri",
+  ],
   image: {
     src: "/rehber/tuzla-karaoke.webp",
     alt: "L'Affogato'nun Tuzla köşkü gece; karaoke odası köşkün üst katında",

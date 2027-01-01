@@ -75,11 +75,13 @@ import {
   type AdminOrder,
 } from "@/lib/admin/store";
 import { emailHealth, type EmailHealth } from "@/lib/email/health";
+import { menuInviteNeedsIysCheck } from "@/lib/email/menu-invite";
 import { loadIysAttention, type IysAttention } from "@/lib/iys/store";
 import { earsivConfigStatus } from "@/lib/invoice/config";
 import { INVOICES_PATH, invoiceDashboardAlert } from "@/lib/invoice/panel-core";
 import { listAttentionInvoices } from "@/lib/invoice/store";
 import { istanbulClock } from "@/lib/mobile/venue";
+import { guideDayLabel } from "@/lib/seo/guide-dates";
 
 export const metadata = { title: "Admin · Genel Bakış" };
 export const dynamic = "force-dynamic";
@@ -94,6 +96,22 @@ async function readMailHealth(): Promise<EmailHealth | null> {
     return await emailHealth();
   } catch (err) {
     console.error("[admin] e-posta durumu okunamadı", err);
+    return null;
+  }
+}
+
+/**
+ * The day of a menu invitation held up by the İYS check (menu-invite.ts),
+ * for the roles that run the bulletin; null when none is.
+ */
+async function readMenuInviteHold(now: Date): Promise<string | null> {
+  try {
+    return await menuInviteNeedsIysCheck(now);
+  } catch (err) {
+    console.error(
+      "[admin] menü daveti okunamadı",
+      err instanceof Error ? err.message.replace(/\S+@\S+/g, "***") : "",
+    );
     return null;
   }
 }
@@ -296,6 +314,7 @@ export default async function AdminDashboardPage() {
     karaoke,
     keepalive,
     iys,
+    inviteHold,
     invoiceAlert,
     orderMix,
     tableCalls,
@@ -316,6 +335,7 @@ export default async function AdminDashboardPage() {
     readKeepaliveFor(role, loadSupabaseKeepalive),
     // İYS deadlines, for the roles that run the bulletin (owner, manager).
     canAccess("newsletter", role) ? readIysAttention(now) : null,
+    canAccess("newsletter", role) ? readMenuInviteHold(now) : null,
     readInvoiceAlert(role, now),
     // The seven days' order mix is a report: read only for its roles (D1).
     showRevenue ? readOrderMix(now) : null,
@@ -453,6 +473,21 @@ export default async function AdminDashboardPage() {
         <DashboardNotice tone="warning">
           <strong>Bekleyen kampanya gönderilemiyor:</strong> İYS&apos;deki
           retler son 3 iş günü içinde kontrol edilmedi.{" "}
+          <Link
+            href="/admin/iys"
+            className="font-medium underline underline-offset-4"
+          >
+            Bülten → İYS
+          </Link>
+        </DashboardNotice>
+      ) : null}
+      {inviteHold ? (
+        <DashboardNotice tone="warning">
+          <strong>
+            {guideDayLabel(inviteHold, { weekday: true })} menü daveti İYS
+            kontrolünü bekliyor:
+          </strong>{" "}
+          son 3 iş günü içinde kontrol edilmezse gitmez.{" "}
           <Link
             href="/admin/iys"
             className="font-medium underline underline-offset-4"

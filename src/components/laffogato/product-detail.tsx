@@ -73,6 +73,7 @@ export function ProductDetail({
   related,
   freeShippingThresholdMinor,
   contact,
+  guide,
 }: {
   product: Product;
   related: Product[];
@@ -80,6 +81,8 @@ export function ProductDetail({
   freeShippingThresholdMinor?: number;
   /** Ayarlar's e-mail and phone: where questions before an order go. */
   contact?: ShopContact;
+  /** The guide about using this product (src/lib/seo/guide-links.ts). */
+  guide?: { slug: string; title: string };
 }) {
   const variants = activeVariants(p);
   const gallery = (p.images ?? []).filter(
@@ -187,7 +190,7 @@ export function ProductDetail({
   // The threshold the checkout applies, or no line at all: the page said
   // "500₺" whatever Ayarlar held, and also when free shipping was off.
   const freeFrom = freeShippingFrom(freeShippingThresholdMinor);
-  const returnsEmail = contact?.email?.trim() || "info@nextgenlab.com.tr";
+  const returnsEmail = contact?.email?.trim() || "info@laffogato.net";
 
   const step = (d: number) =>
     setActiveImg((i) => (i + d + gallery.length) % gallery.length);
@@ -391,6 +394,14 @@ export function ProductDetail({
             )}
 
             <p className="t-body pdp-desc">{p.desc}</p>
+            {guide ? (
+              <p className="t-small">
+                Rehberde oku:{" "}
+                <Link href={`/rehber/${guide.slug}`} className="link-u">
+                  {guide.title}
+                </Link>
+              </p>
+            ) : null}
 
             {/* Trust badges */}
             <ul className="pdp-trust">

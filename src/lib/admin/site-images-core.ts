@@ -22,7 +22,7 @@ export interface SiteImageSlot {
   label: string;
   /** Where on the site it shows, for the panel's hint. */
   where: string;
-  /** The bundled photograph (public/…), shown with no upload. */
+  /** The bundled photograph (public/…), shown with no upload; "" = none. */
   fallback: string;
   /** The bundled alt text; "" = decorative. */
   alt: string;
@@ -175,6 +175,17 @@ export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
     where: "/ziyaret sayfasındaki Tuzla köşkü kartı",
     fallback: "/photos/facade-day.webp",
     alt: "Tuzla'daki restore ahşap köşk",
+    ratio: "4:3",
+  },
+  {
+    // No bundled photograph: until the panel has one the card draws the
+    // band's plain ground (visit-page.tsx `BranchCard`).
+    key: "visit.marina",
+    group: "Ziyaret ve hikâye",
+    label: "L'Affogato Marina kartı",
+    where: "/ziyaret sayfasındaki L'Affogato Marina kartı",
+    fallback: "",
+    alt: "L'Affogato Marina'nın girişi",
     ratio: "4:3",
   },
   {

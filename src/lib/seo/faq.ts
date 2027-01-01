@@ -20,20 +20,22 @@ export interface FaqEntry {
 /**
  * The entries as written. The hours are tokens (src/lib/seo/hours-text.ts),
  * filled from the hours the köşk's panel keeps: read the entries through
- * `siteFaq`, never this list directly.
+ * `siteFaq`, never this list directly. No menu price is written here either:
+ * the panel changes them and a fixed number goes stale (29 Ara 2026), so an
+ * answer names the item and points to /menu.
  */
 const FAQ_SOURCE: FaqEntry[] = [
   {
     q: "L’Affogato nerede, nasıl ulaşırım?",
-    a: "L'Affogato, Tuzla'da 200 yıllık, restore edilmiş bir Rum köşkünde bulunuyor: Postane Mah. Atatürk Cad. No: 28 İç Kapı No: 1, 34940 Tuzla, İstanbul. Marmaray Tuzla istasyonu 6 dakika, E-5 / TEM Tuzla çıkışı 4 dakika, Sabiha Gökçen Havalimanı 15 dakika mesafededir. Ücretsiz vale park hizmeti sunulur.",
+    a: "L'Affogato, Tuzla'da 200 yıllık, restore edilmiş bir Rum köşkünde bulunuyor: Postane Mah. 29 Ekim Cad. No: 28, 34940 Tuzla, İstanbul. Marmaray Tuzla istasyonu 6 dakika, E-5 / TEM Tuzla çıkışı 4 dakika, Sabiha Gökçen Havalimanı 15 dakika mesafededir. Ücretsiz vale park hizmeti sunulur.",
   },
   {
     q: "Çalışma saatleri nedir?",
-    a: "Tuzla köşkünün saatleri: {{TUZLA_SAAT}}. {{TUZLA_YIL}}; köşkün avlusu yaz aylarında, yüksek tavanlı iç salonları kış aylarında kullanılır. Viaport Marina Tuzla'daki L'Affogato Marina'nın saatleri: {{MARINA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasında.",
+    a: "Tuzla köşkünün saatleri: {{TUZLA_SAAT}}. Köşkün avlusu yaz aylarında, yüksek tavanlı iç salonları kış aylarında kullanılır. Viaport Marina Tuzla'daki L'Affogato Marina'nın saatleri: {{MARINA_SAAT}}. Güncel saatler laffogato.net/ziyaret sayfasında.",
   },
   {
     q: "L’Affogato nedir, menüde nasıl servis ediliyor?",
-    a: "L'Affogato, bir top dondurma üzerine sıcak espresso dökülerek hazırlanan İtalyan klasiğidir; evin imza içeceğidir ve 280₺'dir. Matcha sevenler için Matcha Affogato da menüdedir: buzlu matcha latte üzerine bir top dondurma ve matcha tozu, 245₺. Her ikisi de siparişten hemen sonra hazırlanır; sıcak-soğuk kontrastı için birkaç dakika içinde tüketilmesi önerilir.",
+    a: "L'Affogato, bir top dondurma üzerine sıcak espresso dökülerek hazırlanan İtalyan klasiğidir; evin imza içeceğidir. Matcha sevenler için Matcha Affogato da menüdedir: buzlu matcha latte üzerine bir top dondurma ve matcha tozu. Güncel fiyatlar laffogato.net/menu sayfasında. Her ikisi de siparişten hemen sonra hazırlanır; sıcak-soğuk kontrastı için birkaç dakika içinde tüketilmesi önerilir.",
   },
   {
     q: "Vegan veya glutensiz seçeneğiniz var mı?",
@@ -41,7 +43,7 @@ const FAQ_SOURCE: FaqEntry[] = [
   },
   {
     q: "Matcha bar’da hangi çay kullanılıyor?",
-    a: "Ceremonial grade matcha kullanıyoruz ve her bardağı siparişten sonra çırpıyoruz; premix yok. Matcha bar'da üç kalem var: Matcha Latte 215₺, Çilekli Matcha 245₺ ve Matcha Affogato 245₺. Çilekli Matcha, taze çilek katmanı üzerine matcha ve soğuk sütle hazırlanır.",
+    a: "Ceremonial grade matcha kullanıyoruz ve her bardağı siparişten sonra çırpıyoruz; premix yok. Matcha bar'da üç kalem var: Matcha Latte, Çilekli Matcha ve Matcha Affogato; güncel fiyatlar laffogato.net/menu sayfasında. Çilekli Matcha, taze çilek katmanı üzerine matcha ve soğuk sütle hazırlanır.",
   },
   {
     q: "Online sipariş ve kargo var mı?",
@@ -74,25 +76,5 @@ const FAQ_SOURCE: FaqEntry[] = [
  * each branch's hours filled in (`siteHoursLines(settings)`).
  */
 export function siteFaq(lines: SiteHoursLines): FaqEntry[] {
-  const year = tuzlaYearSentence(lines.tuzla);
-  return FAQ_SOURCE.map((e) => ({
-    q: e.q,
-    a: fillHours(e.a, lines).split(TUZLA_YEAR_TOKEN).join(year),
-  }));
-}
-
-/** Where the hours answer says Tuzla's year (the 1 Ocak closure). */
-const TUZLA_YEAR_TOKEN = "{{TUZLA_YIL}}";
-
-/**
- * Tuzla's 1 Ocak closure, said of Tuzla alone (Marina's hours follow in the
- * same answer). "Tüm yıl hizmet veriyoruz" only while the panel's week has no
- * closed day: a week with one prints "Kapalı" in its line (`hoursLabel`), and
- * "open all year, closed only on 1 Ocak" would then contradict the line just
- * before it.
- */
-function tuzlaYearSentence(tuzlaLine: string): string {
-  return tuzlaLine.includes("Kapalı")
-    ? "Tuzla köşkü 1 Ocak günü de kapalı"
-    : "Tuzla köşkü tüm yıl hizmet veriyor - yalnız 1 Ocak günü kapalı";
+  return FAQ_SOURCE.map((e) => ({ q: e.q, a: fillHours(e.a, lines) }));
 }
