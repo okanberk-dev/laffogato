@@ -18,11 +18,11 @@ token'ları ve anahtar kelime çekirdeği burada. Aşağıdaki her şey buradan 
 | Sayfa başlıkları ve açıklamaları                        | `src/lib/seo/pages.ts`           |
 | `sitemap.xml`                                           | `src/app/sitemap.ts`             |
 | `robots.txt`                                            | `src/app/robots.ts`              |
-| `llms.txt` / `llms-full.txt`                            | `public/` (elle güncellenir)     |
+| `llms.txt` / `llms-full.txt`                            | `src/lib/seo/llms-response.ts`   |
 
 **Adres, telefon veya e-posta değişirse** `site.ts` ile birlikte
-`src/lib/legal/entity.ts`, `src/lib/admin/store.ts` içindeki `defaultSettings()`
-ve `public/llms*.txt` de güncellenmeli. `tests/seo-site.test.ts` ve
+`src/lib/legal/entity.ts` ve `src/lib/admin/store.ts` içindeki
+`defaultSettings()` de güncellenmeli. `tests/seo-site.test.ts` ve
 `tests/domain.test.ts` bu tutarlılığı bozulunca kırmızıya döner.
 
 ---
@@ -42,6 +42,27 @@ ve `public/llms*.txt` de güncellenmeli. `tests/seo-site.test.ts` ve
   metni topluca değişince o güne taşınır, istek anına bağlanmaz.
 - Yapay zekâ tarayıcıları (GPTBot, ClaudeBot, PerplexityBot, Google-Extended…)
   **açık** bırakıldı; `llms.txt` onlar için derlenmiş özet sunar.
+
+**Canlı veriden metinler (1 Oca 2027)**
+
+- `/llms.txt` (dizin) ve `/llms-full.txt` (tam metin) route'tur. Elle tutulan
+  `public/` kopyaları canlı menüdeki 20'den fazla kalemi bilmiyordu ve fiyat
+  ile saat yazamıyordu. Şimdi menü, fiyat, alerjen, mağaza, saat, karaoke
+  kuralı, damga ve kargo sitenin okuduğu yerden gelir; metin okunduğu günü
+  yazar. CDN'de bir saat durur. Veritabanı yoksa 503, site dizine kapalıysa
+  404 döner.
+- Menü ve mağaza kategorilerinin sonunda o kategorinin soruları vardır
+  (`category-faq.ts`): hangi kalemler var, ne kadar, laktozsuz süt, alerjen,
+  adres ve saat, kargo, iade. Sayfadaki soruların tamamı FAQPage
+  JSON-LD'dedir, fazlası ya da eksiği değil.
+- `guide-links.ts` menü kalemini, kategoriyi ve ürünü rehberine bağlar
+  (kartta, kategori sonunda, ürün sayfasında). Günü gelmemiş yazıya bağlantı
+  çıkmaz.
+- Ürünü olmayan mağaza rafı `noindex, follow` olur ve `sitemap.xml`'de yer
+  almaz; ürün eklenince ikisi de kendiliğinden geri döner. Veritabanı
+  kesintisinde hiçbir raf dizinden çıkarılmaz.
+- `/rehber/feed.xml` yayındaki yazıların RSS akışıdır; `/rehber` onu
+  `<link rel="alternate">` ile duyurur.
 
 **Canonical**
 

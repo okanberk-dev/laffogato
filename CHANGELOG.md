@@ -5,6 +5,15 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.11.0 (2 Ocak 2027)
+
+- Menü ve mağaza kategorilerinin altında o kategoriye özel sorular ve yanıtlar var: hangi kalemler var, ne kadar, laktozsuz süt, alerjen, saatler, kargo ve iade. Yanıtlar canlı menüden ve ayarlardan gelir, fiyat değişince kendiliğinden değişir.
+- Menüdeki kalemler, kategoriler ve mağaza ürünleri ilgili rehber yazısına bağlanıyor.
+- Yapay zekâ asistanlarının okuduğu site özeti (llms.txt) artık elle tutulmuyor: güncel menü, fiyat, saat ve yazılardan kendiliğinden hazırlanıyor.
+- Rehber yazıları RSS akışıyla da takip edilebiliyor (laffogato.net/rehber/feed.xml).
+- Ürünü olmayan mağaza rafları (şu an Hediye ve Giyim) arama sonuçlarına gönderilmiyor; ürün eklenince kendiliğinden geri döner.
+- Franchise sayfası paylaşıldığında kendi görselli kartıyla görünüyor.
+
 ## 0.10.0 (1 Ocak 2027)
 
 - Rehber yazıları artık takvimle kendiliğinden yayımlanıyor. 5 Ocak ile 26 Şubat arasında her salı ve cuma yeni bir yazı çıkar: salep, sıcak çikolata, moka pot, kahvede kafein, Türk kahvesi, mocha, filtre kahve, cookie, americano, Tuzla'da Sevgililer Günü, limonlu cheesecake, cantucci, arabica ve robusta, süt köpüğü, kahve saklama ve Tuzla'da gezilecek yerler. Yazı günü gelene kadar sitede görünmez.

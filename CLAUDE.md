@@ -115,7 +115,7 @@ işlenir; uygulama onu L'Affogato'ya ya da başka bir yere göndermez. Yapay
 zekâ, tahmin ya da okuma yok. Kayıtta telefon artık isteğe bağlı (lafmobil
 karar 329). Sitede bunun anlamı:
 
-- Müşteriye görünen hiçbir metin (hukuk metinleri, `public/llms*.txt`, SSS
+- Müşteriye görünen hiçbir metin (hukuk metinleri, `/llms*.txt`, SSS
   ve SEO, e-posta şablonları, sayfa metadatası, panelden yazılan slayt,
   kampanya ve gönderiler) fA'L'ı, fal, burç, kehanet ya da yapay zekâ
   yorumunu uygulamanın bir özelliği olarak anlatmaz; Kahve Modu "eğlence
@@ -518,6 +518,24 @@ altında gider). Günlük iş yeni yazıyı IndexNow'a bildirir. Semrush ile
 doğrulanmadılar. Ayrıntı `docs/SEO.md` "Yayın takvimi"; test
 `npm run test:rehber-takvimi` (CI'da).
 
+## Arama ve yanıt motorları (1 Oca 2027)
+
+Operatör: _"seo geo aeo olarak gelişmiş yap"_. Ayrıntı `docs/SEO.md` "Canlı
+veriden metinler"; test `npm run test:seo` (CI'da).
+
+- **`/llms.txt` ve `/llms-full.txt` elle yazılmaz:** route, metni her istekte
+  canlı menü, fiyat, mağaza, saat, karaoke kuralı ve yayındaki rehberlerden
+  kurar (`src/lib/seo/llms.ts` saf, `llms-response.ts` okur). Bir saat CDN'de
+  durur; veritabanı yoksa 503. Ürün açıklaması yazılmaz.
+- **Kategori soruları** (`category-faq.ts`) menü ve mağaza kategorilerinde
+  sayfada ve FAQPage JSON-LD'de aynıdır; yanıtlar canlı menüden, fiyattan ve
+  kargo ayarından gelir, elle sayı yazılmaz.
+- **Kalemden rehbere** tek eşleme `guide-links.ts`'tedir; günü gelmemiş yazıya
+  bağlantı vermez. Yeni rehber yazınca oraya satır ekle.
+- **Ürünü olmayan raf** (bugün Hediye, Giyim) `noindex` ve site haritası
+  dışıdır; ürün eklenince kendiliğinden geri döner.
+- **Rehber akışı** `/rehber/feed.xml` (RSS).
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**
@@ -822,8 +840,8 @@ dahil) ödeme sayfasında yalnız "Gel al"ı çizer; masaya sipariş (QR) kendi
 anahtarıyla açık kalır. Sitenin kurye satırları (Ana Sayfa'nın sipariş kapısı
 ve uygulama maddesi, `/ziyaret`'in kurye kutusu) aynı anahtarı okur
 (`app-props.ts` → `courierEnabled`) ve kapalıyken gel-al süresini yazar
-(`tests/site-settings-reach.test.ts`). `public/llms.txt` sabittir: kurye geri
-gelince elle düzeltilir. Hukuk metinleri kuryeyi bir seçenek olarak anlatır ve
+(`tests/site-settings-reach.test.ts`). `/llms.txt` da aynı anahtarı
+okur (1 Oca 2027). Hukuk metinleri kuryeyi bir seçenek olarak anlatır ve
 değişmedi (seçeneğin kapalı olması metni yanlış yapmaz).
 
 ## Masalar (QR) ve "yeni sipariş" e-postası (15 Eki 2026)
@@ -1108,8 +1126,8 @@ kendi işi sayacak, tek "Satışta / Tükendi" bayrağıyla iki şube birbirinin
   Ayarlar › Saatler sekmesi salt okur, `saveHoursAction` yok. Saat yazan
   metinler (SSS ve FAQPage JSON-LD, Marina rehberi, `/ziyaret` açıklaması)
   sayı değil token yazar (`{{TUZLA_SAAT}}`, `{{MARINA_SAAT}}`) ve
-  `src/lib/seo/hours-text.ts` onu aynı kuralla doldurur; `public/llms*.txt`
-  statik olduğu için saat yazmaz, `/ziyaret`'e yönlendirir. Yeni bir metin
+  `src/lib/seo/hours-text.ts` onu aynı kuralla doldurur; `/llms.txt` ve
+  `/llms-full.txt` aynı satırları yazar (1 Oca 2027). Yeni bir metin
   saat söyleyecekse token kullanır (`tests/sube-saatleri/metinler.test.ts`).
 - Seçenek ücreti (ekstra shot, şurup, ücretli süt) menü kalemlerinin
   fiyatından (S8: `mnu-0081`, `mnu-0080`, `mnu-0082`), sabit yedek.

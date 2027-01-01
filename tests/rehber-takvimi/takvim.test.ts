@@ -231,7 +231,9 @@ describe("who may read the whole registry", () => {
       const s = readFileSync(join(root, f), "utf8");
       return (
         /^\s*"use client"/.test(s) &&
-        /from "@\/lib\/seo\/(guides|guide-content|guides-scheduled)"/.test(s)
+        /from "@\/lib\/seo\/(guides|guide-content|guides-scheduled|guide-links|guide-feed|llms)"/.test(
+          s,
+        )
       );
     });
     expect(clients).toEqual([]);

@@ -103,6 +103,7 @@ export function LaffogatoApp({
   leadSlot,
   karaoke,
   guides,
+  guideLinks,
 }: {
   products?: Product[];
   /** True when the database was unreachable and this page is running on
@@ -158,6 +159,8 @@ export function LaffogatoApp({
   karaoke?: KaraokeFacts;
   /** The newest guides for the home page (only `/` passes them). */
   guides?: GuideRow[];
+  /** Menu item name → its guide's slug (src/lib/seo/guide-links.ts). */
+  guideLinks?: Record<string, string>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -337,6 +340,7 @@ export function LaffogatoApp({
             visit={visit}
             karaoke={karaoke}
             guides={guides}
+            guideLinks={guideLinks}
             freeShippingThreshold={freeShippingThreshold}
           />
           {seoSlot}
@@ -376,6 +380,7 @@ export function LaffogatoApp({
           visit={visit}
           karaoke={karaoke}
           guides={guides}
+          guideLinks={guideLinks}
           freeShippingThreshold={freeShippingThreshold}
         />
         {seoSlot}

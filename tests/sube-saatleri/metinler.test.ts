@@ -18,7 +18,7 @@ import { siteGraphLd } from "@/lib/seo/structured-data";
 
 // 4 Ara 2026 akşam denetimi A8 ve A10. Saat yazan sabit metinler (SSS ve
 // FAQPage JSON-LD, Marina rehberi, /ziyaret açıklaması) saati panelin
-// tuttuğu haftadan okur; llms dosyalarında saat yok. Canlı durumun oda
+// tuttuğu haftadan okur; llms metinleri de (1 Oca 2027). Canlı durumun oda
 // bildirimi bir günden eskiyse ya da hiç yoksa iki şubede de aynı biçimde
 // "bildirilmedi" (null) okunur.
 
@@ -125,12 +125,13 @@ describe("SSS, rehber ve /ziyaret açıklaması", () => {
     expect(visitDescription(null)).not.toMatch(/\d{2}:\d{2}/);
   });
 
-  it("llms dosyalarında açılış saati yok (statik; /ziyaret'e yönlendirir)", () => {
-    for (const file of ["public/llms.txt", "public/llms-full.txt"]) {
-      const text = readFileSync(`${root}${file}`, "utf8");
-      expect(text).not.toMatch(/09:00|02:00|10:00 - 23:00/);
-      expect(text).toContain("ziyaret");
-    }
+  it("llms metinleri saati aynı kuraldan alır, sabit saat yazmaz", () => {
+    const source = readFileSync(`${root}src/lib/seo/llms.ts`, "utf8");
+    expect(source).not.toMatch(/09:00|02:00|10:00 - 23:00/);
+    expect(source).toContain("d.hours.tuzla");
+    expect(source).toContain("d.hours.marina");
+    const route = readFileSync(`${root}src/lib/seo/llms-response.ts`, "utf8");
+    expect(route).toContain("siteHoursLines(settings)");
   });
 });
 
