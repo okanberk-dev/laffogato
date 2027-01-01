@@ -536,6 +536,21 @@ veriden metinler"; test `npm run test:seo` (CI'da).
   dışıdır; ürün eklenince kendiliğinden geri döner.
 - **Rehber akışı** `/rehber/feed.xml` (RSS).
 
+## Otomatik menü daveti (2 Oca 2027)
+
+Operatör: _"otomatik müşterilere izin verenlere mail gitsin çağırsın menüden
+ürünler vs. gösterilsin"_. Ayrıntı `docs/EMAIL-RESEND.md` "Menü daveti"; test
+`npm run test:menu-davet` (CI'da).
+
+- 14 Ocak 2027'den beri iki haftada bir perşembe 15:00'te, var olan kampanya
+  cron'unda; canlı menüden dört ürün. Ayar panelde: Bülten › Kampanyalar ›
+  Menü daveti (`settings."menuInvite"`; varsayılan açık).
+- Ticari e-postadır: `queueCampaignEmail`'den geçer, İYS kapısını ve kitle
+  kuralını baypas eden bir yol açılmaz. Kontrol eskiyse gitmez, Genel bakış iki
+  gün önceden söyler.
+- Ürün, fiyat ve fotoğraf elle yazılmaz; kampanyanın kimliği sıranın günüdür
+  (ikinci kez gitmez). `menu-davet` şablonu panelin kampanya formunda yoktur.
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**

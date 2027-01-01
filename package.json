@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -36,6 +36,7 @@
     "test:yandex": "vitest run --config tests/yandex/vitest.config.mts",
     "test:rehber-takvimi": "vitest run --config tests/rehber-takvimi/vitest.config.mts",
     "test:seo": "vitest run --config tests/seo/vitest.config.mts",
+    "test:menu-davet": "vitest run --config tests/menu-davet/vitest.config.mts",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:bundle": "node scripts/db-bundle.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,md,css}\"",
