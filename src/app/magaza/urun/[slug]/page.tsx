@@ -11,6 +11,7 @@ import type { ShopCategoryId } from "@/lib/admin/store";
 import { breadcrumbLd, singleProductLd } from "@/lib/seo/structured-data";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { SHOP_CATEGORY_ROUTES } from "@/lib/seo/pages";
+import { productGuide } from "@/lib/seo/guide-links";
 import { metaDescription, openGraphBase } from "@/lib/seo/site";
 import { shortProductName } from "@/lib/utils/format";
 import { footerSettings } from "@/lib/seo/contact";
@@ -204,6 +205,7 @@ export default async function ProductDetailPage({ params }: RouteParams) {
     { name: shortProductName(product.name), url: PATH(slug) },
   ]);
   const productJsonLd = singleProductLd(product, PATH(slug), settings);
+  const guide = productGuide(product.name, new Date());
 
   return (
     <SiteChrome settings={footerSettings(settings)}>
@@ -215,6 +217,7 @@ export default async function ProductDetailPage({ params }: RouteParams) {
         related={related}
         freeShippingThresholdMinor={settings.shippingFreeThresholdMinor}
         contact={{ phone: settings.phone, email: settings.email }}
+        guide={guide ? { slug: guide.slug, title: guide.title } : undefined}
       />
     </SiteChrome>
   );

@@ -161,6 +161,20 @@ export async function karaokeCard(): Promise<ReactElement> {
   );
 }
 
+/** /franchise: the köşk itself, the concept an applicant asks about. */
+export async function franchiseCard(): Promise<ReactElement> {
+  return (
+    <OgPageCard
+      eyebrow="Franchise"
+      title="Franchise başvurusu"
+      subtitle="Köşkten doğan kahve konsepti"
+      detail="Başvuru ücretsiz · Tuzla, İstanbul"
+      path="/franchise"
+      {...await photoArt(PICTURES.visit, PORTRAIT.width, PORTRAIT.height)}
+    />
+  );
+}
+
 export async function menuCard(): Promise<ReactElement> {
   return (
     <OgPageCard

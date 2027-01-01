@@ -706,11 +706,15 @@ export function singleProductLd(
   };
 }
 
-function faqLd(entries: FaqEntry[]): Json {
+/**
+ * The questions a page shows, as its FAQPage. `path`: a category page's own
+ * address ("/menu/matcha"); without it, the home page's.
+ */
+export function faqLd(entries: FaqEntry[], path = ""): Json {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "@id": `${SITE.url}/#faq`,
+    "@id": path ? `${SITE.url}${path}#faq` : `${SITE.url}/#faq`,
     inLanguage: LANG_TAG,
     mainEntity: entries.map((entry) => ({
       "@type": "Question",
@@ -762,11 +766,6 @@ function howToAffogatoLd(): Json {
       "Evin imza içeceği: bir top dondurma üzerine taze çekilmiş sıcak espresso. İki dakikada hazırlanır, hemen tüketilir.",
     inLanguage: LANG_TAG,
     totalTime: "PT2M",
-    estimatedCost: {
-      "@type": "MonetaryAmount",
-      currency: "TRY",
-      value: "280",
-    },
     tool: [
       { "@type": "HowToTool", name: "Espresso makinesi" },
       { "@type": "HowToTool", name: "Dondurma kaşığı" },

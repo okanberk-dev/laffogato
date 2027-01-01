@@ -248,7 +248,8 @@ export const MENU_CATEGORY_ROUTES: MenuCategoryRoute[] = [
     slug: "ice-tea",
     menuKey: "ice-tea",
     title: "Buzlu Çay - Limonlu ve Şeftalili",
-    description: "Limonlu ve şeftalili soğuk çay, buzla servis edilir.",
+    description:
+      "Limonlu ve şeftalili soğuk çay, bol buzla servis edilir. Güncel fiyatlar ve L'Affogato Tuzla'nın öbür soğuk içecekleri bu sayfada.",
     keywords: ["buzlu çay Tuzla", "limonlu buzlu çay", "şeftalili buzlu çay"],
     breadcrumbLabel: "Soğuk Çay",
   },
@@ -362,7 +363,7 @@ export const SHOP_CATEGORY_ROUTES: ShopCategoryRoute[] = [
     productCat: "merch",
     title: "Giyim - Önlük ve Emaye Bardak",
     description:
-      "Pamuk önlük ve emaye bardak: bar ekibinden esinlenen günlük parçalar.",
+      "Pamuk önlük ve emaye bardak: L'Affogato bar ekibinden esinlenen günlük parçalar. Online mağazadan Türkiye'nin her yerine kargo.",
     keywords: [
       "kahve önlüğü",
       "barista önlüğü",

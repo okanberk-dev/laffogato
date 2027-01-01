@@ -14,6 +14,7 @@ import { branchHoursView } from "@/lib/mobile/branch-hours";
 import { branchHoursLabel, istanbulDay } from "@/lib/mobile/menu-mapper";
 import { OTHER_BRANCHES } from "@/lib/seo/branches";
 import { footerSettings, venueContact } from "@/lib/seo/contact";
+import { menuGuideLinks } from "@/lib/seo/guide-links";
 import { newestGuides } from "@/lib/seo/guides";
 import {
   getSiteContentForSite,
@@ -125,6 +126,7 @@ export async function loadAppProps({
         menuPricesEffectiveDate: settings.menuPricesEffectiveDate,
       },
       menu,
+      guideLinks: menuGuideLinks(menu, new Date()),
       wishlist: customer?.wishlist,
       isAuthenticated: !!customer,
       freeShippingThreshold: Math.round(

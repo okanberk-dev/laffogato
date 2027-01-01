@@ -6,9 +6,14 @@ import {
   newestGuides,
   publishedGuides,
 } from "@/lib/seo/guides";
-import { allSeoRoutes } from "@/lib/seo/pages";
+import { allSeoRoutes, SHOP_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { IS_PRODUCTION_DEPLOY, SITE } from "@/lib/seo/site";
-import { getSiteSettings, listSitemapProducts } from "@/lib/seo/site-data";
+import {
+  getSiteSettings,
+  listSitemapProducts,
+  listSiteShopProducts,
+} from "@/lib/seo/site-data";
+import { isDegradedRequest } from "@/lib/db/health";
 
 // Dynamic: the product list is read at request time, through the site's
 // cache (src/lib/seo/site-data.ts). The build does not connect to the DB, so
@@ -32,7 +37,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const now = CONTENT_REVISION;
 
-  const main = allSeoRoutes().map((r) => ({
+  // A shelf with no product is out of the index (src/app/magaza/[kategori]
+  // emptyShelfRobots), so it is not listed either. During an outage every
+  // shelf reads empty: then all of them stay.
+  const shelves = new Set((await listSiteShopProducts()).map((p) => p.cat));
+  const emptyShelves = new Set(
+    isDegradedRequest()
+      ? []
+      : SHOP_CATEGORY_ROUTES.filter((c) => !shelves.has(c.productCat)).map(
+          (c) => `/magaza/${c.slug}`,
+        ),
+  );
+
+  const routes = allSeoRoutes().filter((r) => !emptyShelves.has(r.url));
+  const main = routes.map((r) => ({
     url: `${SITE.url}${r.url}`,
     lastModified: now,
     changeFrequency: r.changefreq,

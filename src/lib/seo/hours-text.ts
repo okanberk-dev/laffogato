@@ -8,8 +8,7 @@
 // them. They now write a token where the hours go and fill it from the same
 // rule every other reader uses (`branchHoursView`): Tuzla's week from the
 // settings, another branch's week from the panel, else its line in the code.
-// public/llms*.txt are static files and carry no hours (they point at
-// /ziyaret instead).
+// The llms texts are written from the same lines (llms-response.ts).
 
 import type { WeeklyHours } from "@/lib/admin/days";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";

@@ -7,7 +7,11 @@ import { LEGAL_ENTITY } from "@/lib/legal/entity";
 import { LegalMarkdown } from "@/lib/legal/markdown";
 import { liveLegalDoc } from "@/lib/legal/karaoke-doc";
 import { JsonLd } from "@/lib/seo/json-ld";
-import { metaDescription, openGraphDefaults } from "@/lib/seo/site";
+import {
+  brandedTitle,
+  metaDescription,
+  openGraphDefaults,
+} from "@/lib/seo/site";
 import { breadcrumbLd } from "@/lib/seo/structured-data";
 import { getSiteLegalOverride } from "@/lib/seo/site-data";
 
@@ -52,7 +56,9 @@ export async function generateMetadata({
   const description = metaDescription(override?.summary || doc.summary);
   const url = `/hukuk/${slug}`;
   return {
-    title,
+    // The brand only where the whole still fits a result: the karaoke
+    // contract's own name is 66 characters.
+    title: brandedTitle(title),
     description,
     alternates: { canonical: url },
     robots: { index: true, follow: true },

@@ -92,6 +92,12 @@ export interface PageProps {
    * hero slide. Only `/` passes it (src/app/page.tsx).
    */
   karaoke?: KaraokeFacts;
+  /**
+   * Menu item name → the slug of its guide (src/lib/seo/guide-links.ts),
+   * published ones only. Worked out on the server: the page is client code
+   * and must not carry a guide that is still waiting for its day.
+   */
+  guideLinks?: Record<string, string>;
   /** The newest published guides. Only `/` passes them (src/app/page.tsx). */
   guides?: GuideRow[];
   /**
