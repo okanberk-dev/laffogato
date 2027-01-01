@@ -87,8 +87,10 @@ alınmadı).
   durur. `soda-bottle` ve `water-bottle` etiketsizdir (Beypazarı Soda, Damla
   Soda, Su PET); başka markanın etiketi çizilmedi. `pizza-slice` (`mnu-0105`)
   ve `laf-mango` (`mnu-0060`) panelden base64 olarak yüklenmişti; bağlantıya
-  çevrilince fotoğraf veritabanından okunmaz. Migration yok, hepsi panelden
-  bağlantıyla bağlanır. İçerik (pizzanın malzemesi, waffle'ın üstü, kış
+  çevrilince fotoğraf veritabanından okunmaz. **Bağlandı (2 Oca 2027,
+  operatör: _"Sen fotoları ürünlere bağla"_):** sitedeki ikisini
+  `20270102103000_menu_photo_links.sql`, kasadaki on birini Asil yönetim
+  panelinin kendi göçü bağlar. İçerik (pizzanın malzemesi, waffle'ın üstü, kış
   çayının karışımı) tarife göre değil temsilidir, operatör teyit eder.
 - **Yapay zekâ üretimi.** Set yapay zekâ ile üretildi (zip'teki `gen.py`).
   Aşağıdaki "Ev kuralı" bunu menü fotoğrafı olarak yasaklıyordu; operatör
