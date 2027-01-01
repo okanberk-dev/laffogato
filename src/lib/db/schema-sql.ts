@@ -503,6 +503,10 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     "name": "20270102090000_menu_invite.sql",
     "sql": "-- The automatic menu invitation (1 Oca 2027; docs/EMAIL-RESEND.md \"Menü\n-- daveti\"): a commercial e-mail with four items of the live menu, to the\n-- people who consented, every N weeks.\n--\n--   settings.\"menuInvite\"\n--     { \"enabled\": true | false, \"everyWeeks\": 1 | 2 | 4 }\n--\n-- `{}` (the default) reads as the code's own default: on, every two weeks,\n-- the first one on 14 January 2027. The switch is in the panel (Kampanyalar\n-- › Menü daveti). Who may receive it, the İYS gate and the way out are the\n-- campaign tables' existing rules; this column adds none and loosens none.\n--\n-- Schema only: one column, no data written. Re-runnable (`if not exists`).\n-- Rollback (the code reads a missing column as {}, so drop it only together\n-- with the code):\n--   alter table public.settings drop column if exists \"menuInvite\";\n\nalter table public.settings add column if not exists \"menuInvite\" jsonb not null default '{}'::jsonb;\n"
+  },
+  {
+    "name": "20270102103000_menu_photo_links.sql",
+    "sql": "-- Link two cafe menu photographs to their files (2 Jan 2027).\n--\n-- Operator, 2 Jan 2027: \"Sen fotoları ürünlere bağla\". On 29 Dec 2026 the\n-- pictures of Dilim Pizza and L'Af Mango were uploaded in the panel, so they\n-- sit in menu_items as base64 and are read out of the database. The same two\n-- pictures are files in public/menu/studio/ since #350; this points the rows\n-- at the files. Nothing changes to the eye. docs/MENU-PHOTOS.md.\n--\n-- Same rules as 20261124150000_menu_studio_photos.sql: new file names (the\n-- app's disk cache is keyed by URL), a site-relative path, \"photoCutout\"\n-- false, `updatedAt` left alone. A row is written only when it still has the\n-- name the picture was made for and this file has not run before (the bundle\n-- re-runs every migration; without the guard a photo changed in the panel\n-- later would be put back).\n--\n-- Rollback (no schema change): upload a picture in the panel (Menü › the\n-- item › Görsel).\n\nupdate public.menu_items as m\n   set image = v.image,\n       \"photoCutout\" = false\n  from (values\n    ('mnu-0060', 'L''Af Mango', '/menu/studio/laf-mango.webp'),\n    ('mnu-0105', 'Dilim Pizza', '/menu/studio/pizza-slice.webp')\n  ) as v (id, name, image)\n where m.id = v.id\n   and m.name = v.name\n   and not exists (\n     select 1\n       from public._migrations as applied\n      where applied.name = '20270102103000_menu_photo_links.sql'\n   );\n\ninsert into public._migrations (name) values ('20270102103000_menu_photo_links.sql')\n  on conflict (name) do nothing;\n"
   }
 ];
 
@@ -633,5 +637,6 @@ export const MIGRATION_NAMES = [
   "20261203130000_apply_due_home_price.sql",
   "20261204090000_branch_hours.sql",
   "20261229173500_settings_contact_email.sql",
-  "20270102090000_menu_invite.sql"
+  "20270102090000_menu_invite.sql",
+  "20270102103000_menu_photo_links.sql"
 ];

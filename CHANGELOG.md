@@ -5,6 +5,10 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.13.1 (2 Ocak 2027)
+
+- Dilim Pizza ve L'Af Mango'nun menü fotoğrafları artık sitenin kendi dosyalarından gelir; görüntü değişmez, fotoğraf her seferinde veritabanından okunmaz.
+
 ## 0.13.0 (2 Ocak 2027)
 
 - Karaoke ödemesini yarıda bırakan kişi karaoke sayfasına döndüğünde, takvimin üstünde yarım kalan rezervasyonunu görür: gün ve saat, bu saatin neden dolu göründüğü, ödemenin son saati ve "Ödemeyi tamamla" düğmesi (rezervasyonun kendi sayfasına götürür). Üye kendi rezervasyonunu, üyeliksiz misafir aynı tarayıcıdan yaptığı rezervasyonu görür; ödeme sayfası yeniden açılabildiği sürece (rezervasyondan sonraki 30 dakika). E-posta gönderilmez.
