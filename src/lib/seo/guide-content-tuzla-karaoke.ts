@@ -149,7 +149,13 @@ export const TUZLA_KARAOKE_GUIDE: GuideSource = {
       a: "Henüz değil. L'Affogato Marina'da karaoke henüz aktif değil; başladığında rezervasyonla çalışmayacak. Rezervasyonla kullanılan özel karaoke odası Tuzla köşkünün üst katındadır ve laffogato.net/karaoke sayfasından ayrılır.",
     },
   ],
-  related: ["tuzla-marina-kafe", "affogato-nedir", "espresso-cesitleri"],
+  related: [
+    "tuzla-gezilecek-yerler",
+    "tuzla-sevgililer-gunu",
+    "tuzla-marina-kafe",
+    "affogato-nedir",
+    "espresso-cesitleri",
+  ],
   image: {
     src: "/rehber/tuzla-karaoke.webp",
     alt: "L'Affogato'nun Tuzla köşkü gece; karaoke odası köşkün üst katında",

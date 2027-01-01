@@ -501,6 +501,23 @@ parola ya da rol yok: yetki verilen üye sitede kendi üye çereziyle girer.
   veritabanı yok). Uygulamada barista girişte kasa ekranına kendiliğinden
   gitmez: o lafmobil'in işi (ayrı PR).
 
+## Rehber yayın takvimi (1 Oca 2027)
+
+Operatör: _"önümüzdeki 2 aya haftada 2 olacak şekilde telifsiz fotolarla blog
+yazıları da zamanla otomatik olsun"_. 5 Ocak - 26 Şubat 2027 arası her salı ve
+cuma bir yazı, toplam 16: metinler `src/lib/seo/guides-2027/`, sıra
+`guides-scheduled.ts`, gün `publishedAt`. Yazı günü gelince İstanbul saatiyle
+00:00'da kendiliğinden açılır; öncesinde adresi 404'tür ve hiçbir liste onu
+anmaz. Sayfalar rehberleri `publishedGuides` / `newestGuides` /
+`relatedGuides(…, now)` ile okur; `ALL_GUIDES` ve `findGuide` yalnız panelin
+takvimi, paylaşım kartı, IndexNow ve rehber sayfasınındır (test sayar).
+İstemci kodu rehber kaydını import etmez: anasayfa satırları
+`loadAppProps({ withGuides: true })`'dan gelir. Önizleme panelde: Site
+metinleri › Rehber (`/admin/rehber/<slug>`; panel çerezi yalnız `/admin`
+altında gider). Günlük iş yeni yazıyı IndexNow'a bildirir. Semrush ile
+doğrulanmadılar. Ayrıntı `docs/SEO.md` "Yayın takvimi"; test
+`npm run test:rehber-takvimi` (CI'da).
+
 ## Ön yüz ↔ Arka yüz Sınırı
 
 > **Müşteri arayüzü yeniden tasarlanacak; arka yüz bundan etkilenmemeli.**
@@ -684,7 +701,8 @@ src/
     seo/                     → site.ts (NAP + sabitler) · structured-data ·
                                section-page · pages.ts (route SEO) · faq.ts ·
                                guides.ts + guide-content.ts (rehber içeriği) ·
-                               guide-structured-data.ts · guide-nav.ts ·
+                               guides-scheduled.ts + guides-2027/ (takvim) ·
+                               guide-structured-data.ts · indexnow.ts ·
                                og-card · og-pages · og-drawings · og-product
                                (paylaşım kartları, docs/SEO.md §2)
     consent/                 → cookie.ts (rıza durumu) · script.ts (Consent Mode v2)

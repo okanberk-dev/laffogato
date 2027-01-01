@@ -316,5 +316,11 @@ export const TIRAMISU_GUIDE: GuideSource = {
     category: "Tatlı",
     cuisine: "İtalyan",
   },
-  related: ["espresso-cesitleri", "affogato-nedir", "san-sebastian-cheesecake"],
+  related: [
+    "moka-pot-nasil-kullanilir",
+    "affogato-nedir",
+    "cantucci-tarifi",
+    "espresso-cesitleri",
+    "san-sebastian-cheesecake",
+  ],
 };

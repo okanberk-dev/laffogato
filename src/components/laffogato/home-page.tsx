@@ -6,7 +6,6 @@ import Image from "next/image";
 
 import Link from "@/components/link";
 import { STAMP_TARGET } from "@/lib/mobile/loyalty-core";
-import { GUIDES } from "@/lib/seo/guides";
 import { MENU_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { priceLabel } from "@/lib/utils/format";
 
@@ -48,6 +47,7 @@ export function PageHome({
   visit,
   settings,
   karaoke,
+  guides = [],
   products,
   images,
 }: PageProps) {
@@ -133,17 +133,6 @@ export function PageHome({
   // hides the band, as the panel's hint says.
   const introKicker = content?.["home.hero.eyebrow"]?.trim();
   const [introLead, introMore] = splitLead(content?.["home.hero.lede"] ?? "");
-
-  const guides = useMemo(() => {
-    const wanted = ["affogato-nedir", "matcha-nedir", "espresso-cesitleri"];
-    const picked = wanted
-      .map((slug) => GUIDES.find((g) => g.slug === slug))
-      .filter((g): g is (typeof GUIDES)[number] => Boolean(g?.image));
-    return (picked.length >= 2 ? picked : GUIDES.filter((g) => g.image)).slice(
-      0,
-      2,
-    );
-  }, []);
 
   const hours = visit?.hours ?? LOCATION.hours;
   const addressLines = visit?.addressLines ?? LOCATION.address;
@@ -422,8 +411,8 @@ export function PageHome({
                 <li key={g.slug} className="guide-tile">
                   <div className="media ratio-3-2 guide-tile-media">
                     <Image
-                      src={g.image!.src}
-                      alt={g.image!.alt}
+                      src={g.image.src}
+                      alt={g.image.alt}
                       fill
                       sizes="(max-width: 767px) 100vw, 25vw"
                     />

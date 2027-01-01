@@ -294,5 +294,10 @@ export const FRAPPE_GUIDE: GuideSource = {
       "Pipetle hemen servis edin; içmeden önce bir iki tur karıştırın.",
     ],
   },
-  related: ["cold-brew-nedir", "spanish-latte-nedir", "espresso-cesitleri"],
+  related: [
+    "cold-brew-nedir",
+    "mocha-nedir",
+    "spanish-latte-nedir",
+    "espresso-cesitleri",
+  ],
 };

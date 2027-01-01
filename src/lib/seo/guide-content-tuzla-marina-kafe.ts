@@ -42,6 +42,7 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
     "tuzla kahveci",
   ],
   readingMinutes: 4,
+  publishedAt: "2026-11-22",
   updatedAt: "2026-12-29",
   sections: [
     {
@@ -116,5 +117,10 @@ export const TUZLA_MARINA_KAFE_GUIDE: GuideSource = {
       a: `${MARINA_BRANCH.phone}. Tuzla köşkünün numarası ayrıdır: +90 536 429 09 19.`,
     },
   ],
-  related: ["tuzla-karaoke", "affogato-nedir", "yenilebilir-kahve-fincani"],
+  related: [
+    "tuzla-gezilecek-yerler",
+    "tuzla-karaoke",
+    "affogato-nedir",
+    "yenilebilir-kahve-fincani",
+  ],
 };

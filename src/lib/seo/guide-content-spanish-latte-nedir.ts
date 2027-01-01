@@ -274,5 +274,11 @@ export const SPANISH_LATTE_GUIDE: GuideSource = {
     category: "İçecek",
     cuisine: "İspanyol",
   },
-  related: ["espresso-cesitleri", "frappe-nedir", "cold-brew-nedir"],
+  related: [
+    "espresso-cesitleri",
+    "mocha-nedir",
+    "sut-kopugu-nasil-yapilir",
+    "frappe-nedir",
+    "cold-brew-nedir",
+  ],
 };

@@ -104,6 +104,12 @@ jobs:
       - name: Yandex feed tests
         run: npm run test:yandex
 
+      # The guides' publishing calendar (1 Jan 2027): a post whose day has not
+      # come is on no list, and opens by itself at midnight in Istanbul; no
+      # database, no network.
+      - name: Guide calendar tests
+        run: npm run test:rehber-takvimi
+
       # Tuzla's scheduled price (3 Dec 2026): the pure core, the signed
       # /api/panel/menu write and fold-in, and the menu and order readers,
       # over tables in memory; no database, no network.

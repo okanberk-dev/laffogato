@@ -13,7 +13,7 @@ import {
   type FooterSettings,
   type Route,
 } from "./chrome";
-import type { PageProps } from "./page-shared";
+import type { GuideRow, PageProps } from "./page-shared";
 import {
   CartDrawer,
   ProductModal,
@@ -102,6 +102,7 @@ export function LaffogatoApp({
   initialRoute = "home",
   leadSlot,
   karaoke,
+  guides,
 }: {
   products?: Product[];
   /** True when the database was unreachable and this page is running on
@@ -155,6 +156,8 @@ export function LaffogatoApp({
   leadSlot?: React.ReactNode;
   /** The karaoke room's settings for the home page (only `/` passes it). */
   karaoke?: KaraokeFacts;
+  /** The newest guides for the home page (only `/` passes them). */
+  guides?: GuideRow[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -333,6 +336,7 @@ export function LaffogatoApp({
             images={images}
             visit={visit}
             karaoke={karaoke}
+            guides={guides}
             freeShippingThreshold={freeShippingThreshold}
           />
           {seoSlot}
@@ -371,6 +375,7 @@ export function LaffogatoApp({
           images={images}
           visit={visit}
           karaoke={karaoke}
+          guides={guides}
           freeShippingThreshold={freeShippingThreshold}
         />
         {seoSlot}

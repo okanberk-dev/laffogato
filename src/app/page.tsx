@@ -76,7 +76,7 @@ export default async function HomePage({ searchParams }: PageProps) {
     karaokeDay,
   ] = await Promise.all([
     searchParams,
-    loadAppProps(),
+    loadAppProps({ withGuides: true }),
     getSiteKaraokeDay(istanbulClock(now).date),
   ]);
 

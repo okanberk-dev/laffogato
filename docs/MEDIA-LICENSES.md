@@ -280,6 +280,29 @@ Bir videodan kare alınacaksa:
 - **Rehber fotoğrafları:** `public/rehber/*.webp`; künyeleri
   `src/lib/seo/guide-content.ts` (`credit` alanı: Unsplash License ya da
   CC0, fotoğrafçı ve bağlantı), işleniş `docs/SEO.md` "Rehber fotoğrafları".
+  Ocak - Şubat 2027 takviminin on beş stok fotoğrafı aşağıdadır (hepsi
+  ücretsiz Unsplash License, Unsplash+ değil; lisans 1 Oca 2027'de her
+  fotoğrafın kendi sayfasında okundu). On altıncısı,
+  `tuzla-gezilecek-yerler.webp`, köşkün kendi fotoğrafıdır (`facade-day`).
+
+  | Dosya                                 | Fotoğrafçı                              | Kaynak                                                                                                |
+  | ------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+  | `salep-tarifi.webp`                   | Madeline Liu (@madeline_sd)             | <https://unsplash.com/photos/a-drink-on-a-wooden-tray-with-cinnamon-sticks-QYjW3EFToBQ>               |
+  | `sicak-cikolata-tarifi.webp`          | Elena Leya (@foodistika)                | <https://unsplash.com/photos/a-cup-of-hot-chocolate-with-marshmallows-on-a-saucer-NtmNhrdfs-o>        |
+  | `moka-pot-nasil-kullanilir.webp`      | Brent Ninaber (@brentninaber)           | <https://unsplash.com/photos/silver-and-black-coffee-maker-mn2tsPe6Oe8>                               |
+  | `kahvede-kafein-miktari.webp`         | Cyril Saulnier (@c_reel)                | <https://unsplash.com/photos/flatlay-photography-of-five-latte-cups-mpSMThAU4OY>                      |
+  | `turk-kahvesi-nasil-yapilir.webp`     | Ebru Doğan (@ebrubodyy)                 | <https://unsplash.com/photos/a-cup-of-coffee-sitting-on-top-of-a-saucer-dgmaFq0dorU>                  |
+  | `mocha-nedir.webp`                    | Kitera Dent (@kitera)                   | <https://unsplash.com/photos/white-ceramic-cup-with-saucer-on-white-table-gbNuQfm9hTE>                |
+  | `filtre-kahve-nasil-yapilir.webp`     | Nadia Valko (@nadiavalko)               | <https://unsplash.com/photos/pouring-hot-water-over-coffee-grounds-in-a-pour-over-brewer-F0XGFD9Z1Uk> |
+  | `cookie-tarifi.webp`                  | Jennifer Pallian (@foodess)             | <https://unsplash.com/photos/close-up-photo-of-baked-cookies-OfdDiqx8Cz8>                             |
+  | `americano-nedir.webp`                | Nathan Dumlao (@nate_dumlao)            | <https://unsplash.com/photos/white-ceramic-mug-filled-with-coffee-nBJHO6wmRWw>                        |
+  | `tuzla-sevgililer-gunu.webp`          | Jonathan J. Castellon (@jon_cast2)      | <https://unsplash.com/photos/two-person-holding-ceramic-mugs-with-coffee-be8AmxavYp8>                 |
+  | `limonlu-cheesecake-tarifi.webp`      | Alex Bayev (@alexbayev)                 | <https://unsplash.com/photos/a-plate-with-a-slice-of-lemon-cake-on-it-pFb4BxlY3eY>                    |
+  | `cantucci-tarifi.webp`                | Geertje Caliguire (@geertjecaliguire)   | <https://unsplash.com/photos/a-pile-of-crackers-sitting-on-top-of-a-wooden-table-5_SIdbbeYb4>         |
+  | `arabica-robusta-farki.webp`          | Tina Guina (@kittinskie)                | <https://unsplash.com/photos/shallow-focus-photography-of-coffee-beans-in-sack-obV_LM0KjxY>           |
+  | `sut-kopugu-nasil-yapilir.webp`       | Romario Roges (@romariorogesfotografia) | <https://unsplash.com/photos/a-person-is-filling-a-cup-with-milk-HiZ1NSNuZt8>                         |
+  | `kahve-cekirdegi-nasil-saklanir.webp` | Ben Maffin (@benm72417)                 | <https://unsplash.com/photos/a-jar-of-beans--e2aHGC9JFk>                                              |
+
 - **Kalan iki çizim:** `public/illustrations/karaoke-room.webp` ve
   `karaoke-mic-cut.webp`; panelin anasayfa slaytları ve karaoke paylaşım
   kartı okur (`docs/BRAND.md` §6).

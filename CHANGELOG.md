@@ -5,6 +5,13 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.10.0 (1 Ocak 2027)
+
+- Rehber yazıları artık takvimle kendiliğinden yayımlanıyor. 5 Ocak ile 26 Şubat arasında her salı ve cuma yeni bir yazı çıkar: salep, sıcak çikolata, moka pot, kahvede kafein, Türk kahvesi, mocha, filtre kahve, cookie, americano, Tuzla'da Sevgililer Günü, limonlu cheesecake, cantucci, arabica ve robusta, süt köpüğü, kahve saklama ve Tuzla'da gezilecek yerler. Yazı günü gelene kadar sitede görünmez.
+- Rehber sayfası yenilendi: en üstte son yazılar, altında kahve ve içecekler, tarifler ve Tuzla rafları. Anasayfa en yeni iki yazıyı gösterir.
+- Yazılarda yayın tarihi, pişirme süresi ve kaynaklar da yazıyor.
+- Yönetim paneli: Site metinleri › Rehber, hangi yazının ne zaman çıkacağını gösterir ve sıradaki yazıların önizlemesini açar.
+
 ## 0.9.12 (1 Ocak 2027)
 
 - Mağaza ve kategori sayfaları dar telefonlarda (320 px: iPhone SE ya da ekran yakınlaştırması açık telefonlar) yana kaymıyor. Filtre, sıralama ve görünüm düğmeleri ekrana sığıyor; sepet paneli de artık ekran genişliğinde açılıyor.
