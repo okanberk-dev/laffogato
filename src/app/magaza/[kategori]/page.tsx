@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { LaffogatoApp } from "@/components/laffogato/app";
 import { SeoContent } from "@/components/laffogato/seo-content";
 import { getActiveCustomer } from "@/lib/customer/auth";
-import { siteFaq } from "@/lib/seo/faq";
-import { siteHoursLines } from "@/lib/seo/hours-text";
+import { shopCategoryFaq } from "@/lib/seo/category-faq";
+import { shelfGuides } from "@/lib/seo/guide-links";
 import { SHOP_CATEGORY_ROUTES } from "@/lib/seo/pages";
-import { breadcrumbLd, productListLd } from "@/lib/seo/structured-data";
+import { breadcrumbLd, faqLd, productListLd } from "@/lib/seo/structured-data";
 import { isDegradedRequest } from "@/lib/db/health";
 import { JsonLd } from "@/lib/seo/json-ld";
 import { openGraphBase } from "@/lib/seo/site";
@@ -38,6 +38,7 @@ export async function generateMetadata({
   if (!cat) return { title: "Kategori bulunamadı" };
   const path = `/magaza/${cat.slug}`;
   return {
+    ...(await emptyShelfRobots(cat.productCat)),
     title: cat.title,
     description: cat.description,
     keywords: cat.keywords,
@@ -55,6 +56,21 @@ export async function generateMetadata({
       description: cat.description,
     },
   };
+}
+
+/**
+ * A shelf with nothing on it stays open to visitors but out of the search
+ * index (and the sitemap, src/app/sitemap.ts): an empty page under a
+ * category's name is what a search engine files as a soft 404. It comes
+ * back with its first product. Never during a database outage, when every
+ * shelf reads empty.
+ */
+async function emptyShelfRobots(productCat: string): Promise<Metadata> {
+  const products = await listSiteShopProducts();
+  const empty = !products.some((p) => p.cat === productCat);
+  return empty && !isDegradedRequest()
+    ? { robots: { index: false, follow: true } }
+    : {};
 }
 
 export default async function MagazaCategoryPage({ params }: RouteParams) {
@@ -100,17 +116,28 @@ export default async function MagazaCategoryPage({ params }: RouteParams) {
     },
   );
 
+  const faq = shopCategoryFaq(cat, products, settings);
+
   return (
     <>
       <JsonLd data={breadcrumb} />
       {itemList ? <JsonLd data={itemList} /> : null}
+      <JsonLd data={faqLd(faq, `/magaza/${cat.slug}`)} />
       <LaffogatoApp
         degraded={isDegradedRequest()}
         initialRoute="shop"
         products={products}
         settings={footerSettings(settings)}
         menu={menu}
-        seoSlot={<SeoContent faq={siteFaq(siteHoursLines(settings))} contact={venueContact(settings)} />}
+        seoSlot={
+          <SeoContent
+            faq={faq}
+            contact={venueContact(settings)}
+            title={`${cat.breadcrumbLabel} hakkında merak edilenler`}
+            lede="Yanıtlar mağazanın bugünkü raflarından ve kargo ayarlarından gelir."
+            guides={shelfGuides(cat.productCat, new Date())}
+          />
+        }
         wishlist={customer?.wishlist}
         isAuthenticated={!!customer}
         freeShippingThreshold={Math.round(

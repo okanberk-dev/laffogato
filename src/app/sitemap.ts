@@ -1,10 +1,19 @@
 import type { MetadataRoute } from "next";
 
 import { LEGAL_DOCS } from "@/lib/legal/documents";
-import { GUIDES } from "@/lib/seo/guides";
-import { allSeoRoutes } from "@/lib/seo/pages";
+import {
+  guidePublishedDay,
+  newestGuides,
+  publishedGuides,
+} from "@/lib/seo/guides";
+import { allSeoRoutes, SHOP_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { IS_PRODUCTION_DEPLOY, SITE } from "@/lib/seo/site";
-import { getSiteSettings, listSitemapProducts } from "@/lib/seo/site-data";
+import {
+  getSiteSettings,
+  listSitemapProducts,
+  listSiteShopProducts,
+} from "@/lib/seo/site-data";
+import { isDegradedRequest } from "@/lib/db/health";
 
 // Dynamic: the product list is read at request time, through the site's
 // cache (src/lib/seo/site-data.ts). The build does not connect to the DB, so
@@ -16,7 +25,7 @@ export const dynamic = "force-dynamic";
 // content updates. A request-time `new Date()` would report every URL as
 // "just modified" on each crawl, noise that search engines learn to distrust.
 // Product detail pages still use their real per-row updatedAt below.
-const CONTENT_REVISION = new Date("2026-09-26T00:00:00.000Z");
+const CONTENT_REVISION = new Date("2026-12-29T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // A closed site publishes no sitemap. Both switches matter: the admin's
@@ -28,7 +37,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const now = CONTENT_REVISION;
 
-  const main = allSeoRoutes().map((r) => ({
+  // A shelf with no product is out of the index (src/app/magaza/[kategori]
+  // emptyShelfRobots), so it is not listed either. During an outage every
+  // shelf reads empty: then all of them stay.
+  const shelves = new Set((await listSiteShopProducts()).map((p) => p.cat));
+  const emptyShelves = new Set(
+    isDegradedRequest()
+      ? []
+      : SHOP_CATEGORY_ROUTES.filter((c) => !shelves.has(c.productCat)).map(
+          (c) => `/magaza/${c.slug}`,
+        ),
+  );
+
+  const routes = allSeoRoutes().filter((r) => !emptyShelves.has(r.url));
+  const main = routes.map((r) => ({
     url: `${SITE.url}${r.url}`,
     lastModified: now,
     changeFrequency: r.changefreq,
@@ -60,15 +82,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Guides - the editorial hub. Higher priority than the legal pages because
   // these are the pages built to earn search traffic.
+  // A guide waiting for its day (guides.ts) is not listed before it, and the
+  // hub is as new as the last guide that joined it.
+  const at = new Date();
+  const lastGuide = new Date(guidePublishedDay(newestGuides(at)[0]));
   const guideHub = {
     url: `${SITE.url}/rehber`,
-    lastModified: now,
+    lastModified: lastGuide > now ? lastGuide : now,
     changeFrequency: "weekly" as const,
     priority: 0.8,
   };
   // Each guide's photograph rides along as an image sitemap entry, so the
   // dish can surface in Google Images and in the recipe results.
-  const guides = GUIDES.map((g) => ({
+  const guides = publishedGuides(at).map((g) => ({
     url: `${SITE.url}/rehber/${g.slug}`,
     lastModified: new Date(g.updatedAt),
     changeFrequency: "monthly" as const,

@@ -1,6 +1,6 @@
 # Mail şablonları
 
-Yirmi dokuz gönderime hazır e-posta. Tek kolon 598 px, tablo tabanlı, bütün
+Otuz gönderime hazır e-posta. Tek kolon 598 px, tablo tabanlı, bütün
 stiller satır içi. E-posta tarafında JavaScript, harici CSS ve web fontu yok;
 `<style>` bloğu yalnızca satır içi stillere ek (mobil kırılma + koyu tema),
 tek başına gerekli değil.
@@ -40,6 +40,7 @@ sonra `/dev/mail/<ad>` ile açık ve koyu modda, telefon genişliğinde bak.
 | franchise-basvuru.html    | işlemsel          | L'Affogato - franchise başvurunu aldık      |
 | bulten-kampanya.html      | **ticari (6563)** | [KAMPANYA_BASLIK] - 3 ürün seçkisi + kod    |
 | mobil-uygulama.html       | **ticari (6563)** | L'Affogato uygulaması yayında               |
+| menu-davet.html           | **ticari (6563)** | [KAMPANYA_BASLIK] - menüden dört ürün       |
 | dogum-gunu.html           | **ticari (6563)** | Doğum gününüz kutlu olsun - kahve bizden    |
 | kampanya-duyuru.html      | **ticari (6563)** | [KAMPANYA_BASLIK] - genel duyuru            |
 | kampanya-bonus-damga.html | **ticari (6563)** | [KAMPANYA_BASLIK] - bonus damga             |
@@ -169,7 +170,7 @@ kampanya başlığını koyar.
 | `[KAMPANYA_EYEBROW]` `[KAMPANYA_BASLIK]` `[KAMPANYA_ALT]` `[KAMPANYA_METIN]` `[KAMPANYA_BUTON]` `[KAMPANYA_URL]` | kampanya formu (`campaign_emails.fields`) ya da uygulama gönderisi (`campaignFromPost`)                   |
 | `[KAMPANYA_VURGU]` `[KAMPANYA_GORSEL_URL]` `[KAMPANYA_GORSEL_ALT]` `[KAMPANYA_TARIH]` `[KAMPANYA_DIPNOT]`        | aynı form, isteğe bağlı - boşsa bölüm düşer                                                               |
 | `[ETKINLIK_*]` `[ADIM_n_*]` `[INDIRIM_*]`                                                                        | aynı form, şablona göre                                                                                   |
-| `[URUN_n_*]`                                                                                                     | `bulten-kampanya` - çağıranın üç ürün seçkisi                                                             |
+| `[URUN_n_*]`                                                                                                     | `bulten-kampanya` - çağıranın üç ürünü; `menu-davet` - sunucunun canlı menüden seçtiği dört ürün (`_GORSEL_URL`, `_URL`, adın dili `_DIL`)                                                             |
 | `[ABONELIK_CIKIS_URL]`                                                                                           | `unsubscribeUrlFor(token)` → `/api/bulten/cikis?token=` - `renderEmail` otomatik                          |
 | `[APP_STORE_URL]` `[PLAY_STORE_URL]`                                                                             | `src/lib/mobile/app-store.ts` (env)                                                                       |
 | `[TAKIP_NO]` `[KARGO_FIRMASI]` `[TAKIP_URL]`                                                                     | siparişin `trackingNumber` · `carrier` (panelin kargo formu) · `trackingUrl` (Geliver, yalnız https)      |

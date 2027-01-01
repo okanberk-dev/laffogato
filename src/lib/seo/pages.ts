@@ -248,7 +248,8 @@ export const MENU_CATEGORY_ROUTES: MenuCategoryRoute[] = [
     slug: "ice-tea",
     menuKey: "ice-tea",
     title: "Buzlu Çay - Limonlu ve Şeftalili",
-    description: "Limonlu ve şeftalili soğuk çay, buzla servis edilir.",
+    description:
+      "Limonlu ve şeftalili soğuk çay, bol buzla servis edilir. Güncel fiyatlar ve L'Affogato Tuzla'nın öbür soğuk içecekleri bu sayfada.",
     keywords: ["buzlu çay Tuzla", "limonlu buzlu çay", "şeftalili buzlu çay"],
     breadcrumbLabel: "Soğuk Çay",
   },
@@ -362,7 +363,7 @@ export const SHOP_CATEGORY_ROUTES: ShopCategoryRoute[] = [
     productCat: "merch",
     title: "Giyim - Önlük ve Emaye Bardak",
     description:
-      "Pamuk önlük ve emaye bardak: bar ekibinden esinlenen günlük parçalar.",
+      "Pamuk önlük ve emaye bardak: L'Affogato bar ekibinden esinlenen günlük parçalar. Online mağazadan Türkiye'nin her yerine kargo.",
     keywords: [
       "kahve önlüğü",
       "barista önlüğü",
@@ -447,7 +448,7 @@ export function allSeoRoutes(): Array<{
  */
 export function visitDescription(tuzlaHours: string | null): string {
   const base =
-    "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. Atatürk Cad. No: 28, Tuzla.";
+    "Tuzla'da 200 yıllık Rum köşkünde kahve barı: Postane Mah. 29 Ekim Cad. No: 28, Tuzla.";
   const hours = tuzlaHours?.trim();
   return hours
     ? `${base} Saatler: ${hours.replace(/^Her gün/, "her gün")}; üst katta karaoke odası.`

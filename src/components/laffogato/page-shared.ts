@@ -24,6 +24,14 @@ export const MENU_TAG_LABELS: Record<string, string> = {
 /** Minutes a pickup takes when the page has no settings (the column default). */
 export const DEFAULT_PICKUP_MINUTES = 15;
 
+/** A guide as the home page's row shows it (src/lib/seo/app-props.ts). */
+export interface GuideRow {
+  slug: string;
+  title: string;
+  excerpt: string;
+  image: { src: string; alt: string };
+}
+
 /** The props LaffogatoApp (app.tsx) renders every page with. */
 export interface PageProps {
   navigate: (r: Route) => void;
@@ -84,6 +92,14 @@ export interface PageProps {
    * hero slide. Only `/` passes it (src/app/page.tsx).
    */
   karaoke?: KaraokeFacts;
+  /**
+   * Menu item name → the slug of its guide (src/lib/seo/guide-links.ts),
+   * published ones only. Worked out on the server: the page is client code
+   * and must not carry a guide that is still waiting for its day.
+   */
+  guideLinks?: Record<string, string>;
+  /** The newest published guides. Only `/` passes them (src/app/page.tsx). */
+  guides?: GuideRow[];
   /**
    * Ayarlar → "Ücretsiz kargo eşiği" in major units (₺), as the cart's
    * progress bar gets it; 0 or absent = free shipping is off and the shop

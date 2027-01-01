@@ -81,8 +81,8 @@ okumalar (`/ziyaret`, e-posta) önbellek düşünce hemen; uygulamanın `/bootst
   SSS'si ve anasayfanın FAQPage JSON-LD'si, Marina rehberi (`/rehber/tuzla-marina-kafe`, sayfa ve JSON-LD) ve
   `/ziyaret` açıklaması (metadata). Metin sayı değil token yazar (`{{TUZLA_SAAT}}`, `{{MARINA_SAAT}}`), sayfa onu
   `src/lib/seo/hours-text.ts` `siteHoursLines(settings)` ile doldurur (Tuzla `hoursLabel`, öteki şube
-  `branchHoursLabel(branchHoursView(...))`: uygulamanın ve alt bilginin satırı). `public/llms.txt` ve
-  `public/llms-full.txt` statik dosyalardır, ayarı okuyamaz: saat yazmazlar, `/ziyaret`'e yönlendirirler.
+  `branchHoursLabel(branchHoursView(...))`: uygulamanın ve alt bilginin satırı). `/llms.txt` ve
+  `/llms-full.txt` de 1 Ocak 2027'den beri aynı satırı yazar (`src/lib/seo/llms-response.ts`).
   `/hukuk/sirket-bilgileri`'ndeki "Kafe çalışma saatleri" satırı hâlâ kodun sabitidir (`LEGAL_ENTITY.cafeHours`):
   hukuk metni değişikliği ayrı iştir.
 - Sitenin panelinde Mobil › Canlı durum ve sipariş zilinin uyku aralığı.

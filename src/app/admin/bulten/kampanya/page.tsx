@@ -20,6 +20,8 @@ import {
   CAMPAIGN_MAIL_TEMPLATE_LABELS,
 } from "@/lib/admin/campaign-mail-schema";
 import { listCampaignEmails } from "@/lib/email/campaigns";
+import { getMenuInviteSettings } from "@/lib/email/menu-invite";
+import { MENU_INVITE_WEEKS_LABELS } from "@/lib/email/menu-invite-core";
 
 import { deleteCampaignMailAction, sendCampaignMailAction } from "./actions";
 import { CampaignSendForm } from "./campaign-mail-controls";
@@ -35,7 +37,10 @@ const LIST_PATH = "/admin/bulten/kampanya";
 
 export default async function CampaignMailListPage() {
   await requireRole("newsletter");
-  const rows = await listCampaignEmails();
+  const [rows, invite] = await Promise.all([
+    listCampaignEmails(),
+    getMenuInviteSettings(),
+  ]);
 
   // One dry count per distinct (audience, preference) among the rows that can
   // be sent from here - the confirm on "Gönder" quotes it. Two campaigns to
@@ -58,6 +63,22 @@ export default async function CampaignMailListPage() {
         }
         primary={{ href: `${LIST_PATH}/yeni`, label: "Yeni kampanya" }}
       />
+
+      <Card className="mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 text-sm">
+            <span className="font-medium">Menü daveti</span>{" "}
+            <span className="text-[var(--admin-text-soft)]">
+              {invite.enabled
+                ? `kendiliğinden gidiyor: ${MENU_INVITE_WEEKS_LABELS[invite.everyWeeks].toLocaleLowerCase("tr-TR")}, menüden dört ürünle.`
+                : "kapalı."}
+            </span>
+          </p>
+          <Link href={`${LIST_PATH}/menu-daveti`} className={BUTTON.ghost}>
+            Ayar ve önizleme
+          </Link>
+        </div>
+      </Card>
 
       {rows.length === 0 ? (
         <EmptyState

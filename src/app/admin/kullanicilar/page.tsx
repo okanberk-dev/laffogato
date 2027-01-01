@@ -385,7 +385,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
               bu listede görünmez ve acil giriş için durur.
             </p>
           </div>
-          <div className="overflow-x-auto">
+          {/* `relative`: the containing block of the sr-only cell texts, as in
+              ui/data-table.tsx. Without it they escape the scroller and
+              widen the page on a phone. */}
+          <div className="relative overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <caption className="sr-only">
                 Roller neyi açar: bölümler ve onları açan roller

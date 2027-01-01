@@ -54,7 +54,12 @@ export interface SiteBranch {
  * 2026: "Marinadaki adrese tuzla viaport marina adresi yazabilirsin": the
  * marina's own address (Viaport Marina Tuzla, Cami Mahallesi, 34940 Tuzla;
  * public marina listings disagree on the street, so none is printed). The
- * unit inside the marina and the phone are still unknown and stay empty.
+ * landmark and the coordinates are the operator's (29 Ara 2026: "marina mad
+ * parfumerinin yanındayız ona göre bak düzenle her yerde"): the pin beside
+ * MAD Parfüm, the same as on the branch's Google and Apple records. The door
+ * number is still unknown, so none is printed. The phone is the
+ * operator's own (29 Ara 2026: "marina numarası: 5332255969"), the same as
+ * on the branch's Google Business Profile.
  * The branch's karaoke is not running yet and will not take bookings
  * (operator, 22 Kas 2026): the bookable room is the köşk's alone.
  */
@@ -64,13 +69,14 @@ export const MARINA_BRANCH: SiteBranch = {
   id: "marina",
   name: "L'Affogato Marina",
   status: "open",
-  streetAddress: "Viaport Marina Tuzla, Cami Mah.",
+  streetAddress: "Viaport Marina Tuzla (MAD Parfüm'ün yanı), Cami Mah.",
   localityLine: "34940 Tuzla / İstanbul",
-  phone: "",
+  phone: "+90 533 225 59 69",
   // One source: the card's line and the order hours are the same numbers.
   hoursLabel: `${MARINA_HOURS.open} - ${MARINA_HOURS.close}`,
   dailyHours: { ...MARINA_HOURS },
-  mapsQuery: "Viaport Marina Tuzla, Tuzla, İstanbul",
+  mapsQuery: "L'Affogato Marina, Viaport Marina Tuzla, İstanbul",
+  geo: { latitude: 40.817266, longitude: 29.3168543 },
 };
 
 /** Every branch the site shows besides the Tuzla köşk, in page order. */
@@ -87,6 +93,12 @@ export function branchAddressLines(branch: SiteBranch): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/**
+ * The line under a branch's phone (operator, 29 Ara 2026: "direkt cevap
+ * vermezsek arayın"). It promises no answer time.
+ */
+export const CALL_US_NOTE = "Mesajına hemen dönemezsek bizi ara.";
 
 /** The `tel:` target for a known phone, or null. */
 export function branchTel(branch: SiteBranch): string | null {

@@ -139,7 +139,8 @@ panelde işlendiği andan sayar; yasal süre ise retin bize ulaştığı andan.
   retin kaydı ve İYS'ye bildirimi bunlardır.
 - Sipariş, kargo, parola ve doğrulama e-postaları etkilenmez.
 - Genel bakış: süresi geçen ya da 1 iş günü içinde dolacak kayıt varsa ve
-  kontrol eskiyken bekleyen kampanya varsa uyarı çıkar.
+  kontrol eskiyken bekleyen kampanya varsa uyarı çıkar. Otomatik menü daveti
+  (`docs/EMAIL-RESEND.md` "Menü daveti") için uyarı iki gün önceden gelir.
 
 ## 6. Teknik
 

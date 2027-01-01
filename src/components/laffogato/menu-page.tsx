@@ -11,7 +11,6 @@ import { MENU_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { parsePriceLabel } from "@/lib/utils/format";
 
 import { MENU } from "./data";
-import { menuItemGuide } from "./menu-guides";
 import { nameLang } from "./name-lang";
 import { MenuPhotoNote } from "./menu-photo-note";
 import { MenuPlate } from "./visuals";
@@ -45,7 +44,7 @@ const toggle = (list: readonly string[], v: string): string[] =>
 const LEDE =
   "İçeceklerin çoğu M ve L boy servis edilir. Alternatif süt ve ekstra shot barda seçilir. Menüye buradan göz at, beğendiğini barda söyle.";
 
-export function PageMenu({ menu, settings, images }: PageProps) {
+export function PageMenu({ menu, settings, images, guideLinks }: PageProps) {
   // Mobil → Ayarlar → Masaya sipariş: off, the menu stops pointing at the
   // table's QR as a way to order.
   const tableOrderEnabled = settings?.tableOrderEnabled !== false;
@@ -375,7 +374,7 @@ export function PageMenu({ menu, settings, images }: PageProps) {
                 // TGK Etiketleme Yön. m.15/5: the item's own allergens,
                 // once the panel has them. Never clamped.
                 const allergens = menuAllergenWords(it.allergens);
-                const guide = menuItemGuide(it.name);
+                const guide = guideLinks?.[it.name];
                 return (
                   <article className="p-card" key={`${it.catKey}:${it.name}`}>
                     <div className="media ratio-5-4 p-card-media">

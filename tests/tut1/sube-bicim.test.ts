@@ -43,13 +43,17 @@ describe("sipariş e-postasının altbilgisi şubeye göre", () => {
     const { html, text } = refundMail("marina");
     expect(html).toContain("L'AFFOGATO · MARİNA · İSTANBUL");
     expect(html).toContain("Marina şubesi");
-    expect(html).toContain("Viaport Marina Tuzla, Cami Mah.");
+    expect(html).toMatch(
+      /Viaport Marina Tuzla \(MAD Parfüm(?:'|&#39;|&#x27;)ün yanı\), Cami Mah\./,
+    );
     expect(html).toContain("10:00 - 23:00");
     expect(html).toContain("Viaport%20Marina%20Tuzla");
     expect(html).not.toContain("Rum köşkü");
     expect(html).not.toContain("29.3032493");
     expect(html).not.toMatch(/\[[A-Z_]+\]/);
-    expect(text).toContain("Viaport Marina Tuzla, Cami Mah.");
+    expect(text).toContain(
+      "Viaport Marina Tuzla (MAD Parfüm'ün yanı), Cami Mah.",
+    );
     expect(text).toContain("10:00 - 23:00");
   });
 

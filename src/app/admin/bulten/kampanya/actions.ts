@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import {
   actionError,
@@ -22,6 +23,7 @@ import {
   isCampaignMailAudience,
   isCampaignMailTemplate,
 } from "@/lib/admin/campaign-mail-schema";
+import { updateSettings } from "@/lib/admin/store";
 import { listAdminUsers } from "@/lib/admin/users";
 import { isDbUnreachable } from "@/lib/db/health";
 import {
@@ -33,8 +35,19 @@ import {
   updateCampaignEmail,
   type CampaignAudience,
 } from "@/lib/email/campaigns";
+import {
+  buildMenuInvite,
+  getMenuInviteSettings,
+  MENU_INVITE_TEMPLATE,
+} from "@/lib/email/menu-invite";
+import {
+  MENU_INVITE_WEEKS,
+  upcomingMenuInviteTurn,
+  type MenuInviteSettings,
+} from "@/lib/email/menu-invite-core";
 import type { CampaignTemplateName } from "@/lib/email/send";
 import { hasAppLinks } from "@/lib/mobile/app-store";
+import { istanbulClock } from "@/lib/mobile/venue";
 
 export interface CampaignMailState {
   message?: string;
@@ -370,4 +383,97 @@ export async function sendCampaignMailAction(
   return actionOk(
     `${total} adres kuyruğa alındı; gönderim arka planda sürüyor. Sayacı görmek için sayfayı yenile.`,
   );
+}
+
+const INVITE_PATH = `${LIST_PATH}/menu-daveti`;
+
+const menuInviteSchema = z.object({
+  enabled: z.boolean(),
+  everyWeeks: z.coerce
+    .number()
+    .refine(
+      (n): n is MenuInviteSettings["everyWeeks"] =>
+        (MENU_INVITE_WEEKS as readonly number[]).includes(n),
+      "Sıklık geçersiz.",
+    ),
+});
+
+/** The automatic menu invitation: on or off, and how often. */
+export async function saveMenuInviteAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireRole("newsletter");
+  const parsed = menuInviteSchema.safeParse({
+    enabled: formData.get("enabled") === "on",
+    everyWeeks: formData.get("everyWeeks"),
+  });
+  if (!parsed.success) {
+    return actionError(parsed.error.issues[0]?.message ?? "Ayar geçersiz.");
+  }
+  const next: MenuInviteSettings = parsed.data;
+  try {
+    const before = await getMenuInviteSettings();
+    await updateSettings({ menuInvite: next });
+    await logAudit({
+      action: "update",
+      entity: "settings",
+      entityId: "main",
+      payload: { menuInvite: next, before: { menuInvite: before } },
+    });
+  } catch (err) {
+    return actionError(`Kaydedilemedi - ${describe(err)}`);
+  }
+  revalidatePath(INVITE_PATH);
+  revalidatePath(LIST_PATH);
+  return actionOk(
+    next.enabled
+      ? "Otomatik menü daveti açık."
+      : "Otomatik menü daveti kapatıldı; kimseye gitmez.",
+  );
+}
+
+/** The next invitation, built from today's menu, to one panel address. */
+export async function sendMenuInviteTestAction(
+  _prev: CampaignMailState,
+  formData: FormData,
+): Promise<CampaignMailState> {
+  const session = await requireRole("newsletter");
+  const to = (
+    String(formData.get("to") ?? "").trim() || session.email
+  ).toLowerCase();
+  if (!EMAIL_RE.test(to)) {
+    return { error: "Test için geçerli bir e-posta gir." };
+  }
+  let fields;
+  try {
+    if (!(await isPanelAddress(to, session))) {
+      return { error: TEST_RECIPIENTS_ONLY };
+    }
+    const now = new Date();
+    const { everyWeeks } = await getMenuInviteSettings();
+    const turn = upcomingMenuInviteTurn(
+      istanbulClock(now).date,
+      everyWeeks,
+      [],
+    );
+    fields = await buildMenuInvite(turn.index, now);
+  } catch (err) {
+    return { error: describe(err) };
+  }
+  if (!fields) {
+    return { error: "Menüde fotoğrafı ve fiyatı olan dört kalem yok." };
+  }
+  const result = await sendCampaignTest(
+    { template: MENU_INVITE_TEMPLATE, fields },
+    to,
+  );
+  if (!result.ok) return { error: `Gönderilemedi - ${result.error}` };
+  await logAudit({
+    action: "send_test",
+    entity: "campaign_email",
+    entityId: "menu-daveti",
+    payload: { to, template: MENU_INVITE_TEMPLATE },
+  });
+  return { message: `Test e-postası ${to} adresine gönderildi.` };
 }

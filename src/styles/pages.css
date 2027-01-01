@@ -156,6 +156,16 @@
   white-space: nowrap;
   text-align: right;
 }
+/* A branch that also prints its hours has three lines: side by side they
+   squeeze the address into one word per line, so they stack. */
+.place-card-row:has(> :nth-child(3)) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.place-card-row:has(> :nth-child(3)) > p {
+  text-align: left;
+}
 @media (max-width: 1279px) {
   .place-card-row {
     flex-direction: column;
@@ -217,6 +227,9 @@
 }
 .guide-hub-title {
   margin: 24px 0 32px;
+}
+.guide-hub section + section .guide-hub-title {
+  margin-top: 72px;
 }
 .guide-hub-card:hover .guide-hub-name {
   text-decoration: underline;
@@ -384,7 +397,8 @@
 }
 .guide-section h2,
 .guide-recipe h2,
-.guide-faq h2 {
+.guide-faq h2,
+.guide-sources h2 {
   margin: 0 0 16px;
   font-family: var(--headline);
   font-variation-settings: "wdth" var(--headline-wdth);
@@ -479,6 +493,18 @@
 .guide-faq-item:last-child {
   border-bottom: 1px solid var(--line);
 }
+.guide-sources {
+  margin-top: 48px;
+}
+.guide-sources li {
+  font-size: 14px;
+  line-height: 20px;
+}
+.guide-sources a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
 .guide-foot {
   margin-top: 56px;
   display: grid;
@@ -535,7 +561,8 @@
 @media (max-width: 767px) {
   .guide-section h2,
   .guide-recipe h2,
-  .guide-faq h2 {
+  .guide-faq h2,
+  .guide-sources h2 {
     font-size: 20px;
     line-height: 28px;
   }

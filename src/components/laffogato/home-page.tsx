@@ -6,7 +6,6 @@ import Image from "next/image";
 
 import Link from "@/components/link";
 import { STAMP_TARGET } from "@/lib/mobile/loyalty-core";
-import { GUIDES } from "@/lib/seo/guides";
 import { MENU_CATEGORY_ROUTES } from "@/lib/seo/pages";
 import { priceLabel } from "@/lib/utils/format";
 
@@ -48,6 +47,7 @@ export function PageHome({
   visit,
   settings,
   karaoke,
+  guides = [],
   products,
   images,
 }: PageProps) {
@@ -107,6 +107,24 @@ export function PageHome({
     ].slice(0, 4);
   }, [liveMenu]);
 
+  // Only what the live menu carries today, with the menu's own words: an
+  // item taken off the menu takes its picture off the page.
+  const craveShots = useMemo(
+    () =>
+      CRAVE_SHOTS.flatMap((shot) => {
+        const item = liveMenu[shot.menuKey]?.items.find(
+          (i) => i.name === shot.name,
+        );
+        const route = MENU_CATEGORY_ROUTES.find(
+          (r) => r.menuKey === shot.menuKey,
+        );
+        return item && route
+          ? [{ ...shot, desc: item.desc, href: `/menu/${route.slug}` }]
+          : [];
+      }),
+    [liveMenu],
+  );
+
   const takeHome = useMemo(() => pickTakeHomeProduct(products), [products]);
   const karaokeToday = useKaraokeToday(!!karaoke, karaoke?.today);
 
@@ -115,17 +133,6 @@ export function PageHome({
   // hides the band, as the panel's hint says.
   const introKicker = content?.["home.hero.eyebrow"]?.trim();
   const [introLead, introMore] = splitLead(content?.["home.hero.lede"] ?? "");
-
-  const guides = useMemo(() => {
-    const wanted = ["affogato-nedir", "matcha-nedir", "espresso-cesitleri"];
-    const picked = wanted
-      .map((slug) => GUIDES.find((g) => g.slug === slug))
-      .filter((g): g is (typeof GUIDES)[number] => Boolean(g?.image));
-    return (picked.length >= 2 ? picked : GUIDES.filter((g) => g.image)).slice(
-      0,
-      2,
-    );
-  }, []);
 
   const hours = visit?.hours ?? LOCATION.hours;
   const addressLines = visit?.addressLines ?? LOCATION.address;
@@ -298,6 +305,43 @@ export function PageHome({
         images={images}
       />
 
+      {/* From the table: four of the menu's own items ─────────── */}
+      {craveShots.length > 0 && (
+        <section
+          className="section section--band"
+          aria-labelledby="home-crave-title"
+        >
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="home-crave-title" className="t-display">
+                Canın ne çekiyor?
+              </h2>
+            </div>
+            <ul className="tile-row" role="list">
+              {craveShots.map((t) => (
+                <li key={t.image} className="tile">
+                  <Link href={t.href} className="tile-link">
+                    <div className="media ratio-3-4">
+                      <Image
+                        src={t.image}
+                        alt={t.alt}
+                        fill
+                        sizes="(max-width: 767px) 50vw, 25vw"
+                      />
+                    </div>
+                    <h3 className="t-title" lang={nameLang(t.name)}>
+                      {t.name}
+                    </h3>
+                    {t.desc ? <p className="t-small">{t.desc}</p> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="menu-photo-note">{AI_PHOTO_NOTE}</p>
+          </div>
+        </section>
+      )}
+
       {/* The visit (white), then the guides on the band, as the reference
           ends on its brew guides ─────────────────────────────────── */}
       <section className="section" aria-labelledby="home-visit-title">
@@ -367,8 +411,8 @@ export function PageHome({
                 <li key={g.slug} className="guide-tile">
                   <div className="media ratio-3-2 guide-tile-media">
                     <Image
-                      src={g.image!.src}
-                      alt={g.image!.alt}
+                      src={g.image.src}
+                      alt={g.image.alt}
                       fill
                       sizes="(max-width: 767px) 100vw, 25vw"
                     />
@@ -395,6 +439,41 @@ export function PageHome({
     </div>
   );
 }
+
+/**
+ * "Canın ne çekiyor?": the operator's own pictures, made with AI (ElevenLabs,
+ * 29 Ara 2026; docs/MEDIA-LICENSES.md). Outside the menu an AI picture says
+ * so beside itself (docs/MENU-PHOTOS.md "Ev kuralı"), hence AI_PHOTO_NOTE.
+ * `name` is the menu item's, word for word: the tile is drawn from the live
+ * menu and none shows an ingredient its item does not have.
+ */
+const AI_PHOTO_NOTE = "Bu görseller yapay zekâ ile üretilmiştir.";
+const CRAVE_SHOTS = [
+  {
+    menuKey: "hot",
+    name: "Hot Chocolate",
+    image: "/photos/bar-hot-chocolate.webp",
+    alt: "Terrazzo masada bir bardak sıcak çikolata, yanında bitter çikolata",
+  },
+  {
+    menuKey: "matcha",
+    name: "Strawberry Matcha",
+    image: "/photos/bar-strawberry-matcha.webp",
+    alt: "Çilek, süt ve matcha katmanlı buzlu içecek, yanında bir çilek",
+  },
+  {
+    menuKey: "dessert",
+    name: "Tiramisu",
+    image: "/photos/bar-tiramisu.webp",
+    alt: "Beyaz tabakta tiramisu, kaşıkta ilk lokma",
+  },
+  {
+    menuKey: "dessert",
+    name: "L'Af Mango",
+    image: "/photos/bar-mango.webp",
+    alt: "Mango biçimli pasta, çatalla açılmış",
+  },
+] as const;
 
 /** The four families under "Kategoriler": three of the menu, the shop. */
 const HOME_TILES = [

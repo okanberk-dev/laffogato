@@ -11,6 +11,7 @@ import {
   CAMPAIGN_MAIL_AUDIENCE_LABELS,
   CAMPAIGN_MAIL_TEMPLATE_LABELS,
   campaignMailFieldsFor,
+  isCampaignMailTemplate,
 } from "@/lib/admin/campaign-mail-schema";
 import {
   campaignServerVars,
@@ -98,7 +99,7 @@ export default async function CampaignMailDetailPage({
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
         <div className="min-w-0">
-          {isDraft ? (
+          {isDraft && isCampaignMailTemplate(c.template) ? (
             <CampaignMailForm
               action={updateCampaignMailAction.bind(null, c.id)}
               defaults={{
@@ -310,11 +311,13 @@ function StoredFields({ c }: { c: CampaignEmail }) {
       )}
       <dl className="grid gap-3 text-sm">
         {rows.map((r) => (
-          <div key={r.label}>
+          <div key={r.label} className="min-w-0">
             <dt className={EYEBROW} style={MONO_STYLE}>
               {r.label}
             </dt>
-            <dd className="break-words whitespace-pre-wrap">{r.value}</dd>
+            <dd className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+              {r.value}
+            </dd>
           </div>
         ))}
       </dl>

@@ -485,7 +485,9 @@ export function ImageUpload({
             }
           }}
           placeholder="https:// ile başlayan görsel bağlantısı"
-          className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-lg border border-[var(--admin-border-field)] bg-[var(--admin-surface)] px-3 py-2 text-base outline-none focus:border-[var(--admin-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--admin-primary)]/25 sm:text-sm pointer-fine:min-h-9"
+          // `w-full`: without it the field's own 20 characters are the
+          // narrowest the card can be, wider than a 320px phone.
+          className="min-h-11 w-full min-w-0 flex-[1_1_10rem] rounded-lg border border-[var(--admin-border-field)] bg-[var(--admin-surface)] px-3 py-2 text-base outline-none focus:border-[var(--admin-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--admin-primary)]/25 sm:text-sm pointer-fine:min-h-9"
         />
         <button
           type="button"
