@@ -500,6 +500,8 @@ const KEY_LABELS: Record<string, string> = {
   orderNotifyEmailsAdded: "Eklenen alıcı",
   orderNotifyEmailsRemoved: "Çıkarılan alıcı",
   orderNotifyBranches: "Şubeye göre alıcılar",
+  menuInvite: "Otomatik menü daveti",
+  everyWeeks: "Sıklık (hafta)",
   emailFromName: "Gönderen adı",
   emailFromAddress: "Gönderen adresi",
   emailReplyTo: "Yanıt adresi",

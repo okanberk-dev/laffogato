@@ -82,6 +82,11 @@ import {
   type OrderNoticeOutcome,
 } from "@/lib/email/order-notices";
 import {
+  MENU_INVITE_DEFAULT,
+  normalizeMenuInvite,
+  type MenuInviteSettings,
+} from "@/lib/email/menu-invite-core";
+import {
   normalizeNotifyBranches,
   normalizeNotifyRoles,
   type OrderNotifyBranches,
@@ -693,6 +698,11 @@ export interface AdminSettings {
    * `branchHoursView` (src/lib/mobile/branch-hours.ts).
    */
   branchHours: Record<string, StoredBranchHours>;
+  /**
+   * The automatic menu invitation (1 Oca 2027): on or off, and how many
+   * weeks apart (src/lib/email/menu-invite-core.ts).
+   */
+  menuInvite: MenuInviteSettings;
 
   /**
    * Transactional e-mail sender (Resend). Resend only delivers from a domain
@@ -1023,6 +1033,7 @@ function defaultSettings(): AdminSettings {
     orderNotifyEmails: "",
     orderNotifyBranches: {},
     branchHours: {},
+    menuInvite: MENU_INVITE_DEFAULT,
     emailFromName: "L'Affogato",
     emailFromAddress: "",
     emailReplyTo: "",
@@ -6783,6 +6794,7 @@ export async function getSettings(): Promise<AdminSettings> {
     // jsonb too: a damaged entry is dropped (that branch goes by its
     // default hours); Tuzla's entry is never read.
     branchHours: normalizeBranchHours(rest.branchHours),
+    menuInvite: normalizeMenuInvite(rest.menuInvite),
     // Online prepayment cannot be switched off (OP-KARAOKE-PREPAY): a row
     // saved before the lock may still say false, and the request mode it
     // would run is gone from the legal texts.

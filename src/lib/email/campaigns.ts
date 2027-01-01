@@ -108,6 +108,11 @@ export interface CampaignEmail {
 }
 
 export interface CampaignInput {
+  /**
+   * Only for a campaign the server makes itself (menu-invite.ts): a name
+   * that says which turn it is, so the same turn cannot be inserted twice.
+   */
+  id?: string;
   template: CampaignTemplateName;
   audience: CampaignAudience;
   fields: Record<string, string>;
@@ -253,7 +258,8 @@ const fieldsShape = z.object({
   ADIM_3_METIN: optionalText(140, "3. adım metni"),
   INDIRIM_ORAN: optionalText(8, "İndirim oranı"),
   INDIRIM_URUN: optionalText(80, "İndirimli ürün"),
-  // bulten-kampanya's three product cards.
+  // bulten-kampanya's three product cards; menu-davet has four, with the
+  // photo and the page each one opens.
   URUN_1_AD: optionalText(60, "1. ürün adı"),
   URUN_1_NOT: optionalText(140, "1. ürün notu"),
   URUN_1_FIYAT: optionalText(24, "1. ürün fiyatı"),
@@ -263,6 +269,21 @@ const fieldsShape = z.object({
   URUN_3_AD: optionalText(60, "3. ürün adı"),
   URUN_3_NOT: optionalText(140, "3. ürün notu"),
   URUN_3_FIYAT: optionalText(24, "3. ürün fiyatı"),
+  URUN_4_AD: optionalText(60, "4. ürün adı"),
+  URUN_4_NOT: optionalText(140, "4. ürün notu"),
+  URUN_4_FIYAT: optionalText(24, "4. ürün fiyatı"),
+  URUN_1_GORSEL_URL: httpsUrl("1. ürün görseli"),
+  URUN_2_GORSEL_URL: httpsUrl("2. ürün görseli"),
+  URUN_3_GORSEL_URL: httpsUrl("3. ürün görseli"),
+  URUN_4_GORSEL_URL: httpsUrl("4. ürün görseli"),
+  URUN_1_DIL: optionalText(2, "1. ürün adının dili"),
+  URUN_2_DIL: optionalText(2, "2. ürün adının dili"),
+  URUN_3_DIL: optionalText(2, "3. ürün adının dili"),
+  URUN_4_DIL: optionalText(2, "4. ürün adının dili"),
+  URUN_1_URL: httpsUrl("1. ürün adresi"),
+  URUN_2_URL: httpsUrl("2. ürün adresi"),
+  URUN_3_URL: httpsUrl("3. ürün adresi"),
+  URUN_4_URL: httpsUrl("4. ürün adresi"),
 });
 
 /**
@@ -410,7 +431,9 @@ function assertAudience(value: string): CampaignAudience {
 export function audiencesForTemplate(
   template: CampaignTemplateName,
 ): readonly CampaignAudience[] {
-  return template === "bulten-kampanya" ? CAMPAIGN_AUDIENCES : ["marketing"];
+  return template === "bulten-kampanya" || template === "menu-davet"
+    ? CAMPAIGN_AUDIENCES
+    : ["marketing"];
 }
 
 export const AUDIENCE_TEMPLATE_MISMATCH =
@@ -420,7 +443,8 @@ export const AUDIENCE_TEMPLATE_MISMATCH =
  * The seven `kampanya-*` layouts say "Yalnız L'Affogato üyelerine özel" in
  * both halves of the message, so they go to members only; a bulletin
  * subscriber who is not a member would be told the offer is not for them.
- * `bulten-kampanya` carries no such line and may go to any audience. Checked
+ * `bulten-kampanya` and `menu-davet` carry no such line and may go to any
+ * audience. Checked
  * here, where both the form and the post hook land, so neither can bypass it.
  */
 function assertAudienceForTemplate(
@@ -499,7 +523,7 @@ export async function createCampaignEmail(
   assertAudienceForTemplate(template, audience);
   const now = new Date().toISOString();
   const row: CampaignEmail = {
-    id: `cmail-${Date.now()}-${randomBytes(3).toString("hex")}`,
+    id: input.id ?? `cmail-${Date.now()}-${randomBytes(3).toString("hex")}`,
     template,
     status: "draft",
     audience,
@@ -649,7 +673,7 @@ function renderCampaign(
  * `serverVars` is `campaignServerVars(c.template)`, resolved by the page.
  */
 export function previewCampaignEmail(
-  c: CampaignEmail,
+  c: Pick<CampaignEmail, "template" | "fields">,
   sample?: { name?: string },
   serverVars: Record<string, string> = {},
 ): RenderedEmail {
@@ -669,7 +693,7 @@ export function previewCampaignEmail(
  * their own inbox is what the members will get.
  */
 export async function sendCampaignTest(
-  c: CampaignEmail,
+  c: Pick<CampaignEmail, "template" | "fields">,
   to: string,
 ): Promise<SendResult> {
   const address = to.trim();

@@ -18,6 +18,11 @@
 import type { CampaignAudience } from "@/lib/email/campaigns";
 import type { CampaignTemplateName } from "@/lib/email/send";
 
+/**
+ * What the panel's composer offers. `menu-davet` is not in it: the server
+ * writes that one from the live menu (src/lib/email/menu-invite.ts), and its
+ * switch is a page of its own.
+ */
 export const CAMPAIGN_MAIL_TEMPLATES: readonly CampaignTemplateName[] = [
   "kampanya-duyuru",
   "kampanya-bonus-damga",
@@ -44,6 +49,7 @@ export const CAMPAIGN_MAIL_TEMPLATE_LABELS: Record<
   "kampanya-indirim": "İndirim",
   "bulten-kampanya": "Bülten (3 ürün + kod)",
   "mobil-uygulama": "Uygulama duyurusu (sabit metin)",
+  "menu-davet": "Menü daveti (otomatik)",
 };
 
 /**
@@ -110,7 +116,7 @@ export function isCampaignMailAudience(
 export function campaignMailAudiencesFor(
   template: CampaignTemplateName,
 ): readonly CampaignAudience[] {
-  return template === "bulten-kampanya"
+  return template === "bulten-kampanya" || template === "menu-davet"
     ? CAMPAIGN_MAIL_AUDIENCES
     : ["marketing"];
 }
@@ -313,7 +319,7 @@ const DISCOUNT: CampaignMailGroup = {
   ],
 };
 
-const product = (n: 1 | 2 | 3): CampaignMailField[] => [
+const product = (n: 1 | 2 | 3 | 4): CampaignMailField[] => [
   text(`URUN_${n}_AD`, `${n}. ürün adı`, 60, true),
   text(`URUN_${n}_NOT`, `${n}. ürün notu`, 140, true),
   text(`URUN_${n}_FIYAT`, `${n}. ürün fiyatı`, 24, true, {
@@ -359,6 +365,22 @@ export const CAMPAIGN_MAIL_GROUPS: Record<
   // Fixed copy: the subject, the text and the stamp target all come from the
   // template and the server. Nothing for the operator to type.
   "mobil-uygulama": [],
+  // Written by the server; the groups name the fields on the sent campaign's
+  // own page.
+  "menu-davet": [
+    HEAD,
+    {
+      title: "Dört ürün",
+      fields: ([1, 2, 3, 4] as const).flatMap((n) => [
+        ...product(n),
+        url(`URUN_${n}_GORSEL_URL`, `${n}. ürün görseli`, true),
+        url(`URUN_${n}_URL`, `${n}. ürün adresi`, true),
+        text(`URUN_${n}_DIL`, `${n}. ürün adının dili`, 2, true),
+      ]),
+    },
+    CTA,
+    EXTRAS,
+  ],
 };
 
 /**
@@ -384,4 +406,3 @@ export const CAMPAIGN_MAIL_FIELD_KEYS: readonly string[] = [
     ),
   ),
 ];
-

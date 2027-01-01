@@ -5,6 +5,12 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.12.0 (2 Ocak 2027)
+
+- Ticari e-posta izni olan üyelere ve bülten abonelerine iki haftada bir kendiliğinden giden menü daveti: o günkü menüden fotoğrafı, açıklaması ve fiyatıyla dört ürün, menüye ve yol tarifine bağlantı. İlki 14 Ocak 2027 Perşembe, 15:00. Her e-postada tek tıkla çıkış var.
+- Panelde Bülten › Kampanyalar › Menü daveti: açma kapama, sıklık (her hafta, iki haftada bir, dört haftada bir), sıradaki gün, kaç kişiye gideceği, önizleme ve test gönderimi.
+- İYS ret kontrolü güncel değilse davet gitmez; Genel bakış bunu iki gün önceden hatırlatır.
+
 ## 0.11.0 (2 Ocak 2027)
 
 - Menü ve mağaza kategorilerinin altında o kategoriye özel sorular ve yanıtlar var: hangi kalemler var, ne kadar, laktozsuz süt, alerjen, saatler, kargo ve iade. Yanıtlar canlı menüden ve ayarlardan gelir, fiyat değişince kendiliğinden değişir.
