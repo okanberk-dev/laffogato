@@ -242,6 +242,53 @@ kurulamayan sayfa, sıralansa bile işe yaramaz.
   söyler oldu; gövde değişmedi. Karşılaştırma yayından dört hafta sonra bu
   rakamlarla yapılır.
 
+### Yayın takvimi: haftada iki yazı (Ocak - Şubat 2027)
+
+Operatör (1 Oca 2027): _"önümüzdeki 2 aya haftada 2 olacak şekilde telifsiz
+fotolarla blog yazıları da zamanla otomatik olsun"_. On altı yazı kodda
+hazır durur ve her biri kendi gününde, İstanbul saatiyle 00:00'da
+kendiliğinden açılır; o gün dağıtım yapmak ya da bir düğmeye basmak gerekmez.
+
+| Yayın günü      | Sayfa                            | Hedef küme                                                          |
+| --------------- | -------------------------------- | ------------------------------------------------------------------- |
+| 5 Oca 2027, Sal | `salep-tarifi`                   | salep tarifi · evde salep · nişastayla salep                        |
+| 8 Oca, Cum      | `sicak-cikolata-tarifi`          | sıcak çikolata tarifi · yoğun / kakaolu sıcak çikolata              |
+| 12 Oca, Sal     | `moka-pot-nasil-kullanilir`      | moka pot nasıl kullanılır · moka pot kahve ölçüsü · temizliği       |
+| 15 Oca, Cum     | `kahvede-kafein-miktari`         | kahvede ne kadar kafein var · türk kahvesi / filtre kahve kafein    |
+| 19 Oca, Sal     | `turk-kahvesi-nasil-yapilir`     | türk kahvesi nasıl yapılır · köpüklü türk kahvesi · ölçüsü          |
+| 22 Oca, Cum     | `mocha-nedir`                    | mocha nedir · white mocha nedir · mocha latte farkı                 |
+| 26 Oca, Sal     | `filtre-kahve-nasil-yapilir`     | filtre kahve nasıl yapılır · su oranı · french press                |
+| 29 Oca, Cum     | `cookie-tarifi`                  | cookie tarifi · yumuşak cookie · dondurmalı cookie                  |
+| 2 Şub, Sal      | `americano-nedir`                | americano nedir · americano filtre kahve farkı · iced americano     |
+| 5 Şub, Cum      | `tuzla-sevgililer-gunu`          | tuzla sevgililer günü · tuzla romantik mekan                        |
+| 9 Şub, Sal      | `limonlu-cheesecake-tarifi`      | limonlu cheesecake tarifi · cheesecake neden çatlar                 |
+| 12 Şub, Cum     | `cantucci-tarifi`                | biscotti tarifi · cantucci · bademli italyan kurabiyesi             |
+| 16 Şub, Sal     | `arabica-robusta-farki`          | arabica robusta farkı · kahve çekirdeği çeşitleri                   |
+| 19 Şub, Cum     | `sut-kopugu-nasil-yapilir`       | süt köpüğü nasıl yapılır · latte art · süt kaç derecede köpürür     |
+| 23 Şub, Sal     | `kahve-cekirdegi-nasil-saklanir` | kahve nasıl saklanır · buzdolabında saklanır mı · öğütme dereceleri |
+| 26 Şub, Cum     | `tuzla-gezilecek-yerler`         | tuzla gezilecek yerler · tuzla'da ne yapılır · tuzla sahil          |
+
+- **Hepsi "doğrulanmadı"dır:** Semrush'a erişim olmayan bir oturumda açıldı,
+  sorguların var olduğuna yalnız Google'ın arama önerileriyle bakıldı.
+  Ölçülünce hacim ve zorluk yukarıdaki tabloya yazılır.
+- **Metinler** `src/lib/seo/guides-2027/<slug>.ts`, sıra
+  `src/lib/seo/guides-scheduled.ts`. Günü `publishedAt` söyler; bir yazıyı
+  kaydırmak için `publishedAt` ile `updatedAt` değişir ve liste sırası
+  korunur.
+- **Günü gelmeyen yazı** sitenin hiçbir yerinde yoktur: adresi 404'tür, hub,
+  anasayfa, footer çipleri, ilgili yazılar ve site haritası onu anmaz
+  (`guides.ts` `publishedGuides`, `newestGuides`, `relatedGuides`). Yalnız
+  fotoğraf dosyası ve paylaşım kartı, adresini tahmin eden biri için açıktır.
+- **Önizleme** panelde: Site metinleri › Rehber (`/admin/rehber`), sıradaki
+  yazının adına dokununca.
+- **Haber verme:** günlük iş (`/api/cron/daily`, `indexnow` adımı) o gün ve
+  bir gün önce çıkan yazıları, `/rehber`'i ve anasayfayı IndexNow'a bildirir
+  (`src/lib/seo/indexnow.ts`; yalnız üretimde). Google site haritasını okur.
+- **Kaynak:** metindeki bir rakamın ya da yer bilgisinin dayanağı `sources`
+  alanındadır; sayfada "Kaynaklar", JSON-LD'de `citation`.
+- `npm run test:rehber-takvimi` (CI'da) günleri, gizliliği, meta
+  uzunluklarını, fotoğrafı, iç bağlantıları ve metin kurallarını tutar.
+
 ### Rehber fotoğrafları
 
 - Her rehberin bir fotoğrafı var: `public/rehber/<slug>.webp`, 3:2, sayfanın
@@ -294,10 +341,13 @@ site haritası.
    Hacim ve zorluk olmadan sayfa açma.
 2. İçeriği `src/lib/seo/guide-content.ts` içine `GuideSource` şeklinde ekle.
 3. `src/lib/seo/guides.ts` içindeki `ORDER` dizisine slug'ı koy.
-4. `src/lib/seo/guide-nav.ts` içine footer bağlantısını ekle.
-5. `npm test` - `tests/guides.test.ts` meta uzunluklarını, iç bağlantı
-   geçerliliğini, sağlık iddiası olmadığını ve footer ile registry'nin
-   uyumunu denetler.
+4. Zamanlı yazıysa `publishedAt` ver ve `guides-scheduled.ts`'e ekle; `TOPICS`
+   (`guides.ts`) hub'daki rafını söyler.
+5. Fotoğrafını `og-pages.tsx` `GUIDE_PICTURES`'a yaz, künyesini
+   `docs/MEDIA-LICENSES.md`'ye ekle.
+6. `npm run test:rehber-takvimi`.
+
+Footer ve anasayfa yeni yazıyı kendiliğinden alır (`newestGuides`).
 
 Sitemap ve JSON-LD otomatik; ayrıca dokunmak gerekmez.
 

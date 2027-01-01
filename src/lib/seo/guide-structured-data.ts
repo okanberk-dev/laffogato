@@ -15,7 +15,7 @@
  * three recipes for a missing `image`.
  */
 
-import type { Guide } from "./guides";
+import { guidePublishedDay, type Guide } from "./guides";
 import { SITE } from "./site";
 
 type Json = Record<string, unknown>;
@@ -59,6 +59,7 @@ function articleBody(guide: Guide): string {
     for (const b of s.bullets ?? []) parts.push(b);
     for (const o of s.ordered ?? []) parts.push(o);
     for (const r of s.table ?? []) parts.push(`${r.key}: ${r.value}`);
+    for (const p of s.closing ?? []) parts.push(p);
   }
   return parts.join("\n\n");
 }
@@ -74,9 +75,9 @@ export function guideArticleLd(guide: Guide): Json {
     inLanguage: SITE.language,
     url,
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    // No fabricated publish date: `updatedAt` is the only date we actually
-    // know, so it stands for both rather than inventing a first-published one.
-    datePublished: guide.updatedAt,
+    // No fabricated publish date: a guide whose first day is not recorded
+    // gives `updatedAt` for both (guides.ts `guidePublishedDay`).
+    datePublished: guidePublishedDay(guide),
     dateModified: guide.updatedAt,
     author: organization(),
     publisher: organization(),
@@ -84,6 +85,15 @@ export function guideArticleLd(guide: Guide): Json {
     keywords: guide.keywords.join(", "),
     wordCount: articleBody(guide).split(/\s+/).length,
     articleSection: "Rehber",
+    ...(guide.sources?.length
+      ? {
+          citation: guide.sources.map((s) => ({
+            "@type": "CreativeWork",
+            name: s.label,
+            url: s.url,
+          })),
+        }
+      : {}),
     articleBody: articleBody(guide),
   };
 }
@@ -120,14 +130,15 @@ export function guideRecipeLd(guide: Guide): Json | null {
     image: guideImages(guide),
     inLanguage: SITE.language,
     author: organization(),
-    datePublished: guide.updatedAt,
+    datePublished: guidePublishedDay(guide),
     keywords: guide.keywords.join(", "),
     recipeCategory: r.category,
     recipeCuisine: r.cuisine,
-    // ISO-8601 duration; only prep is known, so totalTime mirrors it rather
-    // than inventing a cook time.
+    // ISO-8601 durations. Where only the prep is known, totalTime mirrors it
+    // rather than inventing a cook time.
     prepTime: `PT${r.prepMinutes}M`,
-    totalTime: `PT${r.prepMinutes}M`,
+    ...(r.cookMinutes ? { cookTime: `PT${r.cookMinutes}M` } : {}),
+    totalTime: `PT${r.prepMinutes + (r.cookMinutes ?? 0)}M`,
     recipeYield: r.yield,
     recipeIngredient: r.ingredients,
     recipeInstructions: r.steps.map((step, i) => ({
@@ -179,7 +190,7 @@ export function guideHubLd(guides: Guide[]): Json {
         "@id": `${url}#collection`,
         name: "Rehber",
         description:
-          "Tiramisu, cold brew, frappe, spanish latte, chai tea latte, affogato, matcha, espresso çeşitleri, San Sebastian cheesecake ve yenilebilir bardakta kahve üzerine ayrıntılı Türkçe rehberler.",
+          "Kahve demleme yöntemleri, kahve çeşitlerinin farkları, tatlı ve sıcak içecek tarifleri ve Tuzla üzerine ayrıntılı Türkçe rehberler.",
         inLanguage: SITE.language,
         url,
         isPartOf: { "@id": `${SITE.url}/#website` },

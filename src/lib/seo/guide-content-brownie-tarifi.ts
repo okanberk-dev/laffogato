@@ -179,5 +179,11 @@ export const BROWNIE_GUIDE: GuideSource = {
     category: "Tatlı",
     cuisine: "Amerikan",
   },
-  related: ["affogato-nedir", "tiramisu-tarifi", "espresso-cesitleri"],
+  related: [
+    "cookie-tarifi",
+    "affogato-nedir",
+    "sicak-cikolata-tarifi",
+    "tiramisu-tarifi",
+    "espresso-cesitleri",
+  ],
 };

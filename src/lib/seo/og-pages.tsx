@@ -92,6 +92,38 @@ const GUIDE_PICTURES: Record<string, () => Promise<Uint8Array>> = {
     readFile(join(process.cwd(), "public/rehber/magnolia-tarifi.webp")),
   "brownie-tarifi": () =>
     readFile(join(process.cwd(), "public/rehber/brownie-tarifi.webp")),
+  "salep-tarifi": () =>
+    readFile(join(process.cwd(), "public/rehber/salep-tarifi.webp")),
+  "sicak-cikolata-tarifi": () =>
+    readFile(join(process.cwd(), "public/rehber/sicak-cikolata-tarifi.webp")),
+  "moka-pot-nasil-kullanilir": () =>
+    readFile(join(process.cwd(), "public/rehber/moka-pot-nasil-kullanilir.webp")),
+  "kahvede-kafein-miktari": () =>
+    readFile(join(process.cwd(), "public/rehber/kahvede-kafein-miktari.webp")),
+  "turk-kahvesi-nasil-yapilir": () =>
+    readFile(join(process.cwd(), "public/rehber/turk-kahvesi-nasil-yapilir.webp")),
+  "mocha-nedir": () =>
+    readFile(join(process.cwd(), "public/rehber/mocha-nedir.webp")),
+  "filtre-kahve-nasil-yapilir": () =>
+    readFile(join(process.cwd(), "public/rehber/filtre-kahve-nasil-yapilir.webp")),
+  "cookie-tarifi": () =>
+    readFile(join(process.cwd(), "public/rehber/cookie-tarifi.webp")),
+  "americano-nedir": () =>
+    readFile(join(process.cwd(), "public/rehber/americano-nedir.webp")),
+  "tuzla-sevgililer-gunu": () =>
+    readFile(join(process.cwd(), "public/rehber/tuzla-sevgililer-gunu.webp")),
+  "limonlu-cheesecake-tarifi": () =>
+    readFile(join(process.cwd(), "public/rehber/limonlu-cheesecake-tarifi.webp")),
+  "cantucci-tarifi": () =>
+    readFile(join(process.cwd(), "public/rehber/cantucci-tarifi.webp")),
+  "arabica-robusta-farki": () =>
+    readFile(join(process.cwd(), "public/rehber/arabica-robusta-farki.webp")),
+  "sut-kopugu-nasil-yapilir": () =>
+    readFile(join(process.cwd(), "public/rehber/sut-kopugu-nasil-yapilir.webp")),
+  "kahve-cekirdegi-nasil-saklanir": () =>
+    readFile(join(process.cwd(), "public/rehber/kahve-cekirdegi-nasil-saklanir.webp")),
+  "tuzla-gezilecek-yerler": () =>
+    readFile(join(process.cwd(), "public/rehber/tuzla-gezilecek-yerler.webp")),
 };
 
 async function photoArt(

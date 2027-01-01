@@ -1,7 +1,11 @@
 import type { MetadataRoute } from "next";
 
 import { LEGAL_DOCS } from "@/lib/legal/documents";
-import { GUIDES } from "@/lib/seo/guides";
+import {
+  guidePublishedDay,
+  newestGuides,
+  publishedGuides,
+} from "@/lib/seo/guides";
 import { allSeoRoutes } from "@/lib/seo/pages";
 import { IS_PRODUCTION_DEPLOY, SITE } from "@/lib/seo/site";
 import { getSiteSettings, listSitemapProducts } from "@/lib/seo/site-data";
@@ -60,15 +64,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Guides - the editorial hub. Higher priority than the legal pages because
   // these are the pages built to earn search traffic.
+  // A guide waiting for its day (guides.ts) is not listed before it, and the
+  // hub is as new as the last guide that joined it.
+  const at = new Date();
+  const lastGuide = new Date(guidePublishedDay(newestGuides(at)[0]));
   const guideHub = {
     url: `${SITE.url}/rehber`,
-    lastModified: now,
+    lastModified: lastGuide > now ? lastGuide : now,
     changeFrequency: "weekly" as const,
     priority: 0.8,
   };
   // Each guide's photograph rides along as an image sitemap entry, so the
   // dish can surface in Google Images and in the recipe results.
-  const guides = GUIDES.map((g) => ({
+  const guides = publishedGuides(at).map((g) => ({
     url: `${SITE.url}/rehber/${g.slug}`,
     lastModified: new Date(g.updatedAt),
     changeFrequency: "monthly" as const,

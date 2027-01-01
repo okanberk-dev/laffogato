@@ -348,5 +348,10 @@ export const CHAI_LATTE_GUIDE: GuideSource = {
     category: "İçecek",
     cuisine: "Hint",
   },
-  related: ["matcha-nedir", "espresso-cesitleri", "spanish-latte-nedir"],
+  related: [
+    "salep-tarifi",
+    "matcha-nedir",
+    "espresso-cesitleri",
+    "spanish-latte-nedir",
+  ],
 };

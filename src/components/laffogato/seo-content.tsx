@@ -3,8 +3,22 @@ import { Fragment } from "react";
 import Link from "@/components/link";
 import { venueContact, type VenueContact } from "@/lib/seo/contact";
 import type { FaqEntry } from "@/lib/seo/faq";
-import { GUIDE_LINKS } from "@/lib/seo/guide-nav";
+import { newestGuides, publishedGuides } from "@/lib/seo/guides";
 import { SITE } from "@/lib/seo/site";
+
+/** Guides this block links to; the hub, one link up, has them all. */
+const GUIDE_CHIPS = 16;
+
+/**
+ * The newest posts first (a page a search engine has not seen yet gains the
+ * most from a link on every menu and shop page), then the hub's own order.
+ * Only guides whose day has come (guides.ts).
+ */
+function guideChips(now: Date) {
+  const newest = newestGuides(now).slice(0, GUIDE_CHIPS / 2);
+  const rest = publishedGuides(now).filter((g) => !newest.includes(g));
+  return [...newest, ...rest].slice(0, GUIDE_CHIPS);
+}
 
 /**
  * Server-rendered FAQ + rich content block.
@@ -115,7 +129,7 @@ export function SeoContent({
             <Link href="/rehber">Daha fazlası - Rehber</Link>
           </h3>
           <ul>
-            {GUIDE_LINKS.map((g) => (
+            {guideChips(new Date()).map((g) => (
               <li key={g.slug}>
                 <Link href={`/rehber/${g.slug}`} className="chip-link">
                   {g.title}

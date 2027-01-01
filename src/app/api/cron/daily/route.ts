@@ -17,6 +17,7 @@ import {
   retentionLogLine,
   runRetention,
 } from "@/lib/retention";
+import { announceNewGuides } from "@/lib/seo/indexnow";
 import { keepSupabaseAwake } from "@/lib/supabase/admin";
 
 import { cronGate, NO_STORE } from "../_auth";
@@ -202,6 +203,11 @@ export async function GET(request: Request) {
     };
   });
 
+  // The posts that went live at midnight (src/lib/seo/guides.ts): the search
+  // engines that take IndexNow hear of them today. Most days it has nothing
+  // to say and sends nothing.
+  const indexNow = await step("indexnow", () => announceNewGuides(new Date()));
+
   // The ping's outcome, for the owner's dashboard. A step that threw (the
   // ping itself never does) got nowhere as far as anyone can tell: failed.
   // The record never throws either; the catch only keeps that promise here.
@@ -226,6 +232,7 @@ export async function GET(request: Request) {
       legalVersions,
       retention,
       invoices,
+      indexNow,
     },
     { headers: NO_STORE },
   );

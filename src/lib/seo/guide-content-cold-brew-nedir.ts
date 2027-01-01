@@ -308,5 +308,11 @@ export const COLD_BREW_GUIDE: GuideSource = {
     category: "İçecek",
     cuisine: "Uluslararası",
   },
-  related: ["espresso-cesitleri", "frappe-nedir", "spanish-latte-nedir"],
+  related: [
+    "filtre-kahve-nasil-yapilir",
+    "espresso-cesitleri",
+    "kahve-cekirdegi-nasil-saklanir",
+    "frappe-nedir",
+    "spanish-latte-nedir",
+  ],
 };
