@@ -111,6 +111,7 @@ export interface Crumb {
 const SEGMENT_LABELS: Record<string, string> = {
   yeni: "Yeni",
   duzenle: "Düzenle",
+  "menu-daveti": "Menü daveti",
   yazdir: "Yazdır",
   "ice-aktar": "İçe aktar",
   "gun-sonu": "Gün sonu",
@@ -142,6 +143,7 @@ const DETAIL_BASES: ReadonlySet<string> = new Set([
  *   /admin/siparisler/ord-12     Siparişler / Ayrıntı
  *   /admin/urunler/prd-1/duzenle Ürünler / Ayrıntı / Düzenle
  *   /admin/kategoriler/yeni      Ürünler / Kategoriler / Yeni
+ *   /admin/mobil/duyurular/yeni  Uygulama akışı / Duyurular / Yeni
  *   /admin/musteriler/a@b/duzenle Müşteriler / Ayrıntı / Düzenle
  */
 export function breadcrumbTrail(
@@ -155,8 +157,16 @@ export function breadcrumbTrail(
 
   const trail: Crumb[] = [{ label: item.label, href: item.href }];
   // A tab other than the item's first names itself: "Ürünler / Kategoriler
-  // / Yeni". On the first tab the item's own name says it: "Ürünler / Yeni".
-  if (tab && item.tabs && tab.href !== item.tabs[0]?.href) {
+  // / Yeni". On the first tab the item's own name says it: "Ürünler / Yeni"
+  // - unless the first tab has a name of its own (20 Ara 2026): "Uygulama
+  // akışı / Duyurular" as "Uygulama akışı / Gönderiler", where the
+  // announcement list had no trail and its new page read "Uygulama akışı /
+  // Yeni".
+  if (
+    tab &&
+    item.tabs &&
+    (tab.href !== item.tabs[0]?.href || tab.label !== item.label)
+  ) {
     trail.push({ label: tab.label, href: tab.href });
   }
   const rest =
