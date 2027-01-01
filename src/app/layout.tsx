@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Geist } from "next/font/google";
+import localFont from "next/font/local";
 
 import { MetaPixel } from "@/components/laffogato/meta-pixel";
 import {
@@ -45,6 +46,20 @@ const headlineFont = Archivo({
   axes: ["wdth"],
   variable: "--font-headline",
   display: "swap",
+});
+// Archivo draws "×" as a blot once it is set wider than about 110% ("Moka -
+// Bialetti × L'Affogato" as a product title). This is Geist's own "×" and
+// nothing else (OFL, a 2.5 KB subset): first in --headline, its unicode-range
+// leaves every other letter to Archivo, and it is only fetched on a page that
+// has the sign.
+const timesSignFont = localFont({
+  src: "./fonts/geist-times.woff2",
+  variable: "--font-times-sign",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+D7" }],
 });
 
 export const viewport: Viewport = {
@@ -164,7 +179,7 @@ export const metadata: Metadata = {
   },
 };
 
-const fontVariables = `${textFont.variable} ${headlineFont.variable}`;
+const fontVariables = `${textFont.variable} ${headlineFont.variable} ${timesSignFont.variable}`;
 
 export default function RootLayout({
   children,

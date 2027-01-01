@@ -30,6 +30,11 @@ vi.mock("@/lib/admin/auth", () => ({
 }));
 vi.mock("@/lib/admin/audit", () => audit);
 vi.mock("@/lib/admin/flash", () => flash);
+// Menü kaydı, önce Tuzla'nın anı gelmiş zamanlı fiyatlarını tabana işler ve
+// bunu yapamazsa kaydetmez (home-prices.ts); burada bekleyen fiyat yok.
+vi.mock("@/lib/admin/home-prices", () => ({
+  applyDueHomePrices: vi.fn(async () => []),
+}));
 vi.mock("@/lib/backdrop/scene", () => ({ sceneColumns: vi.fn(async () => ({})) }));
 vi.mock("@/lib/admin/store", async (importOriginal) => ({
   ...(await importOriginal<object>()),

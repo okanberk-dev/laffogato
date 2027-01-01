@@ -1625,7 +1625,9 @@ export function ProductWizard({
       action={post.action}
       onSubmit={post.onSubmit}
       noValidate
-      className="grid gap-6"
+      // One column that may be narrower than its content: the step strip
+      // scrolls inside its card instead of widening the page on a phone.
+      className="grid grid-cols-1 gap-6"
     >
       {mode === "wizard" && (
         <Card>

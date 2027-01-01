@@ -5,6 +5,14 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.9.12 (1 Ocak 2027)
+
+- Mağaza ve kategori sayfaları dar telefonlarda (320 px: iPhone SE ya da ekran yakınlaştırması açık telefonlar) yana kaymıyor. Filtre, sıralama ve görünüm düğmeleri ekrana sığıyor; sepet paneli de artık ekran genişliğinde açılıyor.
+- Menü aramasında yan yana duran iki temizleme çarpısı teke indi.
+- "Moka - Bialetti × L'Affogato" gibi adlarda ve ödeme özetinde çarpı işareti leke gibi çıkıyordu, düzgün görünüyor.
+- Ziyaret sayfasının Ulaşım bölümünde adresle ulaşım kutuları arasına boşluk geldi.
+- Yönetim paneli: Yeni ürün, Kullanıcılar ve Görseller sayfaları telefonda yana kaymıyor.
+
 ## 0.9.11 (31 Aralık 2026)
 
 - Chai tea latte rehberinin Google'da görünen açıklamasındaki yazım hatası düzeltildi.

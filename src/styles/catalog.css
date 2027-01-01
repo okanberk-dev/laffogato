@@ -78,6 +78,7 @@
   }
   .collection-tools {
     flex: 1 1 100%;
+    flex-wrap: wrap;
   }
   .collection-filter {
     padding: 0 20px;
@@ -191,6 +192,23 @@
     fill: none;
     stroke: currentColor;
     stroke-width: 1.2;
+  }
+}
+
+/* Narrow phones (from 320px: iPhone SE, or Display Zoom on). Side by side
+   at the sizes above, FILTER, SORT BY and the switch need 338px, some 22px
+   more with a filter's count, and they pushed the page wider than the
+   screen. Tighter here; what still does not fit wraps. */
+@media (max-width: 389.98px) {
+  .collection-tools {
+    gap: 8px;
+  }
+  .collection-filter {
+    padding: 0 12px;
+  }
+  .sort-menu-btn {
+    gap: 8px;
+    padding-left: 12px;
   }
 }
 
@@ -321,6 +339,10 @@
 }
 .search-input input:focus {
   outline: none;
+}
+/* The field has its own clear button; the browser's would sit beside it. */
+.search-input input::-webkit-search-cancel-button {
+  display: none;
 }
 .search-input:focus-within {
   box-shadow: 0 0 0 1px var(--line-strong);
