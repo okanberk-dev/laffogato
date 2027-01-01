@@ -10,6 +10,7 @@ müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürüm�
 - Karaoke ödemesini yarıda bırakan kişi karaoke sayfasına döndüğünde, takvimin üstünde yarım kalan rezervasyonunu görür: gün ve saat, bu saatin neden dolu göründüğü, ödemenin son saati ve "Ödemeyi tamamla" düğmesi (rezervasyonun kendi sayfasına götürür). Üye kendi rezervasyonunu, üyeliksiz misafir aynı tarayıcıdan yaptığı rezervasyonu görür; ödeme sayfası yeniden açılabildiği sürece (rezervasyondan sonraki 30 dakika). E-posta gönderilmez.
 - Karaoke takviminde bugünün geçmiş saatleri artık "dolu" değil "geçti" yazar ve üstü çizilmez; dolu saatler eskisi gibi.
 - Üyeliksiz yapılıp ödenen karaoke rezervasyonunun sayfasında üye olmanın ne kazandırdığı yazar (bilgiler formda hazır gelir, yeni rezervasyonlar hesapta durur, uygulama siparişlerinde damga) ve "Üye ol" ile "Uygulamayı indir" düğmeleri çıkar. Mevcut rezervasyon hesaba taşınmaz; sayfa bunu söyler.
+- Çerez Politikası, yarım kalan rezervasyonu hatırlayan 30 dakikalık çerezi de listeler.
 
 ## 0.12.1 (2 Ocak 2027)
 
