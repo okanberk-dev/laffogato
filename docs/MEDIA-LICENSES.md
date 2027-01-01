@@ -275,6 +275,11 @@ Bir videodan kare alınacaksa:
   tarifiyle örtüşen kareler seçildi: aynı hesaptaki affogato kareleri
   kenarında tarifte olmayan fıstık ve kılıfında bozuk yazı olduğu için
   alınmadı. Yüz, başka marka ya da gerçek kişi yok.
+- **Operatörün kasa kareleri (29 Ara 2026):** `public/menu/studio/` içinde 12
+  dosya (liste: `docs/MENU-PHOTOS.md`, "Kasa kareleri"). Operatör
+  ElevenLabs'ta (model Nano Banana 3) kendi hesabıyla üretti. Yüz, başka marka
+  ya da gerçek kişi yok. Müşteriye görünen bir yerde kullanılırsa yanına yapay
+  zekâ ibaresi konur.
 - **Menü kareleri:** `public/menu/*.webp`; her dosyanın kaynağı, yaratıcısı
   ve lisansı (CC0 1.0 / Public Domain Mark) `docs/MENU-PHOTOS.md`.
 - **Rehber fotoğrafları:** `public/rehber/*.webp`; künyeleri

@@ -78,6 +78,18 @@ alınmadı).
   ElevenLabs üretimi, 720x720. Migration yok: kaleme panelden bağlantıyla
   bağlanır. Görselde krem peynir, roka, salatalık ve susamlı ekmek görünür;
   kalemin tarifi boş olduğu için bunları operatör teyit eder.
+- **Kasa kareleri (29 Ara 2026):** 12 dosya, operatörün ElevenLabs üretimi,
+  720x720: `laffogato-lotus`, `edible-cup`, `winter-tea`, `chamomile-tea`,
+  `jasmine-tea`, `cookie-pie`, `laf-casata`, `waffle`, `soda-bottle`,
+  `water-bottle`, `pizza-slice`, `laf-mango` (`.webp`). İlk onu sitede değil,
+  yalnız kasada satılan ürünler içindir: ladmin'deki ürün kartında "Kasadaki
+  görsel" yalnız `laffogato.net` adresi kabul eder, fotoğraf bu yüzden burada
+  durur. `soda-bottle` ve `water-bottle` etiketsizdir (Beypazarı Soda, Damla
+  Soda, Su PET); başka markanın etiketi çizilmedi. `pizza-slice` (`mnu-0105`)
+  ve `laf-mango` (`mnu-0060`) panelden base64 olarak yüklenmişti; bağlantıya
+  çevrilince fotoğraf veritabanından okunmaz. Migration yok, hepsi panelden
+  bağlantıyla bağlanır. İçerik (pizzanın malzemesi, waffle'ın üstü, kış
+  çayının karışımı) tarife göre değil temsilidir, operatör teyit eder.
 - **Yapay zekâ üretimi.** Set yapay zekâ ile üretildi (zip'teki `gen.py`).
   Aşağıdaki "Ev kuralı" bunu menü fotoğrafı olarak yasaklıyordu; operatör
   açıkça isteyerek 24 Kas 2026'da bu istisnayı yaptı. Açık kalan: Ticari
