@@ -88,6 +88,14 @@ describe("llms metinleri canlı veriden yazılır", () => {
     expect(existsSync(`${root}public/llms-full.txt`)).toBe(false);
   });
 
+  it("önbellek başlığını route verir: vercel.json ezmez (503 bir gün kalmaz)", () => {
+    for (const file of ["vercel.json", "next.config.ts"]) {
+      expect(readFileSync(`${root}${file}`, "utf8"), file).not.toContain(
+        "/llms",
+      );
+    }
+  });
+
   it("menü, fiyat, saat ve ürün verilen değerlerdir", () => {
     const full = llmsFull(input());
     expect(full).toContain("**Matcha Latte** (M 180₺ / L 210₺): Matcha.");
