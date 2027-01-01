@@ -259,6 +259,10 @@
   padding: 0;
   list-style: none;
 }
+/* `margin: 0` above resets the list, and with it the stack's own step. */
+.stack-16 > * + .chip-row {
+  margin-top: 16px;
+}
 .chip-count {
   margin-left: 6px;
   font-size: 12px;

@@ -120,6 +120,10 @@ yeni klip seçerken alt kısmı koyu ya da orta tonda olmalı.
   ve 1.6px harf aralığı (`--track`) ile yazılır.
 - **Geist** (metin sesi; `--sans` = `--display` = `--serif`, değişken adı
   `--font-display`): değişken, yansız bir grotesk.
+- **`×` işareti** Geist'ten gelir (`--font-times-sign`, 1 Oca 2027,
+  `src/app/fonts/geist-times.woff2`, tek harf, OFL): Archivo onu %110'dan
+  geniş yazınca leke gibi çizer. `--headline`'ın ilk sırasındadır ve
+  `unicode-range` ile yalnız bu işareti alır.
 - `--mono`: sistemin eş genişlikli yazısı (promosyon kodu gibi karakter
   karakter okunan yerler).
 
