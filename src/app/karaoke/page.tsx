@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import Link from "@/components/link";
 import { JsonLd } from "@/lib/seo/json-ld";
@@ -14,6 +15,10 @@ import { getActiveCustomer } from "@/lib/customer/auth";
 import { customerOrdersByEmail, getPublicSettings } from "@/lib/admin/store";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
 import { getAvailability, isCalendarDate } from "@/lib/mobile/karaoke";
+import {
+  findResumableHold,
+  KARAOKE_PENDING_COOKIE,
+} from "@/lib/mobile/karaoke-resume";
 import {
   computeTier,
   countOrdersLast365,
@@ -118,6 +123,17 @@ export default async function KaraokePage({ searchParams }: PageProps) {
     unavailable = true;
   }
 
+  // A hold this visitor left on the card page and can still pay: its own
+  // hour shows "dolu" in the grid, so the band says whose it is and where
+  // to pay (karaoke-resume.ts). Read only for a member or a browser with the
+  // pending cookie.
+  const pendingToken =
+    (await cookies()).get(KARAOKE_PENDING_COOKIE)?.value ?? null;
+  const resume =
+    customer || pendingToken
+      ? await findResumableHold({ customer, pendingToken, now })
+      : null;
+
   // The stage band's photograph: the room (Görseller › Karaoke › Oda).
   const stageImage = siteImage(images, "karaoke.room");
 
@@ -195,6 +211,7 @@ export default async function KaraokePage({ searchParams }: PageProps) {
           // Presentation only: the action re-reads the switch with
           // `getSettings()` and decides there.
           prepay={availability?.paymentRequired ?? settings.karaokePrepay}
+          resume={resume}
         />
         {/* The stage (operator, 22 Kas 2026: "karaoke sayfasını daha
             eğlenceli ... fotoyu öyle kullan, admin panelden değiştirilebilir

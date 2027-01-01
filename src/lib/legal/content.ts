@@ -8454,6 +8454,10 @@ export const LEGAL_CONTENT: LegalDocSource[] = [
     slug: "cerez-politikasi",
     title: "Çerez Politikası",
     shortTitle: "Çerez Politikası",
+    // 2 Ocak 2027: §8 lists laffogato_karaoke_pending, the 30-minute cookie
+    // behind /karaoke's "Ödemeyi tamamla" band (LEGAL-REDLINES §39). Not a
+    // checkout document: LEGAL_UPDATED stays.
+    updatedAt: "2 Ocak 2027",
     // 27 Ekim 2026: the set's day again (LEGAL_UPDATED), LEGAL-REDLINES §36
     // (App Review 4.3(b) and 5.1.1(v)). §15 says Kahve Modu, not fA'L; the photo stays on the
     // device and the camera also reads the table QR.
@@ -8627,7 +8631,7 @@ export const LEGAL_CONTENT: LegalDocSource[] = [
           "Birinci taraf çerezler doğrudan {{SITE}} tarafından yerleştirilir ve yalnızca {{SHORT_NAME}} tarafından okunur. Üçüncü taraf çerezler ise sayfaya gömülü hizmet sağlayıcı tarafından kendi alan adı üzerinden yerleştirilir; bu çerezlerin içeriğine ilgili sağlayıcı da erişebilir ve söz konusu sağlayıcı kendi işleme faaliyeti bakımından ayrıca veri sorumlusu olabilir.",
         ],
         bullets: [
-          "Birinci taraf zorunlu çerezler: Yönetici ve üye oturum çerezleri, üyelik girişinde kullanılan kimlik doğrulama çerezleri, iki aşamalı doğrulama bekleme çerezi, şifre sıfırlama çerezi, üyeliksiz karaoke rezervasyonu bağlantı çerezi ve çerez tercih çerezi. Bunlar {{SITE}} alan adına aittir.",
+          "Birinci taraf zorunlu çerezler: Yönetici ve üye oturum çerezleri, üyelik girişinde kullanılan kimlik doğrulama çerezleri, iki aşamalı doğrulama bekleme çerezi, şifre sıfırlama çerezi, üyeliksiz karaoke rezervasyonunun bağlantı çerezi ile yarım kalan ödeme çerezi ve çerez tercih çerezi. Bunlar {{SITE}} alan adına aittir.",
           "Birinci taraf tercih kayıtları: Sitede bugün tercih kategorisine bağlı bir birinci taraf çerez kullanılmaz; arama penceresindeki son aramalarınız yalnızca tarayıcınızın yerel depolama alanında tutulur (bkz. 9. madde).",
           "Üçüncü taraf ölçümleme ve pazarlama çerezleri: İnternet sitemizde bugün Google Analytics, Google Ads ve TikTok etiketleri yüklenmez ve bu çerezler yerleştirilmez. Meta (Facebook/Instagram) Pixel'i ise yalnızca pazarlama kategorisine açık rıza vermeniz hâlinde çalışır; çerezleri _fbp ve _fbc, {{SITE}} alan adı üzerinde Meta'nın betiğiyle yerleştirilir (bkz. 11. madde).",
           "Gömülü içerik çerezleri: Sitede gömülü video, sosyal medya içeriği veya harita bulunmaz. Ziyaret sayfasındaki 'Haritayı göster' bağlantısı Google Haritalar'ı yeni sekmede açar; orada Google'ın kendi gizlilik ve çerez politikası geçerlidir, sitemiz Google çerezi yerleştirmez.",
@@ -8703,6 +8707,11 @@ export const LEGAL_CONTENT: LegalDocSource[] = [
             key: "laffogato_karaoke_link",
             value:
               "Amaç: üye olmadan karaoke rezervasyonu yaptığınızda, bankanın 3D Secure ekranından döndüğünüzde rezervasyonunuzun sayfasının bu tarayıcıda açılması; çerez rezervasyon numarasını ve rezervasyonun bitiş anına kadar geçerli imzalı bir doğrulama değerini taşır. Taraf: birinci taraf. Tür: imzalı ve httpOnly, SameSite=Lax; yalnızca rezervasyon sayfasında geçerlidir. Süre: rezervasyonun bitiş anına kadar. Rıza: gerekmez, zorunlu.",
+          },
+          {
+            key: "laffogato_karaoke_pending",
+            value:
+              "Amaç: üye olmadan yaptığınız karaoke rezervasyonunun ödemesi yarıda kalırsa, karaoke sayfasına aynı tarayıcıyla döndüğünüzde ödenmeyi bekleyen rezervasyonunuzun ve ödemenin son saatinin size gösterilmesi; çerez rezervasyon numarasını ve imzalı bir doğrulama değerini taşır. Taraf: birinci taraf. Tür: kısa ömürlü, imzalı ve httpOnly, SameSite=Lax; yalnızca karaoke sayfasında geçerlidir. Süre: 30 dakika. Rıza: gerekmez, zorunlu.",
           },
           {
             key: "laffogato.till.cameraId ve laffogato.admin.orders.sound (localStorage)",

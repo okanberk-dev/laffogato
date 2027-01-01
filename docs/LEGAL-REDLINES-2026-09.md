@@ -5074,6 +5074,23 @@ Vercel'de `PAYNKOLAY_CARD_STORAGE=on` yapılıp yeniden yayınlanır. Değişken
 tek başına hiçbir şeyi açmaz, metin de tek başına açmaz
 (`tests/saved-cards.test.ts`).
 
+## 39. Y24 - Çerez Politikası: yarım kalan karaoke ödemesinin çerezi (2 Ocak 2027)
+
+> **Durum: metin ve kod aynı dalda değişti** (`feat/karaoke-resume-and-signup`).
+> Avukat turu yok; yalnız envantere bir satır eklendi.
+
+**Ne değişti.** Çerez Politikası §8 (zorunlu çerezler) `laffogato_karaoke_pending`
+satırını aldı. Üyeliksiz karaoke rezervasyonunun ödemesi yarıda kalınca
+rezervasyon formu bu çerezi yazar; `/karaoke` onunla "Ödemeyi tamamla"
+bandını gösterir (`src/lib/mobile/karaoke-resume.ts`). İçeriği
+`laffogato_karaoke_link` ile aynı imzalı değerdir, yalnız `/karaoke` yolunda
+geçerlidir ve 30 dakika yaşar (`KARAOKE_PAYMENT_REOPEN_MINUTES`). Kişinin
+istediği hizmetin parçasıdır, ölçüm ya da pazarlama için okunmaz; bu yüzden
+zorunlu çerezler arasındadır ve rıza sormaz.
+
+**Tarihler.** Belge kendi gününü taşır (`updatedAt`: 2 Ocak 2027). Ödeme
+adımında onaylanan belgeler değişmedi, `LEGAL_UPDATED` yerinde durur.
+
 ## Ek A - Cümle cümle düzeltme listesi
 
 Bu ek, depoya eklenmeyen geçici bir betikle `src/lib/legal/content.ts` dosyasından (web `main` @ `aa8ef87`) üretildi; satır numaraları o sürüme aittir. Her satır: dosyadaki satır numarası, bölüm, kod(lar), mevcut cümle birebir ve öneri. Kodu yalnızca **Ö1** (ad değişikliği) ve/veya **T1** (tire) olan cümlelerde önerilen cümle tam yazılmıştır; diğerlerinde öneri, gövdedeki ilgili koddadır. Tablo hücresi olan metinlerde (anahtar/değer) cümle, hücrenin tamamıdır. Uzun tire `[U+2014]`, orta tire `[U+2013]` olarak gösterilmiştir.

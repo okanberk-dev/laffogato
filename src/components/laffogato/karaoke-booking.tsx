@@ -134,6 +134,12 @@ export interface KaraokeBookingProps {
    * open (`useServerClock`). Without it no moment is named, only the rule.
    */
   now?: string;
+  /**
+   * An unpaid hold of this visitor's that can still be paid (the page reads
+   * it, karaoke-resume.ts): its hour shows "dolu" in the grid, so a band
+   * above the form says whose it is and links to its "Ödemeyi tamamla".
+   */
+  resume?: { when: string; payUntil: string; href: string } | null;
 }
 
 /** How often the box's "now" moves on (the moment is printed to the minute). */
@@ -220,6 +226,7 @@ export function KaraokeBooking({
   prepay,
   contact,
   now,
+  resume = null,
   heroImage = { src: "/photos/hero-karaoke.webp", alt: "" },
   roomImage = { src: "/photos/interior-chest.webp", alt: "Köşkün üst katı" },
 }: KaraokeBookingProps) {
@@ -293,6 +300,16 @@ export function KaraokeBooking({
     prepay,
     termsReady: terms !== null,
   };
+
+  // Today's hours already gone: the server marks them unavailable like a
+  // booked hour, and the grid said "dolu" for both. The köşk's clock is a
+  // fixed UTC+3 (CLAUDE.md rule 22), read from the moving server clock.
+  const nowMinutes =
+    date === days[0] && clockMs !== undefined
+      ? Math.floor((clockMs / 60_000 + 180) % 1440)
+      : undefined;
+  const isPastHour = (hour: number) =>
+    nowMinutes !== undefined && hour * 60 <= nowMinutes;
 
   const steps = s.steps;
   const current: KaraokeStepId = steps[s.step];
@@ -738,6 +755,18 @@ export function KaraokeBooking({
         }
       />
       <div className="wrap" id="karaoke-takvim">
+        {resume ? (
+          <div className="karaoke-resume" role="status">
+            <p>
+              <strong>Yarım kalan bir rezervasyonun var:</strong> {resume.when}.
+              Ödemesi tamamlanmadığı için bu saat şimdilik takvimde dolu
+              görünüyor. Ödemeyi tamamlamak için son saat {resume.payUntil}.
+            </p>
+            <Link href={resume.href} className="btn btn-dark">
+              Ödemeyi tamamla
+            </Link>
+          </div>
+        ) : null}
         <form
           action={formAction}
           onSubmit={onSubmit}
@@ -859,12 +888,13 @@ export function KaraokeBooking({
                   >
                     {slots.map((slot) => {
                       const taken = !slot.available;
+                      const past = taken && isPastHour(slot.startHour);
                       const on = startHour === slot.startHour;
                       return (
                         <button
                           key={slot.startHour}
                           type="button"
-                          className={`karaoke-hour ${on ? "on" : ""} ${taken ? "taken" : ""}`}
+                          className={`karaoke-hour ${on ? "on" : ""} ${taken ? "taken" : ""} ${past ? "past" : ""}`}
                           disabled={taken}
                           aria-pressed={on}
                           onClick={() => {
@@ -876,7 +906,7 @@ export function KaraokeBooking({
                             {hourLabel(slot.startHour)}
                           </span>
                           <span className="karaoke-hour-n">
-                            {taken ? "dolu" : "uygun"}
+                            {past ? "geçti" : taken ? "dolu" : "uygun"}
                           </span>
                         </button>
                       );

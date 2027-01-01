@@ -201,6 +201,58 @@ button.kw-progress-cell:hover .kw-progress-label {
 .karaoke-hour.taken .karaoke-hour-t {
   text-decoration: line-through;
 }
+/* A hold this visitor left unpaid, above the form (karaoke-resume.ts). */
+.karaoke-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-strong);
+  background: var(--band);
+}
+.karaoke-resume p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 16px;
+}
+@media (max-width: 767px) {
+  .karaoke-resume .btn {
+    width: 100%;
+  }
+}
+
+/* After a guest's paid booking (/rezervasyon): what an account saves. */
+.karaoke-join {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--band);
+}
+.karaoke-join p {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+.karaoke-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 767px) {
+  .karaoke-join-actions .btn {
+    width: 100%;
+  }
+}
+
+/* An hour already gone today: greyed like a booked one, not struck through
+   (struck reads "someone has it"). */
+.karaoke-hour.past .karaoke-hour-t {
+  text-decoration: none;
+}
 
 /* The stepper: a boxed − value +. */
 .karaoke-stepper {

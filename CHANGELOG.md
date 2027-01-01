@@ -5,6 +5,13 @@ Site (laffogato.net) ve Asil yönetim paneliyle konuşan uçlar için kullanıc�
 müşteri sayfalarında görünmez. Kural: kullanıcıya dönük her PR sürümü artırır ve buraya bir satır ekler (CLAUDE.md ›
 Çalışma Kuralları).
 
+## 0.13.0 (2 Ocak 2027)
+
+- Karaoke ödemesini yarıda bırakan kişi karaoke sayfasına döndüğünde, takvimin üstünde yarım kalan rezervasyonunu görür: gün ve saat, bu saatin neden dolu göründüğü, ödemenin son saati ve "Ödemeyi tamamla" düğmesi (rezervasyonun kendi sayfasına götürür). Üye kendi rezervasyonunu, üyeliksiz misafir aynı tarayıcıdan yaptığı rezervasyonu görür; ödeme sayfası yeniden açılabildiği sürece (rezervasyondan sonraki 30 dakika). E-posta gönderilmez.
+- Karaoke takviminde bugünün geçmiş saatleri artık "dolu" değil "geçti" yazar ve üstü çizilmez; dolu saatler eskisi gibi.
+- Üyeliksiz yapılıp ödenen karaoke rezervasyonunun sayfasında üye olmanın ne kazandırdığı yazar (bilgiler formda hazır gelir, yeni rezervasyonlar hesapta durur, uygulama siparişlerinde damga) ve "Üye ol" ile "Uygulamayı indir" düğmeleri çıkar. Mevcut rezervasyon hesaba taşınmaz; sayfa bunu söyler.
+- Çerez Politikası, yarım kalan rezervasyonu hatırlayan 30 dakikalık çerezi de listeler.
+
 ## 0.12.1 (2 Ocak 2027)
 
 - Yönetim panelinin menüsünde karaoke sayısı artık mavi: bugünkü rezervasyon bir bilgi, iş değil. Kırmızı sayı yalnız bekleyen işte kalır (açık sipariş, dikkat isteyen fatura).
